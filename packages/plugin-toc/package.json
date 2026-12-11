@@ -1,0 +1,54 @@
+{
+	"name": "@picomark/plugin-toc",
+	"version": "0.0.0",
+	"private": true,
+	"description": "picomark plugin that builds a table of contents from headings.",
+	"keywords": [
+		"heading",
+		"markdown",
+		"picomark",
+		"picomark-plugin",
+		"table-of-contents",
+		"toc"
+	],
+	"homepage": "https://picomark.dev",
+	"bugs": {
+		"url": "https://github.com/filipsobol/picomark/issues"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/filipsobol/picomark.git",
+		"directory": "packages/plugin-toc"
+	},
+	"files": [
+		"dist/"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"@picomark/source": "./src/index.ts",
+			"types": "./dist/src/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "rolldown -c",
+		"prepack": "pnpm run build"
+	},
+	"dependencies": {
+		"@picomark/plugin-heading-ids": "workspace:^",
+		"picomark": "workspace:^"
+	},
+	"devDependencies": {
+		"@picomark/browser": "workspace:*",
+		"@picomark/node": "workspace:*"
+	},
+	"engines": {
+		"node": ">=22.12"
+	}
+}

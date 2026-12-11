@@ -1,0 +1,112 @@
+[
+  {
+    "source": "cmark-gfm extensions.txt example 23",
+    "markdown": "This is some text![^1]. Other text.[^footnote].\n\nHere's a thing[^other-note].\n\nAnd another thing[^codeblock-note].\n\nThis doesn't have a referent[^nope].\n\n\n[^other-note]:       no code block here (spaces are stripped away)\n\n[^codeblock-note]:\n        this is now a code block (8 spaces indentation)\n\n[^1]: Some *bolded* footnote definition.\n\nHi!\n\n[^footnote]:\n    > Blockquotes can be in a footnote.\n\n        as well as code blocks\n\n    or, naturally, simple paragraphs.\n\n[^unused]: This is unused.\n",
+    "html": "<p>This is some text!<sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup>. Other text.<sup><a href=\"#user-content-fn-footnote\" id=\"user-content-fnref-footnote\" data-footnote-ref aria-describedby=\"footnote-label\">2</a></sup>.</p>\n<p>Here's a thing<sup><a href=\"#user-content-fn-other-note\" id=\"user-content-fnref-other-note\" data-footnote-ref aria-describedby=\"footnote-label\">3</a></sup>.</p>\n<p>And another thing<sup><a href=\"#user-content-fn-codeblock-note\" id=\"user-content-fnref-codeblock-note\" data-footnote-ref aria-describedby=\"footnote-label\">4</a></sup>.</p>\n<p>This doesn't have a referent[^nope].</p>\n<p>Hi!</p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-1\">\n<p>Some <em>bolded</em> footnote definition. <a href=\"#user-content-fnref-1\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n<li id=\"user-content-fn-footnote\">\n<blockquote>\n<p>Blockquotes can be in a footnote.</p>\n</blockquote>\n<pre><code>as well as code blocks\n</code></pre>\n<p>or, naturally, simple paragraphs. <a href=\"#user-content-fnref-footnote\" data-footnote-backref=\"\" aria-label=\"Back to reference 2\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n<li id=\"user-content-fn-other-note\">\n<p>no code block here (spaces are stripped away) <a href=\"#user-content-fnref-other-note\" data-footnote-backref=\"\" aria-label=\"Back to reference 3\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n<li id=\"user-content-fn-codeblock-note\">\n<pre><code>this is now a code block (8 spaces indentation)\n</code></pre>\n<a href=\"#user-content-fnref-codeblock-note\" data-footnote-backref=\"\" aria-label=\"Back to reference 4\" class=\"data-footnote-backref\">↩</a>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "cmark-gfm extensions.txt example 24",
+    "markdown": "This is some text. It has a footnote[^a-footnote].\n\nThis footnote is referenced[^a-footnote] multiple times, in lots of different places.[^a-footnote]\n\n[^a-footnote]: This footnote definition should have three backrefs.\n",
+    "html": "<p>This is some text. It has a footnote<sup><a href=\"#user-content-fn-a-footnote\" id=\"user-content-fnref-a-footnote\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup>.</p>\n<p>This footnote is referenced<sup><a href=\"#user-content-fn-a-footnote\" id=\"user-content-fnref-a-footnote-2\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup> multiple times, in lots of different places.<sup><a href=\"#user-content-fn-a-footnote\" id=\"user-content-fnref-a-footnote-3\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-a-footnote\">\n<p>This footnote definition should have three backrefs. <a href=\"#user-content-fnref-a-footnote\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a> <a href=\"#user-content-fnref-a-footnote-2\" data-footnote-backref=\"\" aria-label=\"Back to reference 1-2\" class=\"data-footnote-backref\">↩<sup>2</sup></a> <a href=\"#user-content-fnref-a-footnote-3\" data-footnote-backref=\"\" aria-label=\"Back to reference 1-3\" class=\"data-footnote-backref\">↩<sup>3</sup></a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "cmark-gfm extensions.txt example 25",
+    "markdown": "Hello[^\"><script>alert(1)</script>]\n\n[^\"><script>alert(1)</script>]: pwned\n",
+    "html": "<p>Hello<sup><a href=\"#user-content-fn-%22%3E%3Cscript%3Ealert(1)%3C/script%3E\" id=\"user-content-fnref-%22%3E%3Cscript%3Ealert(1)%3C/script%3E\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-%22%3E%3Cscript%3Ealert(1)%3C/script%3E\">\n<p>pwned <a href=\"#user-content-fnref-%22%3E%3Cscript%3Ealert(1)%3C/script%3E\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 1",
+    "markdown": "A note[^note-1] and[^x] again[^note-1] and [^nope].\n\n[^note-1]: Big *note*.\n\n    para 2\n\n[^x]: X\n",
+    "html": "<p>A note<sup><a href=\"#user-content-fn-note-1\" id=\"user-content-fnref-note-1\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup> and<sup><a href=\"#user-content-fn-x\" id=\"user-content-fnref-x\" data-footnote-ref aria-describedby=\"footnote-label\">2</a></sup> again<sup><a href=\"#user-content-fn-note-1\" id=\"user-content-fnref-note-1-2\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup> and [^nope].</p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-note-1\">\n<p>Big <em>note</em>.</p>\n<p>para 2 <a href=\"#user-content-fnref-note-1\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a> <a href=\"#user-content-fnref-note-1-2\" data-footnote-backref=\"\" aria-label=\"Back to reference 1-2\" class=\"data-footnote-backref\">↩<sup>2</sup></a></p>\n</li>\n<li id=\"user-content-fn-x\">\n<p>X <a href=\"#user-content-fnref-x\" data-footnote-backref=\"\" aria-label=\"Back to reference 2\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 2",
+    "markdown": "a\n[^1]: b\n\nx[^1]\n",
+    "html": "<p>a</p>\n<p>x<sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-1\">\n<p>b <a href=\"#user-content-fnref-1\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 3",
+    "markdown": "[^e]:\n\nr[^e]\n",
+    "html": "<p>r<sup><a href=\"#user-content-fn-e\" id=\"user-content-fnref-e\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-e\">\n<a href=\"#user-content-fnref-e\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 4",
+    "markdown": "[^c]:\n        code\n\nr[^c] [^c]\n",
+    "html": "<p>r<sup><a href=\"#user-content-fn-c\" id=\"user-content-fnref-c\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup> <sup><a href=\"#user-content-fn-c\" id=\"user-content-fnref-c-2\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-c\">\n<pre><code>code\n</code></pre>\n<a href=\"#user-content-fnref-c\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a>\n \n<a href=\"#user-content-fnref-c-2\" data-footnote-backref=\"\" aria-label=\"Back to reference 1-2\" class=\"data-footnote-backref\">↩<sup>2</sup></a>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 5",
+    "markdown": "a[^1] b[^2]\n\n[^1]: one[^2]\n[^2]: two\n[^1]: dup\n",
+    "html": "<p>a<sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup> b<sup><a href=\"#user-content-fn-2\" id=\"user-content-fnref-2\" data-footnote-ref aria-describedby=\"footnote-label\">2</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-1\">\n<p>one<sup><a href=\"#user-content-fn-2\" id=\"user-content-fnref-2-2\" data-footnote-ref aria-describedby=\"footnote-label\">2</a></sup> <a href=\"#user-content-fnref-1\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n<li id=\"user-content-fn-2\">\n<p>two <a href=\"#user-content-fnref-2\" data-footnote-backref=\"\" aria-label=\"Back to reference 2\" class=\"data-footnote-backref\">↩</a> <a href=\"#user-content-fnref-2-2\" data-footnote-backref=\"\" aria-label=\"Back to reference 2-2\" class=\"data-footnote-backref\">↩<sup>2</sup></a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 6",
+    "markdown": "x[^1]\n\n[^1]: one [^2]\n\n[^2]: two [^1]\n",
+    "html": "<p>x<sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-1\">\n<p>one <sup><a href=\"#user-content-fn-2\" id=\"user-content-fnref-2\" data-footnote-ref aria-describedby=\"footnote-label\">2</a></sup> <a href=\"#user-content-fnref-1\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a> <a href=\"#user-content-fnref-1-2\" data-footnote-backref=\"\" aria-label=\"Back to reference 1-2\" class=\"data-footnote-backref\">↩<sup>2</sup></a></p>\n</li>\n<li id=\"user-content-fn-2\">\n<p>two <sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1-2\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup> <a href=\"#user-content-fnref-2\" data-footnote-backref=\"\" aria-label=\"Back to reference 2\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 7",
+    "markdown": "- a\n  [^x]: in list\n\nref[^x]\n",
+    "html": "<ul>\n<li>a</li>\n</ul>\n<p>ref<sup><a href=\"#user-content-fn-x\" id=\"user-content-fnref-x\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-x\">\n<p>in list <a href=\"#user-content-fnref-x\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 8",
+    "markdown": "> [^a]: x\n\ny[^a]\n",
+    "html": "<blockquote>\n</blockquote>\n<p>y<sup><a href=\"#user-content-fn-a\" id=\"user-content-fnref-a\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-a\">\n<p>x <a href=\"#user-content-fnref-a\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 9",
+    "markdown": "x[^a]\n\n[^a]: p\n    - l1\n    - l2\n",
+    "html": "<p>x<sup><a href=\"#user-content-fn-a\" id=\"user-content-fnref-a\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-a\">\n<p>p</p>\n<ul>\n<li>l1</li>\n<li>l2</li>\n</ul>\n<a href=\"#user-content-fnref-a\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 10",
+    "markdown": "x[^A] [^ß] y[^a&b]\n\n[^a]: p\n[^SS]: q\n[^a&b]: r\n",
+    "html": "<p>x<sup><a href=\"#user-content-fn-a\" id=\"user-content-fnref-a\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup> <sup><a href=\"#user-content-fn-ss\" id=\"user-content-fnref-ss\" data-footnote-ref aria-describedby=\"footnote-label\">2</a></sup> y<sup><a href=\"#user-content-fn-a&#x26;b\" id=\"user-content-fnref-a&#x26;b\" data-footnote-ref aria-describedby=\"footnote-label\">3</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-a\">\n<p>p <a href=\"#user-content-fnref-a\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n<li id=\"user-content-fn-ss\">\n<p>q <a href=\"#user-content-fnref-ss\" data-footnote-backref=\"\" aria-label=\"Back to reference 2\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n<li id=\"user-content-fn-a&#x26;b\">\n<p>r <a href=\"#user-content-fnref-a&#x26;b\" data-footnote-backref=\"\" aria-label=\"Back to reference 3\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 11",
+    "markdown": "[^a]: \n    code?\n\nx[^a]\n",
+    "html": "<p>x<sup><a href=\"#user-content-fn-a\" id=\"user-content-fnref-a\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-a\">\n<p>code? <a href=\"#user-content-fnref-a\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 12",
+    "markdown": "x[^a]\n\n[^a]:\n\n    > q\n\n    - l\n",
+    "html": "<p>x<sup><a href=\"#user-content-fn-a\" id=\"user-content-fnref-a\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-a\">\n<blockquote>\n<p>q</p>\n</blockquote>\n<ul>\n<li>l</li>\n</ul>\n<a href=\"#user-content-fnref-a\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 13",
+    "markdown": "- x[^a]\n\n  [^a]: in item\n  more\n- y\n",
+    "html": "<ul>\n<li>\n<p>x<sup><a href=\"#user-content-fn-a\" id=\"user-content-fnref-a\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n</li>\n<li>\n<p>y</p>\n</li>\n</ul>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-a\">\n<p>in item\nmore <a href=\"#user-content-fnref-a\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 14",
+    "markdown": "x[^a]\n\n[^a]: a\n# h\n",
+    "html": "<p>x<sup><a href=\"#user-content-fn-a\" id=\"user-content-fnref-a\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<h1>h</h1>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-a\">\n<p>a <a href=\"#user-content-fnref-a\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 15",
+    "markdown": "x![^1] [^1][y] [^1](/u) [^ 1] [link [^1]](/u) [^1]: no\n\n[^1]: d\n[y]: /y\n",
+    "html": "<p>x!<sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup> <sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1-2\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup>[y] <sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1-3\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup>(/u) [^ 1] <a href=\"/u\">link <sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1-4\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></a> <sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1-5\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup>: no</p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-1\">\n<p>d\n[y]: /y <a href=\"#user-content-fnref-1\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a> <a href=\"#user-content-fnref-1-2\" data-footnote-backref=\"\" aria-label=\"Back to reference 1-2\" class=\"data-footnote-backref\">↩<sup>2</sup></a> <a href=\"#user-content-fnref-1-3\" data-footnote-backref=\"\" aria-label=\"Back to reference 1-3\" class=\"data-footnote-backref\">↩<sup>3</sup></a> <a href=\"#user-content-fnref-1-4\" data-footnote-backref=\"\" aria-label=\"Back to reference 1-4\" class=\"data-footnote-backref\">↩<sup>4</sup></a> <a href=\"#user-content-fnref-1-5\" data-footnote-backref=\"\" aria-label=\"Back to reference 1-5\" class=\"data-footnote-backref\">↩<sup>5</sup></a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 16",
+    "markdown": "| a |\n| - |\n| [^x] |\n\n[^x]: in table\n",
+    "html": "<table>\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><sup><a href=\"#user-content-fn-x\" id=\"user-content-fnref-x\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></td>\n</tr>\n</tbody>\n</table>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-x\">\n<p>in table <a href=\"#user-content-fnref-x\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 17",
+    "markdown": "[^b] [^a] [^c]\n\n[^a]: x\n[^b]: y\n",
+    "html": "<p><sup><a href=\"#user-content-fn-b\" id=\"user-content-fnref-b\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup> <sup><a href=\"#user-content-fn-a\" id=\"user-content-fnref-a\" data-footnote-ref aria-describedby=\"footnote-label\">2</a></sup> [^c]</p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-b\">\n<p>y <a href=\"#user-content-fnref-b\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n<li id=\"user-content-fn-a\">\n<p>x <a href=\"#user-content-fnref-a\" data-footnote-backref=\"\" aria-label=\"Back to reference 2\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 18",
+    "markdown": "x[^1]\n\n[^1]: a\n\n  b\n\nc\n",
+    "html": "<p>x<sup><a href=\"#user-content-fn-1\" id=\"user-content-fnref-1\" data-footnote-ref aria-describedby=\"footnote-label\">1</a></sup></p>\n<p>b</p>\n<p>c</p>\n<section data-footnotes class=\"footnotes\"><h2 class=\"sr-only\" id=\"footnote-label\">Footnotes</h2>\n<ol>\n<li id=\"user-content-fn-1\">\n<p>a <a href=\"#user-content-fnref-1\" data-footnote-backref=\"\" aria-label=\"Back to reference 1\" class=\"data-footnote-backref\">↩</a></p>\n</li>\n</ol>\n</section>\n"
+  },
+  {
+    "source": "remark comparison 19",
+    "markdown": "[^1]: unused [^2]\n[^2]: also unused\n",
+    "html": ""
+  }
+]

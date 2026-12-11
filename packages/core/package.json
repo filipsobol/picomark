@@ -1,0 +1,63 @@
+{
+	"name": "picomark",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Fast CommonMark and GFM parser, renderer and HTML to Markdown converter. Core of @picomark/node and @picomark/browser.",
+	"keywords": [
+		"commonmark",
+		"gfm",
+		"hast",
+		"html-to-markdown",
+		"markdown",
+		"mdast",
+		"remark",
+		"unified"
+	],
+	"homepage": "https://picomark.dev",
+	"bugs": {
+		"url": "https://github.com/filipsobol/picomark/issues"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/filipsobol/picomark.git",
+		"directory": "packages/core"
+	},
+	"files": [
+		"dist/"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"@picomark/source": "./src/index.ts",
+			"types": "./dist/src/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./lite": {
+			"@picomark/source": "./src/lite.ts",
+			"types": "./dist/src/lite.d.ts",
+			"import": "./dist/lite.js"
+		},
+		"./html-mdast": {
+			"@picomark/source": "./src/html-mdast.ts",
+			"types": "./dist/src/html-mdast.d.ts",
+			"import": "./dist/html-mdast.js"
+		},
+		"./html-lite": {
+			"@picomark/source": "./src/html-lite.ts",
+			"types": "./dist/src/html-lite.d.ts",
+			"import": "./dist/html-lite.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "rolldown -c",
+		"prepack": "pnpm run build"
+	},
+	"engines": {
+		"node": ">=22.12"
+	}
+}

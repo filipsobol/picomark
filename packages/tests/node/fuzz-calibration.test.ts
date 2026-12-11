@@ -1,0 +1,122 @@
+import { expect, test } from 'vitest';
+import { toHtml, toMdast } from '@picomark/node';
+import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
+import { checkEscaping } from '../fuzz/escape.ts';
+import { gained, repeatsIds } from '../fuzz/fuzz.ts';
+import { checkPositions } from '../fuzz/positions.ts';
+import type { MdastNode } from '@picomark/node';
+
+// The fuzzers' oracles must reject wrong answers, or a fuzzer could pass everything. Each case starts from a correct
+// answer, which must pass, and changes one thing, which must be reported.
+
+test.each<[string, string, string]>([
+	['a', '[a](http://x.co)', 'link:http://x.co'],
+	['a', '![a](i)', 'image:i'],
+	['a', 'a <b>c</b>', 'html:<b>'],
+	['a', 'a\n\n[x]: /u', 'definition:/u'],
+	['a', '---\nx: 1\n---\na', 'frontmatter:x: 1'],
+	['a', '# a', 'node:heading'],
+	['a', '> a', 'node:blockquote'],
+	['a', '~~a~~', 'node:delete'],
+	['\\[x]\n\n[x]: /u', '[x]\n\n[x]: /u', 'link:/u'],
+	['[a](u)', '[a](u "t")', 'title:t'],
+	['a\\[^x]\n\n[^x]: n', 'a[^x]\n\n[^x]: n', 'node:footnoteReference'],
+])('gained() reports what %j gains as %j', (before, after, problem) => {
+	expect(gained(toMdast(before), toMdast(before))).toBeUndefined();
+	expect(gained(toMdast(before), toMdast(after))).toContain(problem);
+});
+
+// Blocks in a cell are written with `<br>` around them, rows and cells in a cell too.
+test.each(['<table><tr><td><p>a<p>b</table>', '<del><table><tr><td>a<td>b</table></del>'])(
+	'gained() allows the `<br>` that htmlToMarkdown writes for %j, and no more',
+	(html) => {
+		const markdown = htmlToMarkdown(html);
+
+		expect(gained(htmlToMdast(html), toMdast(markdown))).toBeUndefined();
+		expect(gained(htmlToMdast(html), toMdast(markdown.replace('|', '| ' + '<br>'.repeat(9))))).toContain(
+			'html:<br>',
+		);
+	},
+);
+
+// The Markdown, and a change to its HTML with the problem it must cause.
+test.each<[string, string, string, string]>([
+	['a', '<p>', '<p onclick="x">', 'attribute p onclick'],
+	['a', '</p>', '<script>x</script></p>', 'element script'],
+	['[a](u)', 'href="u"', 'href="javascript:x"', 'links'],
+	['[a](u "t\\"x")', 't&quot;x', 't"x', 'attribute a x"'],
+	['\\<img src=x onerror=y>', '&lt;', '<', 'attribute img onerror'],
+	['![a](i)', 'src="i"', 'src="j"', 'images'],
+	['![a](i)', 'alt="a"', 'alt="a" onerror="y"', 'attribute img onerror'],
+	['```\nx\n```', '<code>', '<code class="language-x">', 'classes'],
+	['- [x] a', 'task-list-item', 'x', 'class x'],
+	['- [x] a', 'type="checkbox"', 'type="text"', 'input type text'],
+	['a[^x]\n\n[^x]: n', '#user-content-fn-x', '/x', 'footnote href'],
+])('checkEscaping() reports %j with %j changed to %j', (markdown, from, to, problem) => {
+	const html = toHtml(markdown);
+	const tree = toMdast(markdown);
+
+	expect(checkEscaping(html, tree)).toBeUndefined();
+	expect(html).toContain(from);
+	expect(checkEscaping(html.replace(from, to), tree)).toContain(problem);
+});
+
+test('repeatsIds() reports a repeated footnote id', () => {
+	const html = toHtml('a[^x]\n\n[^x]: n');
+
+	expect(repeatsIds(html)).toBe(false);
+	expect(repeatsIds(html.replace('id="footnote-label"', 'id="user-content-fn-x"'))).toBe(true);
+});
+
+// Points on the first line, so changed offsets keep matching lines and columns.
+const point = (offset: number) => ({ line: 1, column: offset + 1, offset });
+const at = (start: number, end: number) => ({ start: point(start), end: point(end) });
+const child = (node: MdastNode, ...path: number[]) => path.reduce((parent, i) => parent.children![i], node);
+
+test.each<[string, string, string, (tree: MdastNode) => void]>([
+	['an offset out of bounds', 'a', 'bounds', (tree) => Object.assign(tree, { position: at(0, 2) })],
+	[
+		"a column that doesn't match",
+		'a',
+		'point',
+		(tree) => Object.assign(child(tree, 0).position!.start, { column: 2 }),
+	],
+	[
+		'a child outside its parent',
+		'a *b* c',
+		'outside',
+		(tree) => Object.assign(child(tree, 0, 1, 0), { position: at(0, 1) }),
+	],
+	[
+		'children out of order',
+		'a *b* c',
+		'order text emphasis',
+		(tree) => Object.assign(child(tree, 0, 0), { position: at(5, 7) }),
+	],
+	['text not in the source', 'a *b* c', 'slice text', (tree) => Object.assign(child(tree, 0, 1, 0), { value: 'x' })],
+	['a line ending past the end', '<b>\n', 'slice html', (tree) => Object.assign(child(tree, 0), { value: '<b>\n' })],
+	[
+		'code lines out of order',
+		'```\na\nb\n```',
+		'slice code',
+		(tree) => Object.assign(child(tree, 0), { value: 'b\na' }),
+	],
+	[
+		'a code line skipped',
+		'```\na\nx\nb\n```',
+		'slice code',
+		(tree) => Object.assign(child(tree, 0), { value: 'a\nb' }),
+	],
+	[
+		'an ATX heading overlapping a definition',
+		'[a]: /u\n# h',
+		'order definition heading',
+		(tree) => Object.assign(child(tree, 1).position!, { start: point(0) }),
+	],
+])('checkPositions() reports %s', (_, markdown, problem, change) => {
+	const tree = toMdast(markdown);
+
+	expect(checkPositions(markdown, tree)).toBeUndefined();
+	change(tree);
+	expect(checkPositions(markdown, tree)).toContain(problem);
+});

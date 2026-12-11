@@ -1,0 +1,37 @@
+{
+	"name": "picomark-monorepo",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "pnpm -r build",
+		"check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+		"check:packages": "pnpm -r --filter './packages/*' --filter '!@picomark/tests' exec sh -c 'publint --strict && attw --pack . --profile esm-only --format table-flipped'",
+		"format": "oxfmt",
+		"format:check": "oxfmt --check",
+		"fuzz": "pnpm --filter @picomark/tests fuzz",
+		"lint": "oxlint",
+		"mutate": "stryker run",
+		"test": "vitest run",
+		"test:node": "vitest run --project node",
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@arethetypeswrong/cli": "0.18.5",
+		"@stryker-mutator/core": "10.1.1",
+		"@stryker-mutator/vitest-runner": "10.1.1",
+		"@stylistic/eslint-plugin": "6.0.1",
+		"@types/node": "24.19.4",
+		"@vitest/browser-playwright": "5.1.2",
+		"oxfmt": "^0.80.0",
+		"oxlint": "1.96.0",
+		"playwright": "1.65.1",
+		"publint": "0.3.25",
+		"rolldown": "1.5.0",
+		"typescript": "7.0.2",
+		"vitest": "5.1.2"
+	},
+	"engines": {
+		"node": ">=24"
+	},
+	"packageManager": "pnpm@12.15.0"
+}

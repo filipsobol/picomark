@@ -1,0 +1,224 @@
+import { describe, expect, test } from 'vitest';
+import { toHtml, toMarkdown } from '@picomark/node';
+import { headingIds } from '@picomark/plugin-heading-ids';
+import { toc } from '../../src/index.ts';
+import type { TocEntry, TocOptions } from '../../src/index.ts';
+import type { Plugin } from '@picomark/node';
+
+function markdown(input: string, options?: TocOptions, plugins: Plugin[] = []): string {
+	return toMarkdown(input, { plugins: [toc(options), ...plugins] });
+}
+
+function entries(input: string, options?: TocOptions, before: Plugin[] = [], after: Plugin[] = []): TocEntry[] {
+	let result: TocEntry[] = [];
+
+	toHtml(input, { plugins: [...before, toc({ ...options, onEntries: (list) => (result = list) }), ...after] });
+
+	return result;
+}
+
+describe('insert', () => {
+	test('replaces the section under the heading with links to the headings after it', () => {
+		expect(
+			toHtml('# Intro\n\n## Contents\n\nold\n\n### Old\n\n## Usage\n\n### Options\n\n## API', {
+				plugins: [toc()],
+			}),
+		).toBe(
+			'<h1 id="intro">Intro</h1>\n<h2 id="contents">Contents</h2>\n<ul>\n<li><a href="#usage">Usage</a>\n<ul>\n<li><a href="#options">Options</a></li>\n</ul>\n</li>\n<li><a href="#api">API</a></li>\n</ul>\n' +
+				'<h2 id="usage">Usage</h2>\n<h3 id="options">Options</h3>\n<h2 id="api">API</h2>\n',
+		);
+	});
+
+	test('writes the list as Markdown that parses back the same', () => {
+		const output = markdown('## Contents\n\n## A\n\n### B\n\n## C');
+
+		expect(output).toBe('## Contents\n\n* [A](#a)\n  * [B](#b)\n* [C](#c)\n\n## A\n\n### B\n\n## C\n');
+		expect(toMarkdown(output)).toBe(output);
+	});
+
+	test.each(['Contents', 'contents', 'Content', 'Table of contents', 'Table-of-Contents', 'TOC', 'toc'])(
+		'matches %s by default',
+		(text) => {
+			expect(markdown(`## ${text}\n\n## A`)).toBe(`## ${text}\n\n* [A](#a)\n\n## A\n`);
+		},
+	);
+
+	test('matches only the whole heading text', () => {
+		expect(markdown('# Contents of the box\n\n## A')).toBe('# Contents of the box\n\n## A\n');
+	});
+
+	test('`heading` sets the pattern', () => {
+		expect(markdown('## On this page\n\n## A', { heading: 'on this page|in this article' })).toBe(
+			'## On this page\n\n* [A](#a)\n\n## A\n',
+		);
+	});
+
+	test('uses only the first matching heading', () => {
+		expect(markdown('## Contents\n\n## A\n\n## Contents')).toBe(
+			'## Contents\n\n* [A](#a)\n* [Contents](#contents-1)\n\n## A\n\n## Contents\n',
+		);
+	});
+
+	test('leaves the document unchanged without headings after the section', () => {
+		const input = '## A\n\n## Contents\n\nold\n\n### Old';
+
+		expect(toHtml(input, { plugins: [toc()] })).toBe(toHtml(input));
+	});
+
+	test('leaves the document unchanged without a matching heading', () => {
+		expect(toHtml('## A\n\n## B', { plugins: [toc()] })).toBe('<h2>A</h2>\n<h2>B</h2>\n');
+	});
+
+	test('nests a skipped rank in an item without a link', () => {
+		expect(markdown('## Contents\n\n## A\n\n#### B')).toBe(
+			'## Contents\n\n* [A](#a)\n  * * [B](#b)\n\n## A\n\n#### B\n',
+		);
+	});
+
+	test('keeps formatting, but not links and footnote references', () => {
+		expect(markdown('## Contents\n\n## *A* `b` [c](u)[^1]\n\n[^1]: Note')).toBe(
+			'## Contents\n\n* [*A* `b` c](#a-b-c)\n\n## *A* `b` [c](u)[^1]\n\n[^1]: Note\n',
+		);
+		expect(
+			toHtml('## Contents\n\n## *[a](https://b) c*\n\n## *a[^1]*\n\n[^1]: Note', { plugins: [toc()] }),
+		).toContain('<a href="#a-c"><em>a c</em></a></li>\n<li><a href="#a"><em>a</em></a>');
+	});
+
+	test('`maxDepth` leaves out deeper headings', () => {
+		expect(markdown('## Contents\n\n## A\n\n### B', { maxDepth: 2 })).toBe(
+			'## Contents\n\n* [A](#a)\n\n## A\n\n### B\n',
+		);
+	});
+
+	test('`skip` leaves out matching headings', () => {
+		expect(markdown('## Contents\n\n## A\n\n## Changelog', { skip: 'changelog|license' })).toBe(
+			'## Contents\n\n* [A](#a)\n\n## A\n\n## Changelog\n',
+		);
+	});
+
+	test('`ordered` makes ordered lists', () => {
+		expect(markdown('## Contents\n\n## A\n\n### B', { ordered: true })).toBe(
+			'## Contents\n\n1. [A](#a)\n   1. [B](#b)\n\n## A\n\n### B\n',
+		);
+	});
+
+	test('`tight: false` spreads items with nested lists', () => {
+		expect(markdown('## Contents\n\n## A\n\n### B\n\n## C', { tight: false })).toBe(
+			'## Contents\n\n* [A](#a)\n\n  * [B](#b)\n\n* [C](#c)\n\n## A\n\n### B\n\n## C\n',
+		);
+	});
+});
+
+describe('entries', () => {
+	test('passes the depth, text and id of each heading', () => {
+		expect(entries('# Title\n\n## Hello *world*\n\n### Sub')).toEqual([
+			{ depth: 1, text: 'Title', id: 'title' },
+			{ depth: 2, text: 'Hello world', id: 'hello-world' },
+			{ depth: 3, text: 'Sub', id: 'sub' },
+		]);
+	});
+
+	test('sets the ids on the headings', () => {
+		expect(toHtml('## A', { plugins: [toc({ onEntries: () => {} })] })).toBe('<h2 id="a">A</h2>\n');
+	});
+
+	test('passes the entries of the inserted list', () => {
+		expect(entries('## A\n\n## Contents\n\n## B')).toEqual([{ depth: 2, text: 'B', id: 'b' }]);
+	});
+
+	test('numbers repeated headings', () => {
+		expect(entries('## Hello world\n\n## Hello world').map(({ id }) => id)).toEqual([
+			'hello-world',
+			'hello-world-1',
+		]);
+	});
+
+	test('leaves out headings in containers and empty headings', () => {
+		expect(entries('> ## A\n\n- ## B\n\n##\n\n## C')).toEqual([{ depth: 2, text: 'C', id: 'c' }]);
+	});
+
+	test('leaves out inline HTML from the text', () => {
+		expect(entries('## A <kbd>B</kbd> *<kbd>C</kbd>*')).toEqual([{ depth: 2, text: 'A B C', id: 'a-b-c' }]);
+	});
+
+	test('leaves out image descriptions from the text', () => {
+		expect(entries('## ![Logo](logo.png) Name')).toEqual([{ depth: 2, text: ' Name', id: '-name' }]);
+	});
+
+	test('links headings without a slug to `section`, counting empty headings', () => {
+		expect(toHtml('## Contents\n\n##\n\n## !!!', { plugins: [toc()] })).toBe(
+			'<h2 id="contents">Contents</h2>\n<ul>\n<li><a href="#section-1">!!!</a></li>\n</ul>\n<h2 id="section"></h2>\n<h2 id="section-1">!!!</h2>\n',
+		);
+	});
+
+	test('skips headings that a later plugin removes', () => {
+		const removeTitle: Plugin = {
+			name: 'remove-title',
+			heading: (node, ctx) => node.depth === 1 && ctx.remove(node),
+		};
+
+		expect(entries('# Title\n\n## A', {}, [], [removeTitle])).toEqual([{ depth: 2, text: 'A', id: 'a' }]);
+	});
+
+	test('adds `prefix` to generated ids', () => {
+		expect(toHtml('## Contents\n\n## A', { plugins: [toc({ prefix: 'h-' })] })).toBe(
+			'<h2 id="h-contents">Contents</h2>\n<ul>\n<li><a href="#h-a">A</a></li>\n</ul>\n<h2 id="h-a">A</h2>\n',
+		);
+	});
+
+	test('starts again for each document', () => {
+		const ids: string[] = [];
+		const plugin = toc({ onEntries: (list) => ids.push(...list.map(({ id }) => id)) });
+
+		toHtml('## A', { plugins: [plugin] });
+		toHtml('## A', { plugins: [plugin] });
+
+		expect(ids).toEqual(['a', 'a']);
+	});
+});
+
+describe('with headingIds', () => {
+	const input = '## Contents\n\n## A\n\n## A';
+
+	test.each([
+		['before', [headingIds(), toc()]],
+		['after', [toc(), headingIds()]],
+	])('links to its ids when registered %s', (_, plugins) => {
+		expect(toHtml(input, { plugins })).toBe(
+			'<h2 id="contents">Contents</h2>\n<ul>\n<li><a href="#a">A</a></li>\n<li><a href="#a-1">A</a></li>\n</ul>\n' +
+				'<h2 id="a">A</h2>\n<h2 id="a-1">A</h2>\n',
+		);
+	});
+
+	test.each([
+		['before', [headingIds({ prefix: 'h-' }), toc({ prefix: 'h-' })]],
+		['after', [toc({ prefix: 'h-' }), headingIds({ prefix: 'h-' })]],
+	])('gives unlinked headings the same ids when registered %s', (_, plugins) => {
+		expect(toHtml('## A\n\n## Contents\n\n## A\n\n> ## A\n\n## A', { plugins })).toBe(
+			'<h2 id="h-a">A</h2>\n<h2 id="h-contents">Contents</h2>\n<ul>\n<li><a href="#h-a-1">A</a></li>\n<li><a href="#h-a-3">A</a></li>\n</ul>\n' +
+				'<h2 id="h-a-1">A</h2>\n<blockquote>\n<h2 id="h-a-2">A</h2>\n</blockquote>\n<h2 id="h-a-3">A</h2>\n',
+		);
+	});
+
+	test.each([
+		['before', [headingIds({ autolink: true }), toc()]],
+		['after', [toc(), headingIds({ autolink: true })]],
+	])('leaves out its autolinks when registered %s', (_, plugins) => {
+		expect(toMarkdown(input, { plugins })).toContain('(#contents)Contents\n\n* [A](#a)\n* [A](#a-1)\n\n');
+	});
+
+	test.each([
+		['before', [headingIds(), toc()]],
+		['after', [toc(), headingIds()]],
+	])('links headings without a slug to its ids when registered %s', (_, plugins) => {
+		expect(toHtml('## Contents\n\n##\n\n## !!!', { plugins })).toBe(
+			'<h2 id="contents">Contents</h2>\n<ul>\n<li><a href="#section-1">!!!</a></li>\n</ul>\n<h2 id="section"></h2>\n<h2 id="section-1">!!!</h2>\n',
+		);
+	});
+
+	test('reuses ids from other plugins', () => {
+		const custom: Plugin = { name: 'custom', heading: (node, ctx) => ctx.setAttribute(node, 'id', 'custom') };
+
+		expect(entries('## A', {}, [custom])).toEqual([{ depth: 2, text: 'A', id: 'custom' }]);
+	});
+});

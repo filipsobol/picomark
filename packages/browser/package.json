@@ -1,0 +1,72 @@
+{
+	"name": "@picomark/browser",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Fast Markdown to HTML, syntax trees and back, with plugins and HTML to Markdown. Smaller, for browsers.",
+	"keywords": [
+		"browser",
+		"commonmark",
+		"gfm",
+		"hast",
+		"html-to-markdown",
+		"markdown",
+		"mdast",
+		"remark",
+		"unified"
+	],
+	"homepage": "https://picomark.dev",
+	"bugs": {
+		"url": "https://github.com/filipsobol/picomark/issues"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/filipsobol/picomark.git",
+		"directory": "packages/browser"
+	},
+	"files": [
+		"dist/"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"@picomark/source": "./src/index.ts",
+			"types": "./dist/src/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./lite": {
+			"@picomark/source": "./src/lite.ts",
+			"types": "./dist/src/lite.d.ts",
+			"import": "./dist/lite.js"
+		},
+		"./compat": {
+			"@picomark/source": "./src/compat.ts",
+			"types": "./dist/src/compat.d.ts",
+			"import": "./dist/compat.js"
+		},
+		"./html": {
+			"@picomark/source": "./src/html.ts",
+			"types": "./dist/src/html.d.ts",
+			"import": "./dist/html.js"
+		},
+		"./html/lite": {
+			"@picomark/source": "./src/html-lite.ts",
+			"types": "./dist/src/html-lite.d.ts",
+			"import": "./dist/html-lite.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "rolldown -c",
+		"prepack": "pnpm run build"
+	},
+	"dependencies": {
+		"picomark": "workspace:*"
+	},
+	"engines": {
+		"node": ">=22.12"
+	}
+}

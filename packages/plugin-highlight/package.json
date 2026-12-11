@@ -1,0 +1,56 @@
+{
+	"name": "@picomark/plugin-highlight",
+	"version": "0.0.0",
+	"private": true,
+	"description": "picomark plugin that highlights code blocks with the highlighter of your choice.",
+	"keywords": [
+		"code",
+		"highlight",
+		"markdown",
+		"picomark",
+		"picomark-plugin",
+		"shiki",
+		"syntax-highlighting"
+	],
+	"homepage": "https://picomark.dev",
+	"bugs": {
+		"url": "https://github.com/filipsobol/picomark/issues"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/filipsobol/picomark.git",
+		"directory": "packages/plugin-highlight"
+	},
+	"files": [
+		"dist/"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"@picomark/source": "./src/index.ts",
+			"types": "./dist/src/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "rolldown -c",
+		"prepack": "pnpm run build"
+	},
+	"dependencies": {
+		"picomark": "workspace:^"
+	},
+	"devDependencies": {
+		"@picomark/browser": "workspace:*",
+		"@picomark/node": "workspace:*",
+		"highlight.js": "11.12.0",
+		"shiki": "4.6.1"
+	},
+	"engines": {
+		"node": ">=22.12"
+	}
+}

@@ -1,0 +1,54 @@
+{
+	"name": "@picomark/plugin-alerts",
+	"version": "0.0.0",
+	"private": true,
+	"description": "picomark plugin that renders > [!NOTE] style blockquotes as alerts.",
+	"keywords": [
+		"admonition",
+		"alert",
+		"blockquote",
+		"callout",
+		"markdown",
+		"picomark",
+		"picomark-plugin"
+	],
+	"homepage": "https://picomark.dev",
+	"bugs": {
+		"url": "https://github.com/filipsobol/picomark/issues"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/filipsobol/picomark.git",
+		"directory": "packages/plugin-alerts"
+	},
+	"files": [
+		"dist/"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"@picomark/source": "./src/index.ts",
+			"types": "./dist/src/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "rolldown -c",
+		"prepack": "pnpm run build"
+	},
+	"dependencies": {
+		"picomark": "workspace:^"
+	},
+	"devDependencies": {
+		"@picomark/browser": "workspace:*",
+		"@picomark/node": "workspace:*"
+	},
+	"engines": {
+		"node": ">=22.12"
+	}
+}

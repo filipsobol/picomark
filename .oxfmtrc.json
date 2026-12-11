@@ -1,0 +1,15 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"ignorePatterns": ["bench/fixtures/**", "packages/tests/fixtures/*.json", "scratch/**", "**/dist/**", "**/*.md"],
+	"printWidth": 120,
+	"tabWidth": 4,
+	"useTabs": true,
+	"singleQuote": true,
+	"sortImports": {
+		"internalPattern": ["@picomark/"],
+		"groups": ["builtin", "external", "internal", ["parent", "sibling", "index"], "type", "unknown"],
+		"newlinesBetween": false
+	},
+	"sortPackageJson": true,
+	"bracketSpacing": true
+}

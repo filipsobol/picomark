@@ -1,0 +1,143 @@
+import {
+	CODE,
+	FENCE,
+	FOOTNOTE,
+	HEADING,
+	HTML,
+	ITEM,
+	LIST,
+	LOOSE,
+	PARAGRAPH,
+	QUOTE,
+	RULE,
+	TABLE,
+	definitionKind,
+} from '../common/kinds.ts';
+import { ROOT_BLOCK, TASK } from '../parse/block-data.ts';
+import { renderCode } from '../syntax/code.ts';
+import { isOrdered, listAttributes } from '../syntax/list-item.ts';
+import { renderHtmlBlock } from '../syntax/raw-html.ts';
+import { renderTable } from '../syntax/table.ts';
+import { TASK_ITEM_CLASS, taskInput } from '../syntax/task-list.ts';
+import type { Block, BlockData } from '../parse/block-data.ts';
+import type { InlineRenderer } from './inline.ts';
+
+// Separate from `Blocks`, so that entries without HTML output don't load it.
+
+// Renders the blocks from `start` to `stop`, which must be siblings with their descendants.
+export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Block, stop: Block): string {
+	let html = '';
+	let next = start;
+	const containers: Block[] = [];
+	let end = ROOT_BLOCK;
+
+	for (let block = start; block <= stop; block = next) {
+		inline.budget.fit(html.length);
+
+		while (end === block) {
+			html += endTag(data, containers.pop()!);
+			end = containers.length === 0 ? ROOT_BLOCK : data.end(containers[containers.length - 1]);
+		}
+
+		if (block === stop) {
+			break;
+		}
+
+		next = data.next(block);
+
+		switch (data.kind(block)) {
+			case QUOTE:
+				html += '<blockquote>\n';
+				containers.push(block);
+				end = data.end(block);
+				break;
+			case LIST: {
+				const ordered = isOrdered(data.marker(block));
+
+				html +=
+					(ordered ? '<ol' : '<ul') +
+					listAttributes(ordered, data.listNumber(block), data.hasFlag(block, TASK)) +
+					'>\n';
+				containers.push(block);
+				end = data.end(block);
+				break;
+			}
+			case ITEM: {
+				html += data.hasFlag(block, TASK) ? '<li' + TASK_ITEM_CLASS + '>' : '<li>';
+
+				end = data.end(block);
+
+				const child = rendered(data, next, end);
+
+				if (
+					child < end &&
+					(data.hasFlag(containers[containers.length - 1], LOOSE) || data.kind(child) !== PARAGRAPH)
+				) {
+					html += '\n';
+				}
+
+				containers.push(block);
+				break;
+			}
+			case PARAGRAPH: {
+				const parent = containers.length === 0 ? ROOT_BLOCK : containers[containers.length - 1];
+				const text = taskInput(data.task(block)) + inline.render(data.inlineText(block));
+
+				if (data.kind(parent) === ITEM && !data.hasFlag(containers[containers.length - 2], LOOSE)) {
+					html += text + (rendered(data, next, end) < end ? '\n' : '');
+				} else {
+					html += '<p>' + text + '</p>\n';
+				}
+
+				break;
+			}
+			case HEADING: {
+				const depth = data.headingDepth(block);
+
+				html += `<h${depth}>${inline.render(data.inlineText(block))}</h${depth}>\n`;
+				break;
+			}
+			case RULE:
+				html += '<hr />\n';
+				break;
+			case FENCE:
+			case CODE:
+				html += renderCode(data.text(block), data.info(block));
+				break;
+			case HTML:
+				html += renderHtmlBlock(data.text(block), inline.tagFilter);
+				break;
+			case TABLE:
+				html += renderTable(inline, data.text(block), data.aligns(block));
+				break;
+			case FOOTNOTE:
+				// Definitions render at the end, in order of first reference.
+				next = data.end(block);
+				break;
+		}
+	}
+
+	return html;
+}
+
+function endTag(data: BlockData, container: Block): string {
+	switch (data.kind(container)) {
+		case QUOTE:
+			return '</blockquote>\n';
+		case ITEM:
+			return '</li>\n';
+		default:
+			return isOrdered(data.marker(container)) ? '</ol>\n' : '</ul>\n';
+	}
+}
+
+// Returns the first sibling from `block` on that renders in place, or `end`; footnote definitions render at the end.
+function rendered(data: BlockData, block: Block, end: Block): Block {
+	let sibling = block;
+
+	while (sibling < end && definitionKind(data.kind(sibling))) {
+		sibling = data.end(sibling);
+	}
+
+	return sibling;
+}

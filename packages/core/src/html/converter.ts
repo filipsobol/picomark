@@ -1,0 +1,441 @@
+// Derived from hast-util-to-mdast 10.1.4 (MIT, © Titus Wormer, Seth Vincent); see LICENSE.
+// Handlers keep hast-util-to-mdast's order of side effects (`base`, tables).
+
+import { DIGIT_ZERO } from '../common/chars.ts';
+import { normalizeUri } from '../syntax/link.ts';
+import { isLineEnding } from '../syntax/shared.ts';
+import {
+	BREAK,
+	CODE,
+	DELETE,
+	EMPHASIS,
+	HEADING,
+	IMAGE,
+	INLINE_CODE,
+	LINK,
+	NEWLINE,
+	PARAGRAPH,
+	QUOTE,
+	ROOT,
+	RULE,
+	STRONG,
+	TABLE,
+	TEXT,
+} from '../tree/arena.ts';
+import { textContent } from '../tree/mdast.ts';
+import { cleanup, collapseText } from './cleanup.ts';
+import { input, select, textarea } from './forms.ts';
+import { ELEMENT, ROOT as HAST_ROOT, TEXT as HAST_TEXT, hidden, spaceSeparated } from './hast.ts';
+import { dl, list, listItem } from './lists.ts';
+import { cell, isHeadless, row, table } from './table.ts';
+import { VISIBLE, collapse, emptyLinkLabel, toText } from './text.ts';
+import { append, childList, dropSurroundingBreaks, hasFlow, pushAll, wrap } from './wrap.ts';
+import type { Tree } from '../tree/arena.ts';
+import type { Hast } from './hast.ts';
+
+// `inFlow` is true right inside another flow element.
+type Handler = (state: Converter, n: number, inFlow: boolean) => void;
+
+// Other elements convert to their children.
+const HANDLER_GROUPS: [string, Handler][] = [
+	[
+		'applet area basefont bgsound caption col colgroup command content datalist dialog element embed frame frameset isindex keygen link math menu menuitem meta nextid noembed noframes optgroup option param script shadow source spacer style svg template title track',
+		() => {},
+	],
+	[
+		'address article aside body center div fieldset figcaption figure form footer header hgroup html legend main multicol nav picture section',
+		(state, n, inFlow) => state.flow(n, inFlow),
+	],
+	['a', (state, n) => state.a(n)],
+	['audio video', (state, n) => state.media(n)],
+	['b strong', (state, n) => state.parent(STRONG, n, state.children(n))],
+	['base', (state, n) => state.setBase(n)],
+	['blockquote', (state, n) => state.parent(QUOTE, n, wrap(state.tree, state.children(n)))],
+	['br', (state, n) => state.leaf(BREAK, n)],
+	['code kbd samp tt var', (state, n) => state.leaf(INLINE_CODE, n, toText(state.hast, n))],
+	['dir ol ul', list],
+	['dl', dl],
+	['dt dd li', listItem],
+	['del s strike', (state, n) => state.parent(DELETE, n, state.children(n))],
+	['em i mark u', (state, n) => state.parent(EMPHASIS, n, state.children(n))],
+	['h1 h2 h3 h4 h5 h6', (state, n) => state.heading(n)],
+	['hr', (state, n) => state.leaf(RULE, n)],
+	['iframe', (state, n) => state.iframe(n)],
+	['img image', (state, n) => state.img(n)],
+	['input', input],
+	['listing plaintext pre xmp', (state, n) => state.code(n)],
+	['p summary', (state, n) => state.paragraph(n)],
+	['q', (state, n) => state.q(n)],
+	['select', select],
+	['table', (state, n) => state.table(n)],
+	['td th', (state, n) => cell(state, n, state.children(n))],
+	['textarea', textarea],
+	['tr', (state, n) => row(state, n, state.children(n))],
+	['wbr', (state, n) => state.leaf(TEXT, n, '\u200B')],
+];
+
+const HANDLERS = /* @__PURE__ */ (() => {
+	const handlers = new Map<string, Handler>();
+
+	for (const [names, handler] of HANDLER_GROUPS) {
+		for (const name of names.split(' ')) {
+			handlers.set(name, handler);
+		}
+	}
+
+	return handlers;
+})();
+
+export class Converter {
+	readonly hast: Hast;
+	readonly tree: Tree;
+	// Converted nodes that their parent hasn't taken yet.
+	readonly out: number[] = [];
+	// The leading checkbox of the list item being converted, which its content leaves out.
+	checkbox = 0;
+	// `rowspan`, `colspan` and `align` of cells, and the row group (`thead`, `tbody` or `tfoot`) of rows, until their
+	// table reads them.
+	cells: Map<number, [number, number, string]> | undefined;
+	groups: Map<number, number> | undefined;
+	// The URL of the first `base`: undefined before it, empty if it isn't an http or https one.
+	private base: string | undefined;
+	private inTable = false;
+	private inLink = false;
+	// How many texts, codes and images that show something were made.
+	private shown = 0;
+	// The parts of nested flow elements, by the fragment node that stands for them in `out` (see `flow`).
+	private readonly fragments = new Map<number, number[]>();
+
+	constructor(hast: Hast, tree: Tree) {
+		this.hast = hast;
+		this.tree = tree;
+	}
+
+	root(): number {
+		const hast = this.hast;
+		// rehype-remark's `document: true`; a node other than a root comes out as hast-util-to-mdast makes it.
+		const children = hast.kind(1) === HAST_ROOT ? wrap(this.tree, this.children(1)) : this.nodes([1]);
+
+		// hast-util-from-parse5 gives the root a position once any node has one.
+		const located = hast.located;
+		const root = this.tree.makeNode(ROOT, 0, located ? 0 : -1, located ? this.tree.source.length : -1);
+
+		append(this.tree, root, children);
+		cleanup(this.tree, root);
+		collapseText(this.tree, root);
+
+		return root;
+	}
+
+	// Conversion recurses over elements, which `Hast` nests at most 512 deep.
+
+	children(n: number, inFlow = false): number[] {
+		return this.nodes(childList(this.hast, n), inFlow);
+	}
+
+	nodes(nodes: number[], inFlow = false): number[] {
+		const base = this.out.length;
+
+		for (const node of nodes) {
+			this.visit(node, inFlow);
+		}
+
+		return this.out.splice(base);
+	}
+
+	private visit(n: number, inFlow = false): void {
+		const hast = this.hast;
+		const kind = hast.kind(n);
+
+		if (kind === HAST_TEXT) {
+			this.leaf(TEXT, n, hast.value(n));
+		} else if (
+			kind === ELEMENT &&
+			n !== this.checkbox &&
+			hast.attribute(n, 'data-mdast') !== 'ignore' &&
+			!hidden(hast, n)
+		) {
+			const handler = HANDLERS.get(hast.tag(n));
+
+			if (handler) {
+				handler(this, n, inFlow);
+			} else {
+				// The nodes stay on `out` for the element around `n`, as taking them would copy them at every level.
+				for (let child = hast.first(n); child; child = hast.next(child)) {
+					this.visit(child);
+				}
+			}
+		}
+	}
+
+	setBase(n: number): void {
+		if (this.base !== undefined) {
+			return;
+		}
+
+		// Unlike hast-util-to-mdast, which throws on a relative base, only an absolute http or https one applies: a
+		// `javascript:` base would turn every relative link into a script.
+		const base = URL.parse(this.hast.attribute(n, 'href') ?? '');
+
+		this.base = base?.protocol === 'http:' || base?.protocol === 'https:' ? base.href : '';
+	}
+
+	// In another flow element, the parts (all flow) stay together as one fragment, which the outer `wrap` passes as
+	// flow without going through them again: nested `<div>a` would take quadratic time. A lone fragment goes on as it is.
+	flow(n: number, inFlow: boolean): void {
+		const out = this.out;
+		const parts = wrap(this.tree, this.children(n, true));
+
+		if (inFlow && parts.length === 1 && this.fragments.has(parts[0])) {
+			out.push(parts[0]);
+		} else if (inFlow && parts.length > 1) {
+			const fragment = this.tree.makeNode(ROOT);
+
+			this.fragments.set(fragment, parts);
+			out.push(fragment);
+		} else {
+			this.expand(parts);
+		}
+	}
+
+	private expand(nodes: number[]): void {
+		for (const node of nodes) {
+			const parts = this.fragments.get(node);
+
+			if (parts) {
+				this.expand(parts);
+			} else {
+				this.out.push(node);
+			}
+		}
+	}
+
+	heading(n: number): void {
+		const depth = this.hast.tag(n).charCodeAt(1) - DIGIT_ZERO;
+
+		this.parent(HEADING, n, dropSurroundingBreaks(this.tree, this.children(n)), depth);
+	}
+
+	paragraph(n: number): void {
+		const content = dropSurroundingBreaks(this.tree, this.children(n));
+
+		if (content.length) {
+			this.parent(PARAGRAPH, n, content);
+		}
+	}
+
+	table(n: number): void {
+		// A table in another becomes text.
+		if (this.inTable) {
+			this.leaf(TEXT, n, toText(this.hast, n));
+
+			return;
+		}
+
+		this.inTable = true;
+
+		const children = this.children(n);
+
+		this.inTable = false;
+		table(this, n, children, isHeadless(this.hast, n));
+	}
+
+	a(n: number): void {
+		// Unlike in hast-util-to-mdast, an anchor without `href` (`<a name>`) is no link: `[a]()` would link to the page.
+		if (this.hast.attribute(n, 'href') === undefined) {
+			return pushAll(this.out, this.children(n));
+		}
+
+		const { shown, inLink } = this;
+
+		this.inLink = true;
+
+		const children = this.children(n);
+
+		this.inLink = inLink;
+
+		// After the children, as a `base` among them counts (hast-util-to-mdast resolves last).
+		const url = this.resolve(this.hast.attribute(n, 'href') || null);
+
+		this.link(n, children, url, shown, [emptyLinkLabel(this.hast, n)]);
+	}
+
+	iframe(n: number): void {
+		const source = this.hast.attribute(n, 'src') || '';
+
+		if (source) {
+			this.link(n, [], this.resolve(source), this.shown, [this.hast.attribute(n, 'title')]);
+		}
+	}
+
+	media(n: number): void {
+		const hast = this.hast;
+		const { tree, shown } = this;
+		let nodes = this.children(n);
+
+		if (nodes.some((node) => hasLink(tree, node) || hasFlow(tree, node))) {
+			return pushAll(this.out, nodes);
+		}
+
+		const sources = childList(hast, n).filter((child) => hast.is(child, 'source'));
+		const source = [n, ...sources].map((element) => hast.attribute(element, 'src')).find(Boolean) ?? '';
+		const poster = hast.tag(n) === 'video' ? hast.attribute(n, 'poster') || '' : '';
+
+		if (poster) {
+			const alt = nodes.map((node) => textContent(tree, node)).join('');
+
+			nodes = [this.image(this.resolve(poster), null, alt, n)];
+		}
+
+		const url = this.resolve(source);
+
+		// Unlike in hast-util-to-mdast, only http, https and relative URLs get a link: media never run a `javascript:` one.
+		if (!source || !/^https?:$/.test(URL.parse(url, 'http://a')?.protocol ?? '')) {
+			return pushAll(this.out, nodes);
+		}
+
+		this.link(n, nodes, url, shown, this.inLink ? [] : [hast.attribute(n, 'title'), source]);
+	}
+
+	code(n: number): void {
+		const hast = this.hast;
+		const pre = hast.tag(n) === 'pre';
+		// Unlike hast-util-to-mdast, also `lang-x`, and on the `pre` or in its `lang`, as highlighters and GitHub write it,
+		// though `lang` normally names a natural language. Only its first word, as the rest would be read as meta.
+		const elements = pre ? [...childList(hast, n).filter((child) => hast.is(child, 'code')), n] : [];
+		const classes = elements.flatMap((element) => spaceSeparated(hast.attribute(element, 'class') ?? ''));
+		const name = classes.find((value) => value.startsWith('language-') || value.startsWith('lang-'));
+		const lang =
+			name?.slice(name.indexOf('-') + 1) || (pre && spaceSeparated(hast.attribute(n, 'lang') ?? '')[0]) || null;
+		const value = trimTrailingLines(toText(hast, n));
+
+		this.out.push(this.make(CODE, value ? NEWLINE : 0, value, lang, n));
+	}
+
+	q(n: number): void {
+		const contents = this.children(n);
+		const tree = this.tree;
+		const head = contents[0];
+		const tail = contents[contents.length - 1];
+
+		if (head && tree.kind(head) === TEXT) {
+			tree.setValue(head, '"' + tree.value(head));
+		} else {
+			contents.unshift(this.text('"'));
+		}
+
+		if (tail && tree.kind(tail) === TEXT) {
+			tree.setValue(tail, tree.value(tail) + '"');
+		} else {
+			contents.push(this.text('"'));
+		}
+
+		pushAll(this.out, contents);
+	}
+
+	make(kind: number, flags: number, value: string, extra: string | null, from: number): number {
+		const start = this.hast.start(from);
+
+		if (kind === IMAGE || (kind !== TABLE && VISIBLE.test(value))) {
+			this.shown++;
+		}
+
+		return this.tree.make(kind, flags, value, extra, null, start, start < 0 ? -1 : this.hast.end(from));
+	}
+
+	leaf(kind: number, n: number, value = ''): void {
+		this.out.push(this.make(kind, 0, value, null, n));
+	}
+
+	parent(kind: number, n: number, children: number[], flags = 0): number {
+		const node = this.make(kind, flags, '', null, n);
+
+		append(this.tree, node, children);
+		this.out.push(node);
+
+		return node;
+	}
+
+	// Adds a link with the position of the HTML node `n` and these children to `out`. If nothing was shown since `shown`,
+	// it gets the first visible label as its text, or is left out without one, and the children go after it.
+	private link(n: number, children: number[], url: string, shown: number, labels: (string | undefined)[]): void {
+		const empty = this.shown === shown;
+		const label = empty && labels.map(collapse).find((text) => VISIBLE.test(text));
+		const title = collapse(this.hast.attribute(n, 'title')) || null;
+
+		if (label !== undefined) {
+			// Unlike hast-util-to-mdast, the URL is encoded as `toHtml` encodes it, so the Markdown doesn't change on the
+			// next round trip (`/a b` would become `/a%20b`).
+			const node = this.make(LINK, 0, normalizeUri(url), label === title ? null : title, n);
+
+			append(this.tree, node, label ? [this.text(label)] : children);
+			this.out.push(node);
+		}
+
+		if (empty) {
+			pushAll(this.out, children);
+		}
+	}
+
+	text(value: string): number {
+		this.shown++;
+
+		return this.tree.make(TEXT, 0, value, null, null, -1, -1);
+	}
+
+	private image(url: string, title: string | null, alt: string, from: number): number {
+		// Encoded as in `link`.
+		const image = this.make(IMAGE, 0, normalizeUri(url), title, from);
+
+		if (alt) {
+			this.tree.append(image, this.text(alt));
+		}
+
+		return image;
+	}
+
+	img(n: number): void {
+		const alt = collapse(this.hast.attribute(n, 'alt'));
+		const url = this.resolve(this.hast.attribute(n, 'src') || null);
+
+		this.out.push(this.image(url, collapse(this.hast.attribute(n, 'title')) || null, alt, n));
+	}
+
+	private resolve(url: string | null): string {
+		if (url === null) {
+			return '';
+		}
+
+		if (!this.base) {
+			return url;
+		}
+
+		// Parsing against a base takes as long as the base, even where the result is dropped.
+		this.tree.budget.spend(this.base.length);
+
+		return URL.parse(url, this.base)?.href ?? url;
+	}
+}
+
+function hasLink(tree: Tree, n: number): boolean {
+	for (let node = n; node; node = tree.following(node, n, tree.kind(node) !== IMAGE)) {
+		// Nested media search the same nodes at every level.
+		tree.budget.spend(1);
+
+		if (tree.kind(node) === LINK) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+function trimTrailingLines(value: string): string {
+	let end = value.length;
+
+	while (end > 0 && isLineEnding(value.charCodeAt(end - 1))) {
+		end--;
+	}
+
+	return value.slice(0, end);
+}

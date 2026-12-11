@@ -1,0 +1,11 @@
+packages:
+    - packages/*
+    - bench
+
+minimumReleaseAge: 4320 # 3 days
+autoDedupe: true
+blockExoticSubdeps: true
+# Temporary: rolldown 1.5.0 is younger than 3 days. Remove after 2026-12-14.
+minimumReleaseAgeExclude:
+    - rolldown@1.5.0
+    - '@rolldown/binding-*'

@@ -1,0 +1,111 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
+	"jsPlugins": ["@stylistic/eslint-plugin"],
+	"categories": {
+		"correctness": "error"
+	},
+	"ignorePatterns": ["scratch/**", "**/dist/**", "bench/fixtures/**"],
+	"rules": {
+		"curly": ["error", "all"],
+		"eqeqeq": [
+			"error",
+			"always",
+			{
+				"null": "ignore"
+			}
+		],
+		"no-nested-ternary": "error",
+		"prefer-const": "error",
+		"no-fallthrough": "error",
+		"no-shadow": "error",
+		"no-unused-vars": [
+			"error",
+			{
+				"argsIgnorePattern": "^_",
+				"varsIgnorePattern": "^_"
+			}
+		],
+		"no-param-reassign": "error",
+		"typescript/no-explicit-any": "warn",
+		"typescript/consistent-type-imports": [
+			"error",
+			{
+				"fixStyle": "separate-type-imports"
+			}
+		],
+		"@stylistic/padding-line-between-statements": [
+			"error",
+			{
+				"blankLine": "always",
+				"prev": ["const", "let", "var"],
+				"next": "*"
+			},
+			{
+				"blankLine": "always",
+				"prev": "*",
+				"next": ["const", "let", "var"]
+			},
+			{
+				"blankLine": "any",
+				"prev": ["const", "let", "var"],
+				"next": ["const", "let", "var"]
+			},
+			{
+				"blankLine": "always",
+				"prev": "*",
+				"next": ["return", "throw"]
+			},
+			{
+				"blankLine": "always",
+				"prev": "*",
+				"next": ["multiline-block-like", "class"]
+			},
+			{
+				"blankLine": "always",
+				"prev": ["multiline-block-like", "class"],
+				"next": "*"
+			},
+			{
+				"blankLine": "never",
+				"prev": "*",
+				"next": ["case", "default"]
+			}
+		],
+		"import/consistent-type-specifier-style": ["error", "prefer-top-level"],
+		"unicorn/no-new-array": "off",
+		"import/namespace": "off"
+	},
+	"overrides": [
+		{
+			"files": ["packages/*/src/**"],
+			"rules": {
+				"max-depth": ["error", 3],
+				"complexity": [
+					"error",
+					{
+						"max": 20,
+						"variant": "modified"
+					}
+				],
+				"max-lines-per-function": [
+					"error",
+					{
+						"max": 80,
+						"skipBlankLines": true,
+						"skipComments": true
+					}
+				],
+				"max-lines": [
+					"error",
+					{
+						"max": 600,
+						"skipBlankLines": true,
+						"skipComments": true
+					}
+				],
+				"max-params": ["error", 5]
+			}
+		}
+	]
+}

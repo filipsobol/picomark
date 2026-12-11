@@ -1,0 +1,54 @@
+{
+	"name": "@picomark/plugin-heading-ids",
+	"version": "0.0.0",
+	"private": true,
+	"description": "picomark plugin that adds GitHub-style ids and optional anchor links to headings.",
+	"keywords": [
+		"anchor",
+		"heading",
+		"markdown",
+		"picomark",
+		"picomark-plugin",
+		"slug"
+	],
+	"homepage": "https://picomark.dev",
+	"bugs": {
+		"url": "https://github.com/filipsobol/picomark/issues"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/filipsobol/picomark.git",
+		"directory": "packages/plugin-heading-ids"
+	},
+	"files": [
+		"dist/"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"@picomark/source": "./src/index.ts",
+			"types": "./dist/src/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "rolldown -c",
+		"prepack": "pnpm run build"
+	},
+	"dependencies": {
+		"picomark": "workspace:^"
+	},
+	"devDependencies": {
+		"@picomark/browser": "workspace:*",
+		"@picomark/node": "workspace:*",
+		"github-slugger": "2.0.0"
+	},
+	"engines": {
+		"node": ">=22.12"
+	}
+}

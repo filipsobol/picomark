@@ -1,0 +1,914 @@
+import { expect, test, vi } from 'vitest';
+import { toHast, toHtml, toMarkdown, toMdast } from '@picomark/node';
+import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
+import { Budget, ELEMENT_COST } from '../../core/src/common/budget.ts';
+import { TEXT, Tree } from '../../core/src/tree/arena.ts';
+import { noop } from './helpers.ts';
+import type { Context, HastNode, HastRoot, NodeView, Plugin } from '@picomark/node';
+
+// Inputs in the style of cmark's pathological_tests.py. Each input grows linearly with `n`, so linear parsing takes
+// about 4 times as long for 4n as for n, and quadratic parsing about 16 times. Comparing the two instead of checking
+// an absolute time keeps the test independent of the machine. The sizes keep the inputs small enough that garbage
+// collection doesn't skew the ratio, and large enough that the quadratic cases this guards against show it.
+const MAX_RATIO = 12;
+// The tree path builds and walks a tree first, which takes about 3.5 times as long as rendering directly.
+const MAX_TREE_RATIO = 15;
+const RUNS = 5;
+// Small inputs render several times per run, so that timer resolution and short pauses don't decide the ratio.
+const MIN_RUN_MS = 2;
+
+const CASES: [name: string, n: number, make: (n: number) => string][] = [
+	// Blocks
+	['nested quotes on one line', 5000, (n) => '>'.repeat(n) + ' a'],
+	['nested ordered lists on one line', 2500, (n) => '1. '.repeat(n)],
+	['nested bullet lists on one line', 2500, (n) => '- '.repeat(n) + 'a'],
+	['nested footnotes on one line', 2500, (n) => '[^a]: '.repeat(n) + 'x'],
+	['blank lines in a fence in nested lists', 1250, (n) => '- '.repeat(n) + '```\n' + '\n'.repeat(n)],
+	['whitespace lines in a fence in nested lists', 1250, (n) => '- '.repeat(n) + '```\n' + ' \n'.repeat(n)],
+	['blank lines in indented code in nested lists', 1250, (n) => '- '.repeat(n) + '    x\n' + '\n'.repeat(n)],
+	['blank lines in raw HTML in nested lists', 1250, (n) => '- '.repeat(n) + '<!--\n' + '\n'.repeat(n)],
+	['lines that could close a fence', 5000, (n) => '````\n' + '```\na ```\n'.repeat(n)],
+	['a comment in a quote', 5000, (n) => '> <!--\n' + '> some text in a comment\n'.repeat(n)],
+	['raw HTML with closing tags and CRs', 20000, (n) => '<pre>\r' + '</a\r'.repeat(n)],
+	['blank lines in nested footnotes', 1250, (n) => '[^a]: '.repeat(n) + 'x\n' + '\n'.repeat(n)],
+	['quote markers around nested lists', 1250, (n) => '> ' + '- '.repeat(n) + 'a\n' + '>\n'.repeat(n)],
+	['lazy lines in nested lists', 1250, (n) => '- '.repeat(n) + 'a\n' + 'b\n'.repeat(n)],
+	['lazy lines in nested quotes', 1250, (n) => '> '.repeat(n) + 'a\n' + 'b\n'.repeat(n)],
+	['item content after a blank line in nested lists', 5000, (n) => '- '.repeat(n) + 'a\n\n' + '  '.repeat(n) + 'b\n'],
+	['empty list items', 5000, (n) => '- \n\n'.repeat(n)],
+	['multi-line definition labels', 5000, (n) => '[a\nb]: /u\n'.repeat(n)],
+	[
+		'many definitions and references',
+		2500,
+		(n) => Array.from({ length: n }, (_, i) => `[l${i}]: /u\n`).join('') + '[l0] '.repeat(n),
+	],
+	['paragraph lines after an indented one', 5000, (n) => 'a\n b\n' + 'c\n'.repeat(n)],
+	['setext underline after a long paragraph', 5000, (n) => 'a\n'.repeat(n) + '='],
+	['table rows', 2500, (n) => 'a | b\n| - |\n'.repeat(n)],
+	['wide table header', 2500, (n) => '|'.repeat(n) + '\n' + '|-'.repeat(n)],
+	// Inlines
+	['nested strong and emphasis', 1250, (n) => '*a **a '.repeat(n) + 'b' + ' a** a*'.repeat(n)],
+	['emphasis closers without openers', 5000, (n) => 'a_ '.repeat(n)],
+	['emphasis openers without closers', 5000, (n) => '_a '.repeat(n)],
+	['mismatched emphasis', 5000, (n) => '*a_ '.repeat(n)],
+	['emphasis runs that are multiples of 3', 5000, (n) => 'a**b' + 'c* '.repeat(n)],
+	['link closers without openers', 5000, (n) => 'a]'.repeat(n)],
+	['link openers without closers', 5000, (n) => '[a'.repeat(n)],
+	['link openers and emphasis closers', 5000, (n) => '[ a_'.repeat(n)],
+	['nested brackets', 5000, (n) => '['.repeat(n) + 'a' + ']'.repeat(n)],
+	['unclosed link destinations', 5000, (n) => '[a](<b'.repeat(n) + ' [a](b'.repeat(n)],
+	['unclosed link destinations before a reference', 20000, (n) => '[](<'.repeat(n) + '&amp;'],
+	['unclosed nested link destinations before a reference', 20000, (n) => '[](b('.repeat(n) + '&amp;'],
+	['reference openers after a reference', 5000, (n) => '[a]: /u\n\n' + '[a]['.repeat(n)],
+	['unclosed HTML comments', 5000, (n) => '</' + '<!--'.repeat(n)],
+	['NUL characters', 5000, (n) => 'abc\0de\0'.repeat(n)],
+	['footnote reference openers', 5000, (n) => '[^'.repeat(n) + '\n\n[^a]: x'],
+	['strikethrough', 5000, (n) => '~'.repeat(n) + 'x' + '~~ '.repeat(n)],
+	['email literals', 5000, (n) => 'a@'.repeat(n)],
+	['email literals after underscore runs', 2500, (n) => 'a_._'.repeat(n) + 'b@c.de ' + 'y@z_._b@c.de_'.repeat(n)],
+	['underscore runs in an email literal', 5000, (n) => 'a_-'.repeat(n) + 'b@c.de'],
+	['email literals after text without underscores', 5000, (n) => 'a '.repeat(n) + 'a_@b.co '.repeat(n)],
+	['escapes in an email literal', 5000, (n) => '\\_'.repeat(n) + 'b@c.de'],
+	['underscores in an email domain', 5000, (n) => 'a@b' + '_'.repeat(n) + 'c.de ' + 'a@b.c_-'.repeat(n)],
+	['www literals', 5000, (n) => 'www.'.repeat(n)],
+	['http literals', 5000, (n) => 'http://'.repeat(n)],
+	['literal after underscores', 5000, (n) => 'x_'.repeat(n) + '.www.a_b'],
+	['dots in a literal', 5000, (n) => 'www.a' + '.'.repeat(n) + '/x'],
+];
+
+type Render = (markdown: string) => unknown;
+
+// One run of `repeat` renders, in ms per render.
+function time(render: Render, markdown: string, repeat: number): number {
+	const start = performance.now();
+
+	for (let i = 0; i < repeat; i++) {
+		render(markdown);
+	}
+
+	return (performance.now() - start) / repeat;
+}
+
+// The best of interleaved runs of each render, which leaves out pauses for garbage collection and load from other tests.
+function best(runs: [render: Render, markdown: string, repeat: number][]): number[] {
+	const times = runs.map(() => Infinity);
+
+	for (let run = 0; run < RUNS; run++) {
+		for (const [i, [render, markdown, repeat]] of runs.entries()) {
+			times[i] = Math.min(times[i], time(render, markdown, repeat));
+		}
+	}
+
+	return times;
+}
+
+for (const [name, n, make] of CASES) {
+	// A real regression fails every attempt; a retry absorbs a run slowed by other work on the machine.
+	test(`linear on ${name}`, { retry: 2, timeout: 60_000 }, () => {
+		for (const render of [toHtml, toMdast]) {
+			expectLinear(render, make, n);
+		}
+	});
+}
+
+test.each<[string, number, (n: number) => string]>([
+	['nested bullet lists on one line', 5000, (n) => '- '.repeat(n) + 'a'],
+	['nested ordered lists on one line', 5000, (n) => '1. '.repeat(n) + 'a'],
+	['nested quotes on one line', 5000, (n) => '> '.repeat(n) + 'a'],
+	['nested footnotes on one line', 5000, (n) => '[^a]: '.repeat(n) + 'x'],
+	['quotes and lists nested in turn', 2500, (n) => '> - '.repeat(n) + 'a'],
+	['item content after a blank line in nested lists', 5000, (n) => '- '.repeat(n) + 'a\n\n' + '  '.repeat(n) + 'b\n'],
+	['image openers', 5000, (n) => '!a'.repeat(n)],
+	['digits after emphasis', 5000, (n) => '*a*' + '1'.repeat(n)],
+])('linear on %s in toMarkdown', { retry: 2 }, (_, n, make) => {
+	expectLinear(toMarkdown, make, n);
+});
+
+test('linear on line endings before block syntax in inline code in toMarkdown', { retry: 2 }, () => {
+	expectLinear(toMarkdown, (n) => '`' + 'a\n=b'.repeat(n) + '`', 10000);
+});
+
+test('linear on a long run of spaces before a line ending, and on a long list, in toHast', { retry: 2 }, () => {
+	expectLinear(toHast, (n) => 'a' + ' '.repeat(n) + 'b\nc', 10000);
+	expectLinear(toHast, (n) => '- a\n'.repeat(n), 5000);
+});
+
+test('linear on lines in inline HTML in toMarkdown', { retry: 2 }, () => {
+	// Indented by five columns in the source, the lines of `* *` don't start a list there, but would in the output.
+	expectLinear(toMarkdown, (n) => 'a <!--' + '\n     * *\nb'.repeat(n) + '\n-->', 10000);
+});
+
+test('linear on blank HTML blocks from plugins in toMarkdown', { retry: 2 }, () => {
+	// Each looks back past the blank ones before it for the block that decides its indentation.
+	const blank: Plugin = { name: 'blank', paragraph: (node, ctx) => ctx.replace(node, { type: 'html', value: '' }) };
+	const render = (markdown: string) => toMarkdown(markdown, { plugins: [blank] });
+
+	expectLinear(render, (n) => '- a\n\n' + 'b\n\n'.repeat(n), 1000);
+});
+
+test('linear on deletes from plugins nested at their edges in toMarkdown', { retry: 2 }, () => {
+	// Each level has its own text after the delete it contains, and all of them end up in the outermost one.
+	const nest: Plugin = {
+		name: 'nest',
+		root(root, ctx) {
+			const levels = ctx.textContent(root).length;
+			let node: object = { type: 'text', value: 'a' };
+
+			for (let i = 0; i < levels; i++) {
+				node = { type: 'delete', children: [node, { type: 'text', value: ' b' }] };
+			}
+
+			ctx.replace(root.children[0], { type: 'paragraph', children: [node] } as never);
+		},
+	};
+
+	expectLinear(
+		(markdown) => toMarkdown(markdown, { plugins: [nest] }),
+		(n) => 'x'.repeat(n),
+		1000,
+	);
+});
+
+test('linear on a task item after many definitions in toMarkdown', { retry: 2 }, () => {
+	expectLinear(toMarkdown, (n) => '- ' + '[a]: /u\n  '.repeat(n) + '[ ] b', 1000);
+});
+
+test('linear on hard breaks after an unpaired backtick in toMdast', { retry: 2 }, () => {
+	expectLinear(toMdast, (n) => '`' + 'a\\\n'.repeat(n), 10000);
+	expectLinear(toMdast, (n) => '> `' + 'a\\\n> '.repeat(n), 10000);
+});
+
+test(
+	'linear on closers that the rule of 3 keeps from many openers in toMarkdown',
+	{ retry: 2, timeout: 60_000 },
+	() => {
+		expectLinear(toMarkdown, (n) => ' **a'.repeat(n) + 'a*b*a'.repeat(n) + 'a** '.repeat(n), 8000);
+	},
+);
+
+test('linear on nested images, links and lists in toMarkdown and htmlToMarkdown', { retry: 2 }, () => {
+	expectLinear(toMarkdown, (n) => '![***x*** '.repeat(n) + 'z' + '](u)'.repeat(n), 1000);
+	expectLinear(toMarkdown, (n) => '![***x*** '.repeat(n) + 'z' + '][r]'.repeat(n) + '\n\n[r]: u', 1000);
+	expectLinear(htmlToMarkdown, (n) => '<a href=u><object>'.repeat(n) + '&nbsp;'.repeat(50 * n), 60);
+	expectLinear(htmlToMarkdown, (n) => '<ul><li>a</li>' + '<ul><li>b</li></ul>'.repeat(n), 1000);
+	expectLinear(htmlToMarkdown, (n) => '<ul><li>a<blockquote>'.repeat(n), 30);
+});
+
+test('linear on nested emphasis in htmlToMarkdown', { retry: 2 }, () => {
+	// The sizes stay below the depth limit at 4n.
+	expectLinear(htmlToMarkdown, (n) => '<b><i>'.repeat(n) + 'x', 60);
+	expectLinear(htmlToMarkdown, (n) => '<del>'.repeat(n) + 'x', 120);
+	expectLinear(htmlToMarkdown, (n) => '<b>'.repeat(100) + 'a<b>b</b>'.repeat(n), 1000);
+	expectLinear(htmlToMarkdown, (n) => '<i>x<b>y'.repeat(n), 60);
+	expectLinear(htmlToMarkdown, (n) => '<i>a</i><b>b</b>'.repeat(n), 1000);
+	expectLinear(htmlToMarkdown, (n) => '<i>a</i>'.repeat(n), 2000);
+});
+
+test('linear on stray content in a table in toMarkdown', { retry: 2 }, () => {
+	// A paragraph for each `p`, and a row with one for each `r`.
+	const write = (input: string) => {
+		const paragraph = { type: 'paragraph', children: ['a'] };
+		const row = { type: 'tableRow', children: [paragraph] };
+		const table = { type: 'table', children: Array.from(input, (type) => (type === 'r' ? row : paragraph)) };
+
+		return toMarkdown('x', {
+			plugins: [{ name: 'table', root: (root, ctx) => ctx.replace(root.children[0], table) }],
+		});
+	};
+
+	expectLinear(write, (n) => 'p'.repeat(n) + 'pr'.repeat(n), 1000);
+});
+
+test.each<[string, number, (n: number) => string]>([
+	[
+		'spaces before a line ending in a table in a table',
+		10000,
+		(n) => '<table><td><table><td><pre>a' + ' '.repeat(n) + 'b\nc',
+	],
+	['empty rows in a pre', 5000, (n) => '<pre>a<table>' + '<tr><td>'.repeat(n) + 'b'],
+	['cells that span two columns', 5000, (n) => '<table><tr>' + '<td colspan=2>a'.repeat(n)],
+	['cells that span two rows', 5000, (n) => '<table><tr>' + '<td rowspan=2>a'.repeat(n) + '<tr>' + '<td>b'.repeat(n)],
+	[
+		'options in nested elements',
+		2000,
+		(n) => '<select>' + '<div>'.repeat(400) + '<option><b>x</b></option>'.repeat(n),
+	],
+])('linear on %s in htmlToMdast', { retry: 2 }, (_, n, make) => {
+	expectLinear(htmlToMdast, make, n);
+});
+
+test('linear on cells that span many columns in htmlToMarkdown, until they throw', { retry: 2 }, () => {
+	const spans = (html: string) => {
+		try {
+			htmlToMarkdown(html);
+		} catch (error) {
+			expect(error).toStrictEqual(TOO_LARGE);
+		}
+	};
+
+	expectLinear(spans, (n) => '<table><tr>' + '<td colspan=1000>a'.repeat(n), 2000);
+});
+
+// The depth limit bounds nesting, so these stay linear without the shortcuts (`flow` and `expand` in
+// html/converter.ts, `hasFlow` in html/wrap.ts), but each paragraph would pass through all the levels
+// around it: 6 to 10 times as long as the same paragraphs without them, instead of about 1.2.
+const DEEP_RATIO = 4;
+
+test.each([
+	['divs with text', '<div>a'.repeat(500)],
+	['divs', '<div>'.repeat(500)],
+	['links and divs', '<a href=x><div>'.repeat(250)],
+])('paragraphs in nested %s near the depth limit take about as long as without them', { retry: 2 }, (_, prefix) => {
+	const paragraphs = '<p>a</p>'.repeat(8000);
+
+	htmlToMdast(prefix + paragraphs);
+
+	const [flat, deep] = best([
+		[htmlToMdast, paragraphs, 1],
+		[htmlToMdast, prefix + paragraphs, 1],
+	]);
+
+	expect(deep / flat).toBeLessThan(DEEP_RATIO);
+});
+
+// Each level searches the content inside it again for links, until that throws.
+test('content in nested audio throws', () => {
+	expect(() => htmlToMdast('<audio>'.repeat(450) + '<em>a</em>'.repeat(5000) + '<hr>')).toThrow(TOO_LARGE);
+});
+
+// Each paragraph would be copied into every delete around it, until that throws.
+test('paragraphs in nested deletes throw in linear time', { retry: 2 }, () => {
+	const deletes = (html: string) => expect(() => htmlToMdast(html)).toThrow(TOO_LARGE);
+
+	expectLinear(deletes, (n) => '<del>'.repeat(500) + '<p>a</p>'.repeat(n), 2000);
+});
+
+const TOO_LARGE = new RangeError('picomark: the output would be too large');
+// 100 KB of input lets output that writes stored content again spend about 3 MB, and the output reach about 14 MB, so
+// what throws with it and writes less than that throws from spending, not from the end check.
+const FILLER = 'x'.repeat(100_000) + '\n\n';
+const table = (rows: number) => '|' + 'a|'.repeat(1000) + '\n|' + '-|'.repeat(1000) + '\n' + 'x\n'.repeat(rows);
+const withPlugin = (markdown: string) => toHtml(markdown, { plugins: [noop] });
+const hast = (markdown: string) => JSON.stringify(toHast(markdown));
+// Each `é` writes `%C3%A9`.
+const definition = (n: number) => '[a]: /' + 'é'.repeat(n) + '\n\n';
+const square = (n: number) => '|a'.repeat(n) + '|\n' + '|-'.repeat(n) + '|\n';
+
+test.each<[string, (input: string) => string, (n: number) => string, number, number]>([
+	// 999 empty cells per row, 10 characters each.
+	['padded table rows in toHast', hast, table, 100, 400],
+	['link references in toHast', hast, (n) => definition(500) + '[a] '.repeat(n), 500, 2000],
+	[
+		// Like remark, trees keep the line endings as written.
+		'reference titles in toHast',
+		hast,
+		(n) => '[a]: / "' + 't\r\n'.repeat(500) + '"\r\n\r\n' + '[a] '.repeat(n),
+		1500,
+		4000,
+	],
+])('output that writes stored content again spends from the budget: %s', (_, render, make, small, large) => {
+	render(FILLER + make(small));
+	expect(() => render(FILLER + make(large))).toThrow(TOO_LARGE);
+});
+
+// Each input writes about n² characters, past the limit for both n and 4n. Measuring the output only once it's done
+// would take quadratic time.
+test.each<[string, (input: string) => string, (n: number) => string, number]>([
+	['padded table rows', toHtml, (n) => square(n) + 'x\n'.repeat(n), 500],
+	['padded table rows with a plugin', withPlugin, (n) => square(n) + 'x\n'.repeat(n), 500],
+	['references in table cells', toHtml, (n) => definition(n) + square(n) + '|[a]'.repeat(n), 1000],
+	['link references', toHtml, (n) => definition(n) + '[a] '.repeat(n), 1000],
+	['link references in paragraphs', toHtml, (n) => definition(n) + '[a]\n\n'.repeat(n), 1000],
+	['image references', toHtml, (n) => definition(n) + '![a]'.repeat(n), 1000],
+	['link references with a plugin', withPlugin, (n) => definition(n) + '[a] '.repeat(n), 1000],
+	[
+		'link references in footnotes',
+		toHtml,
+		(n) =>
+			definition(n) +
+			Array.from({ length: n / 10 }, (_, i) => `[^${i}]: ` + '[a] '.repeat(10) + '\n\n').join('') +
+			Array.from({ length: n / 10 }, (_, i) => `[^${i}]`).join(' '),
+		1000,
+	],
+	// The title is 2n characters once escaped, n as written.
+	['reference titles', toHtml, (n) => '[a]: / "' + '&'.repeat(n) + '"\n\n' + '[a] '.repeat(n), 1500],
+	['nested quote prefixes', toMarkdown, (n) => '> '.repeat(n) + 'a\n' + 'b\n'.repeat(n), 1000],
+])('output that grows faster than the input throws in linear time: %s', { retry: 2 }, (_, render, make, n) => {
+	expectLinear((input) => expect(() => render(input)).toThrow(TOO_LARGE), make, n);
+});
+
+test('linear on references whose URL and title a plugin replaces', { retry: 2 }, () => {
+	const plugin: Plugin = {
+		name: 'replace',
+		linkReference(node, ctx) {
+			ctx.setAttribute(node, 'href', '#');
+			ctx.setAttribute(node, 'title', 't');
+		},
+	};
+
+	expectLinear(
+		(markdown) => toHtml(markdown, { plugins: [plugin] }),
+		(n) => '[a]: /' + 'é'.repeat(n) + ' "' + '&'.repeat(n) + '"\n\n' + '[a] '.repeat(n),
+		1000,
+	);
+});
+
+test('toHast spends for the cells that pad short table rows and the newlines between them', () => {
+	expect(() => toHast(table(80))).toThrow(TOO_LARGE);
+});
+
+test('toHast spends for the nodes of footnote references and back-references', () => {
+	const spend = vi.spyOn(Budget.prototype, 'spend');
+
+	const spent = (convert: (markdown: string) => unknown) => {
+		spend.mockClear();
+		convert('[^a]: x\n\n' + '[^a] '.repeat(1000));
+
+		return spend.mock.calls.reduce((sum, [n]) => sum + n, 0);
+	};
+
+	// Each reference adds a link and its text; each back-reference a link and its text, and after the first a space
+	// and a `sup` with its number and text. Their strings spend too.
+	expect(spent(toHast) - spent(toMdast)).toBeGreaterThan(ELEMENT_COST * (2 * 1000 + 2 + 5 * 999));
+	spend.mockRestore();
+});
+
+// Each node weighs 10 characters plus its strings, as docs/security.md describes the limit. What toHast spends covers the
+// tree it returns, so the limit holds for any size.
+test.each<[string, string, Plugin[]?]>([
+	['footnote references', '[^a]: x\n\n' + '[^a] '.repeat(10_000)],
+	[
+		'footnotes',
+		Array.from({ length: 10_000 }, (_, i) => `[^${i}]`).join(' ') +
+			'\n\n' +
+			Array.from({ length: 10_000 }, (_, i) => `[^${i}]: x`).join('\n\n'),
+	],
+	['nested quotes', '> '.repeat(30_000) + 'a'],
+	['nested lists', ('- '.repeat(30) + 'a\n').repeat(10_000)],
+	['nested tasks', ('- '.repeat(20) + '[ ] a\n').repeat(10_000)],
+	['tasks', '- [ ] a\n'.repeat(2000) + '\n- [x]\n'.repeat(2000)],
+	['code blocks', '```js\nx\n```\n'.repeat(2000)],
+	['inline code', '`x` '.repeat(2000)],
+	['ordered lists', '1234567. a\n\n- b\n\n'.repeat(2000)],
+	['padded table rows', table(60)],
+	['tables', '| a |\n| - |\n\n'.repeat(2000)],
+	// Percent-encoding makes each URL 9 times as long.
+	['encoded URLs', '[map](東京) ![map](東京) '.repeat(2000)],
+	['one footnote', 'a[^1]\n\n[^1]: b'],
+	['empty aligned cells', '|' + 'a|'.repeat(20) + '\n|' + ':-:|'.repeat(20) + '\n' + '|\n'.repeat(2400)],
+	['wide aligned table', '|' + 'a|'.repeat(1000) + '\n|' + ':-:|'.repeat(1000) + '\n' + 'x\n'.repeat(41)],
+	[
+		'list starts from plugins',
+		'1. a\n\n<!---->\n\n'.repeat(2000),
+		[{ name: 'start', list: (node, ctx) => ctx.set(node, 'start', 123456789012345) }],
+	],
+])('toHast trees stay within the limit or throw: %s', (_, markdown, plugins) => {
+	const spend = vi.spyOn(Budget.prototype, 'spend');
+	let tree: HastRoot;
+
+	try {
+		tree = toHast(markdown, { plugins });
+	} catch (error) {
+		expect(error).toStrictEqual(TOO_LARGE);
+		spend.mockRestore();
+
+		return;
+	}
+
+	const spent = spend.mock.calls.reduce((sum, [n]) => sum + n, 0);
+	let weight = 0;
+
+	spend.mockRestore();
+
+	for (const stack: HastNode[] = [tree]; stack.length;) {
+		const node = stack.pop()!;
+
+		weight += 10 + (node.value?.length ?? 0);
+		weight += Object.values(node.properties ?? {}).reduce((sum: number, value) => sum + String(value).length, 0);
+		stack.push(...(node.children ?? []));
+	}
+
+	expect(weight).toBeLessThanOrEqual(spent);
+	expect(weight).toBeLessThanOrEqual(1_000_000 + 20 * markdown.length);
+});
+
+test("toHast doesn't build or spend for the reference URL and title that a plugin replaces", () => {
+	const plugin: Plugin = {
+		name: 'replace',
+		linkReference(node, ctx) {
+			ctx.setAttribute(node, 'href', '#');
+			ctx.setAttribute(node, 'title', 't');
+		},
+	};
+	// 2.4 MB of URLs and 1.6 MB of titles, if built for each reference.
+	const long = '[a]: /' + 'é'.repeat(1000) + ' "' + 't'.repeat(4000) + '"\n\n';
+
+	expect(JSON.stringify(toHast(long + '[a] '.repeat(400), { plugins: [plugin] }))).not.toContain('%C3%A9');
+
+	const image: Plugin = { name: 'src', imageReference: (node, ctx) => ctx.setAttribute(node, 'src', '#') };
+
+	expect(JSON.stringify(toHast(definition(1000) + '![a] '.repeat(1000), { plugins: [image] }))).not.toContain(
+		'%C3%A9',
+	);
+});
+
+// A plugin like GitHub alerts, which reads the first child of each quote.
+test('linear on nested quotes whose children a plugin reads after an edit', { retry: 2 }, () => {
+	const plugin: Plugin = {
+		name: 'alerts',
+		blockquote(node, ctx) {
+			first(node);
+			ctx.setAttribute(node, 'class', 'alert');
+		},
+	};
+
+	expectLinear(
+		(markdown) => toHtml(markdown, { plugins: [plugin] }),
+		(n) => '> '.repeat(n) + 'a\n\nb',
+		2000,
+	);
+});
+
+test.each<[string, (n: number) => string]>([
+	['CRLF', (n) => 'a\r\n'.repeat(n)],
+	['NUL', (n) => '`' + '\0'.repeat(n) + '`'],
+])('linear on text with %s that a plugin reads many times', { retry: 2 }, (_, make) => {
+	const before = (root: NodeView, ctx: Context) => {
+		for (let i = 0; i < ctx.source.length; i++) {
+			ctx.textContent(root);
+		}
+	};
+
+	expectLinear((markdown) => toHtml(markdown, { plugins: [{ name: 'read', before }] }), make, 1000);
+});
+
+test.each<[string, Omit<Plugin, 'name'>, (n: number) => string]>([
+	['siblings', { paragraph: (node, ctx) => void ctx.parent(node)!.children }, (n) => 'a\n\n'.repeat(n)],
+	['align', { tableCell: (node, ctx) => void ctx.parent(ctx.parent(node)!)!.align }, (n) => square(n)],
+])('linear on a plugin that reads the %s of every node', { retry: 2 }, (name, visitors, make) => {
+	expectLinear((markdown) => toHtml(markdown, { plugins: [{ name, ...visitors }] }), make, 5000);
+});
+
+test('plugins that edit and read the siblings of many nodes throw', () => {
+	const paragraph = (node: NodeView, ctx: Context) => {
+		ctx.insertAfter(node, { type: 'thematicBreak' });
+		first(ctx.parent(node)!);
+	};
+
+	const run = (n: number) => toHtml('a\n\n'.repeat(n), { plugins: [{ name: 'edit', paragraph }] });
+
+	run(5000);
+	expect(() => run(20_000)).toThrow(new RangeError('picomark: plugins read too much of the document'));
+});
+
+test('plugins that read the text of many nested nodes throw, also after they catch that', () => {
+	const errors: unknown[] = [];
+
+	const blockquote = (node: NodeView, ctx: Context) => {
+		try {
+			ctx.textContent(node);
+		} catch (error) {
+			errors.push(error);
+		}
+	};
+
+	toHtml('> '.repeat(3000) + 'a', { plugins: [{ name: 'read', blockquote }] });
+	expect(errors).toHaveLength(0);
+
+	// Each read also pays for the length of the text.
+	toHtml('> '.repeat(5000) + 'x'.repeat(1_500_000), { plugins: [{ name: 'read', blockquote }] });
+	expect(errors).not.toHaveLength(0);
+	errors.length = 0;
+
+	// The first reads walk 20 nodes per character and 10 million more.
+	toHtml('> '.repeat(16_000) + 'a', { plugins: [{ name: 'read', blockquote }] });
+	expect(errors.length).toBeGreaterThan(15_000);
+	expect(errors.at(-1)).toStrictEqual(new RangeError('picomark: plugins read too much of the document'));
+}, 60_000);
+
+test('plugins that walk the descendants of many nested nodes throw', () => {
+	const blockquote = (node: NodeView, ctx: Context) => void [...ctx.descendants(node, 'heading')];
+	const run = (n: number) => toHtml('> '.repeat(n) + 'a', { plugins: [{ name: 'walk', blockquote }] });
+
+	run(3000);
+	expect(() => run(16_000)).toThrow(new RangeError('picomark: plugins read too much of the document'));
+});
+
+test('trees and Markdown add no cells to short table rows, so they can have many', () => {
+	expect(toMdast(table(4000)).children[0].children).toHaveLength(4001);
+	expect(toMarkdown(table(4000))).toContain('\n| x |\n');
+});
+
+test('toMarkdown writes tables unaligned once their padding has used up the budget', () => {
+	// 100 KB of padding each, for 1.6 KB.
+	const wide = '| a |\n| - |\n| ' + 'x'.repeat(1000) + ' |\n' + '| b |\n'.repeat(100) + '\n';
+	const tables = toMarkdown(wide.repeat(40)).split('\n\n');
+
+	expect(tables[0]).toContain('| b' + ' '.repeat(999) + ' |');
+	expect(tables[38]).toBe(wide.trim());
+});
+
+test("toMarkdown's table padding leaves the budget to the content after it", () => {
+	// Padding just under what the budget allows, then 2000 tables that each pad a little, then a rule.
+	const big = '| a |\n| - |\n| ' + 'x'.repeat(1000) + ' |\n' + '| b |\n'.repeat(1877) + '\n';
+	const tiny = '| ab |\n| -- |\n| a |\n\n';
+
+	expect(toMarkdown(big + tiny.repeat(2000) + '***')).toMatch(/\n\*\*\*\n$/);
+});
+
+test.each<[string, (n: number) => string, number, number]>([
+	// Each row adds 999 cells.
+	['column spans', (n) => '<table>' + '<tr><td colspan=1000>x'.repeat(n), 100, 1000],
+	// Each of the 1000 rows below gets a cell for each of the first row's cells.
+	['row spans', (n) => '<table><tr>' + '<td rowspan=1000>x'.repeat(n) + '<tr><td>y'.repeat(1000), 100, 1000],
+	['padding', (n) => '<table><tr>' + '<td>x'.repeat(1000) + '<tr><td>x'.repeat(n), 100, 1000],
+	// Each delete writes its paragraphs again after each of the rules, which each end it.
+	['passes over nested deletes', (n) => '<del>'.repeat(500) + '<hr>'.repeat(n), 1000, 8000],
+	// Each paragraph is copied into every delete around it.
+	['copies of nested deletes', (n) => '<del><p>x</p>'.repeat(n), 200, 500],
+	['links copied around flow', (n) => '<a href="/' + 'u'.repeat(n) + '">' + '<div>x</div>'.repeat(n), 500, 2000],
+	// Each `日` of the base is stored as `%E6%97%A5`.
+	[
+		'non-ASCII URLs resolved against a base',
+		(n) => '<base href="https://a.example/' + '日'.repeat(n) + '/">' + '<a href=x>x</a> '.repeat(n),
+		200,
+		1000,
+	],
+	[
+		'URLs resolved against a base',
+		(n) => '<base href="https://a.example/' + 'a'.repeat(n) + '/">' + '<a href=x>x</a> '.repeat(n),
+		500,
+		2000,
+	],
+	[
+		'root-relative URLs under a long host',
+		(n) => '<base href="http://' + 'a'.repeat(n) + '/">' + '<a href="/y">z</a>'.repeat(n),
+		200,
+		2000,
+	],
+	// Each spends for the whole base, though it writes little or none of it.
+	[
+		'URLs that climb out of a long base',
+		(n) => '<base href="http://a/' + 'x/'.repeat(n) + '">' + '<a href="../y">z</a>'.repeat(n),
+		200,
+		2000,
+	],
+	[
+		'absolute URLs under a long base',
+		(n) => '<base href="http://a/' + 'a'.repeat(n) + '">' + '<a href="http://b/y">z</a>'.repeat(n),
+		200,
+		2000,
+	],
+	[
+		'images under a base with a long query',
+		(n) => '<base href="http://a/?' + 'q'.repeat(n) + '">' + '<img src="#y">'.repeat(n),
+		200,
+		2000,
+	],
+	// The parser reopens the link, with its URL, in each paragraph.
+	['reopened elements', (n) => '<p><a href=' + 'x'.repeat(n) + '>x' + '<p>x'.repeat(n), 100, 1000],
+])('htmlToMdast spends from the budget for what it adds: %s', (_, make, small, large) => {
+	htmlToMdast(make(small));
+	expect(() => htmlToMdast(make(large))).toThrow(TOO_LARGE);
+});
+
+test('the APIs that return strings check their size', () => {
+	const check = vi.spyOn(Budget.prototype, 'check');
+
+	for (const render of [toHtml, withPlugin, toMarkdown, htmlToMarkdown]) {
+		check.mockImplementationOnce(() => {
+			throw TOO_LARGE;
+		});
+		expect(() => render('a'), render.name).toThrow(TOO_LARGE);
+	}
+
+	check.mockRestore();
+});
+
+// 100 KB added by a plugin lets toHast pad 100 more rows of 999 cells, at 20 characters each with the newlines.
+const ADDED = 'y'.repeat(100_000);
+const first = (root: NodeView) => root.children[0];
+
+test.each<[string, number, (root: NodeView, ctx: Context) => void]>([
+	['strings', 100, (root, ctx) => ctx.replace(first(first(root)), ADDED)],
+	['nodes', 100, (root, ctx) => ctx.replace(first(first(root)), { type: 'text', value: ADDED })],
+	['fields', 100, (root, ctx) => ctx.set(first(first(root)), 'value', ADDED)],
+	[
+		'titles',
+		100,
+		(root, ctx) => ctx.replace(first(first(root)), { type: 'link', url: '', title: ADDED, children: [] }),
+	],
+	['code meta', 100, (root, ctx) => ctx.replace(first(root), { type: 'code', value: '', meta: ADDED })],
+	[
+		'element names',
+		100,
+		(root, ctx) => ctx.replace(first(root), { type: 'paragraph', data: { hName: ADDED }, children: [] }),
+	],
+	['attributes', 100, (root, ctx) => ctx.setAttribute(first(root), 'title', ADDED)],
+	['attribute names', 100, (root, ctx) => ctx.setAttribute(first(root), ADDED, true)],
+	[
+		// Their 100,000 newlines in toHast spend too.
+		'empty nodes',
+		60,
+		(root, ctx) =>
+			ctx.insertAfter(
+				first(root),
+				Array.from({ length: 100_000 }, () => ({ type: 'thematicBreak' })),
+			),
+	],
+	[
+		'reference labels',
+		100,
+		(root, ctx) =>
+			ctx.replace(first(first(root)), {
+				type: 'linkReference',
+				identifier: 'a',
+				label: ADDED,
+				referenceType: 'full',
+				children: [],
+			}),
+	],
+	// 6 MB for the original and 6 MB for the copy: missing any of the copy's 3 parts leaves too little.
+	[
+		'copies',
+		600,
+		(root, ctx) => {
+			ctx.replace(first(root), {
+				type: 'paragraph',
+				data: { hName: ADDED, hProperties: { title: ADDED } },
+				children: [{ type: 'text', value: ADDED }],
+			});
+			ctx.insertAfter(first(root), first(root));
+		},
+	],
+])('content that plugins add counts toward the budget: %s', (_, rows, before) => {
+	// toHast spends for the cells it adds, where output strings may be larger.
+	const markdown = 'p\n\n' + table(rows);
+
+	expect(() => toHast(markdown, { plugins: [noop] })).toThrow(TOO_LARGE);
+	toHast(markdown, { plugins: [{ name: 'add', before }] });
+});
+
+test.each(['value', 'extra', 'label'])('every string of a tree node spends from the budget: %s', (field) => {
+	const tree = new Tree(new Budget(0), '');
+	const strings = { value: '', extra: null, label: null, [field]: 'x'.repeat(1_000_000) };
+
+	expect(() => tree.make(TEXT, 0, strings.value!, strings.extra, strings.label, 0, 0)).toThrow(TOO_LARGE);
+});
+
+// The output stays small in memory, as each line shares its prefix, but its length would pass the engine's limit.
+test.each([
+	['one deep quote', '> '.repeat(20_000) + 'a\n' + 'b\n'.repeat(20_000)],
+	['many deep quotes', ('> '.repeat(1000) + 'a\n' + 'b\n'.repeat(1000) + '\n').repeat(300)],
+])('toMarkdown throws its own error before line prefixes reach the longest string: %s', (_, markdown) => {
+	expect(() => toMarkdown(markdown)).toThrow(TOO_LARGE);
+});
+
+test('the end check throws when the output is more than 1 MB plus 128 times the input', () => {
+	const budget = new Budget(10);
+
+	expect(budget.check('x'.repeat(1_001_280))).toHaveLength(1_001_280);
+	expect(() => budget.check('x'.repeat(1_001_281))).toThrow(
+		new RangeError('picomark: the output would be too large'),
+	);
+	// Footnote back-references, the largest output real documents write, come to about 70 times the input.
+
+	// V8 can't make a string of 1 MB plus 128 times this input.
+	expect(() => new Budget(10_000_000).fit(500_000_001)).toThrow(TOO_LARGE);
+});
+
+test("attributes that plugins add to references don't pay for repeating a long URL", () => {
+	const plugin: Plugin = { name: 'target', linkReference: (node, ctx) => ctx.setAttribute(node, 'target', '_blank') };
+	const links = (length: number) => `[a]: /${'u'.repeat(length)}\n\n` + '[a] '.repeat(10_000);
+
+	toHtml(links(100), { plugins: [plugin] });
+	expect(() => toHtml(links(1000), { plugins: [plugin] })).toThrow(TOO_LARGE);
+});
+
+test.each<[string, (root: NodeView, ctx: Context) => void]>([
+	['fields', (root, ctx) => ctx.set(first(first(root)), 'url', ADDED)],
+	// The second node is invalid, after the first was checked.
+	['insertions', (root, ctx) => ctx.insertAfter(first(root), [ADDED, { type: 'nope' } as never])],
+	['attributes that are no strings', (root, ctx) => ctx.insertAfter(first(root), [ADDED, withClass(Symbol('s'))])],
+	[
+		'attributes that throw as strings',
+		(root, ctx) =>
+			ctx.insertAfter(first(root), [
+				ADDED,
+				withClass({
+					toString() {
+						throw new TypeError('no');
+					},
+				}),
+			]),
+	],
+])('content that plugins fail to add counts nothing toward the budget: %s', (_, edit) => {
+	const before = (root: NodeView, ctx: Context) => expect(() => edit(root, ctx)).toThrow(TypeError);
+
+	expect(() => toHtml('p\n\n' + table(200), { plugins: [{ name: 'add', before }] })).toThrow(TOO_LARGE);
+});
+
+function withClass(item: unknown): never {
+	return { type: 'paragraph', children: [], data: { hProperties: { className: [item] } } } as never;
+}
+
+test('plugins can add more than their input allows', () => {
+	const added = 'y'.repeat(2_000_000);
+	const before = (root: NodeView, ctx: Context) => ctx.replace(first(first(root)), { type: 'text', value: added });
+
+	expect(toHtml('p', { plugins: [{ name: 'add', before }] })).toBe(`<p>${added}</p>\n`);
+});
+
+test('content that plugins add and remove again counts nothing toward the budget', () => {
+	const before = (root: NodeView, ctx: Context) => {
+		ctx.set(first(first(root)), 'value', ADDED);
+		ctx.set(first(first(root)), 'value', 'p');
+	};
+
+	expect(() => toHtml('p\n\n' + table(200), { plugins: [{ name: 'add', before }] })).toThrow(TOO_LARGE);
+});
+
+test.each([
+	['text', 'x'.repeat(100_000) + '\n\n' + 'y'.repeat(100_000)],
+	// Each builds a link with its URL and text, 3 times its length.
+	['autolinks', 'www.a.co '.repeat(20_000)],
+	['text in a list in a quote', '> - ' + 'x'.repeat(100_000)],
+])("content that plugins read doesn't count toward the budget: %s", (_, markdown) => {
+	expect(creditAfterEdit(markdown, (node, ctx) => ctx.setAttribute(node, 'title', 'q'))).toBeLessThan(100);
+});
+
+test('content that plugins add counts in full when content they read builds smaller', () => {
+	const credit = creditAfterEdit('\\*'.repeat(100_000), (node, ctx) =>
+		ctx.insertAfter(node, { type: 'html', value: ADDED }),
+	);
+
+	expect(credit).toBeGreaterThanOrEqual(100_000);
+});
+
+// What the budget grows by when a plugin edits the first paragraph of `'p\n\n' + markdown`, then builds the pending
+// inline content of the others.
+function creditAfterEdit(markdown: string, edit: (node: NodeView, ctx: Context) => void): number {
+	const grow = vi.spyOn(Budget.prototype, 'grow');
+	let edited = false;
+	const plugin: Plugin = {
+		name: 'edit',
+		paragraph(node, ctx) {
+			if (edited) {
+				first(node);
+			} else {
+				edited = true;
+				edit(node, ctx);
+			}
+		},
+	};
+
+	toHtml('p\n\n' + markdown, { plugins: [plugin] });
+
+	const credit = grow.mock.lastCall![0];
+
+	grow.mockRestore();
+
+	return credit;
+}
+
+test('content that plugins remove leaves the budget as it was', () => {
+	// About 1.5 MB of padding, which the 100 KB paragraph pays for.
+	const markdown = 'x'.repeat(100_000) + '\n\n| a |\n| - |\n| ' + 'x'.repeat(1000) + ' |\n' + '| b |\n'.repeat(1500);
+	const before = (root: NodeView, ctx: Context) => ctx.remove(first(root));
+
+	expect(toMarkdown(markdown, { plugins: [{ name: 'remove', before }] })).toContain('| b' + ' '.repeat(999) + ' |');
+});
+
+test('nothing refills the budget', () => {
+	const budget = new Budget(10);
+
+	for (const n of [-1, Number.NaN, Infinity]) {
+		expect(() => budget.spend(n)).toThrow(TOO_LARGE);
+	}
+
+	// A negative row span counts as 1, so it can't take back the cells its column span adds.
+	const negative = '<table><tr><td rowspan=-99999999999 colspan=1000>a</table>';
+	const base = '<base href="https://a.example/' + 'a'.repeat(2000) + '/">' + '<a href=x>x</a> '.repeat(2000);
+
+	expect(htmlToMdast(negative).children[0].children![0].children).toHaveLength(1000);
+	expect(() => htmlToMdast(negative + base)).toThrow(TOO_LARGE);
+});
+
+// Labels of `%` and `%25` all give the id `%25`, so each footnote searches for a free one.
+test('linear on footnote labels that give the same id', { retry: 2 }, () => {
+	const label = (i: number) => Array.from({ length: 14 }, (_, bit) => ((i >> bit) & 1 ? '%25' : '%')).join('');
+
+	const make = (n: number) => {
+		const labels = Array.from({ length: n }, (_, i) => label(i));
+
+		return labels.map((l) => `[^${l}]`).join('\n') + '\n\n' + labels.map((l) => `[^${l}]: x`).join('\n\n');
+	};
+
+	expectLinear(toHtml, make, 1000);
+});
+
+function expectLinear(render: Render, make: (n: number) => string, n: number): void {
+	const small = make(n);
+	const large = make(4 * n);
+
+	render(large);
+
+	const repeat = Math.ceil(MIN_RUN_MS / time(render, small, 1));
+	const [smallTime, largeTime] = best([
+		[render, small, repeat],
+		[render, large, Math.ceil(repeat / 4)],
+	]);
+
+	expect(largeTime / smallTime, render.name).toBeLessThan(MAX_RATIO);
+}
+
+test('linear on a task after definitions, with plugins', { retry: 2 }, () => {
+	const tree = (markdown: string) => toHtml(markdown, { plugins: [noop] });
+
+	expectLinear(tree, (n) => '- ' + '[a]: /u\n  '.repeat(n) + '[x] t\n\n' + '  p\n\n'.repeat(n), 10_000);
+});
+
+// The n-to-4n check missed this one: the quadratic part stays small next to parsing until the input is large, so this
+// compares the two paths on one large input instead.
+test('the tree path takes about as long as the direct path on a long delimiter run', () => {
+	const markdown = '*'.repeat(100_000) + 'x' + ' x*'.repeat(100_000);
+	const tree = (input: string) => toHtml(input, { plugins: [noop] });
+
+	tree(markdown);
+
+	const [direct, plugins] = best([
+		[toHtml, markdown, 1],
+		[tree, markdown, 1],
+	]);
+
+	expect(plugins / direct).toBeLessThan(MAX_TREE_RATIO);
+});
+
+// Deep nesting in many paragraphs, whose cost per paragraph the n-to-4n check can't see.
+test('toMarkdown takes about as long as toMdast on nested emphasis', () => {
+	const markdown = ('*'.repeat(166) + '_' + '*a'.repeat(200) + '\n\n').repeat(100);
+
+	toMarkdown(markdown);
+
+	const [parse, write] = best([
+		[toMdast, markdown, 1],
+		[toMarkdown, markdown, 1],
+	]);
+
+	expect(write / parse).toBeLessThan(MAX_TREE_RATIO);
+});
+
+// V8 runs out of stack on a regex that repeats a group millions of times.
+test('toMarkdown handles millions of characters after a `<`, and of blank lines before plugin HTML', () => {
+	const digits = '<' + '1'.repeat(9_000_000);
+	const insert: Plugin = {
+		name: 'insert',
+		paragraph(node, ctx) {
+			ctx.replace(node, { type: 'html', value: '\n'.repeat(4_000_000) + ' <b>' });
+		},
+	};
+
+	// Compared here, as a failing `toBe` would print them.
+	expect(toMarkdown(digits) === digits + '\n').toBe(true);
+	expect(toMarkdown('a', { plugins: [insert] })).toBe('<b>\n');
+}, 15_000);

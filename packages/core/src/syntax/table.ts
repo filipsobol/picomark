@@ -1,0 +1,282 @@
+import { REVERSE_SOLIDUS, VERTICAL_LINE } from '../common/chars.ts';
+import { CELL, NO_ALIGN, ROW, TABLE } from '../common/kinds.ts';
+import { unstamp } from '../parse/block-tree.ts';
+import { trimEnd, trimInline, sourceOffset } from './shared.ts';
+import type { Block, BlockData } from '../parse/block-data.ts';
+import type { Blocks } from '../parse/block.ts';
+import type { InlineRenderer } from '../render/inline.ts';
+import type { HtmlRenderer } from '../render/tree.ts';
+import type { Tree } from '../tree/arena.ts';
+import type { InlineBuilder } from '../tree/inline-tree.ts';
+import type { Anchors } from './shared.ts';
+
+const DELIMITER_CELL = /[ \t]*(:?)-+(:?)[ \t]*(?:\||$)/y;
+const ALIGN_ATTRIBUTES: Record<string, string> = { l: ' align="left"', c: ' align="center"', r: ' align="right"' };
+
+function cellEnd(text: string, start: number, end: number): number {
+	for (let i = start; i < end; i++) {
+		const code = text.charCodeAt(i);
+
+		if (code === VERTICAL_LINE) {
+			return i;
+		}
+
+		if (code === REVERSE_SOLIDUS) {
+			i++;
+		}
+	}
+
+	return end;
+}
+
+function rowStart(text: string, start: number): number {
+	return text.charCodeAt(start) === VERTICAL_LINE ? start + 1 : start;
+}
+
+function countCells(text: string, start: number, end: number): number {
+	const stop = trimEnd(text, start, end);
+	let cells = 0;
+
+	for (let pos = rowStart(text, start); pos < stop; pos = cellEnd(text, pos, stop) + 1) {
+		cells++;
+	}
+
+	return cells;
+}
+
+// Returns one alignment letter per column (`l`, `c`, `r` or `n`), or '' if the line isn't a delimiter row.
+export function delimiterRow(text: string, start: number, end: number): string {
+	const row = text.slice(rowStart(text, start), trimEnd(text, start, end));
+	let aligns = '';
+
+	DELIMITER_CELL.lastIndex = 0;
+
+	while (DELIMITER_CELL.lastIndex < row.length) {
+		const match = DELIMITER_CELL.exec(row);
+
+		if (!match) {
+			return '';
+		}
+
+		if (match[1]) {
+			aligns += match[2] ? 'c' : 'l';
+		} else {
+			aligns += match[2] ? 'r' : 'n';
+		}
+	}
+
+	return aligns;
+}
+
+function tableRow(inline: InlineRenderer, text: string, aligns: string, start: number, tag: string): string {
+	const rowEnd = trimEnd(text, start, text.indexOf('\n', start));
+	let html = '<tr>\n';
+	let pos = rowStart(text, start);
+
+	for (let column = 0; column < aligns.length; column++) {
+		let content = '';
+
+		inline.budget.fit(html.length);
+
+		if (pos < rowEnd) {
+			const stop = cellEnd(text, pos, rowEnd);
+
+			content = inline.render(trimInline(text.slice(pos, stop).replaceAll('\\|', '|')));
+			pos = stop + 1;
+		}
+
+		html += '<' + tag + alignAttribute(aligns, column) + '>' + content + '</' + tag + '>\n';
+	}
+
+	return html + '</tr>\n';
+}
+
+export function tableStart(blocks: Blocks, start: number, end: number): boolean {
+	const aligns = delimiterRow(blocks.source, start, end);
+
+	if (!aligns) {
+		return false;
+	}
+
+	const data = blocks.data;
+	const paragraph = blocks.tip;
+	const header = data.lastLine(paragraph);
+	// Read the header from the source: reading the accumulated text would flatten it on every attempt.
+	const line = data.lastLineSource(paragraph);
+	const lineEnd = line + data.textLength(paragraph) - 1 - header;
+
+	if (countCells(blocks.source, line, lineEnd) !== aligns.length) {
+		return false;
+	}
+
+	data.setTable(header === 0 ? paragraph : splitTable(blocks, paragraph, line, lineEnd), line, aligns);
+	blocks.clearBlank();
+
+	return true;
+}
+
+function splitTable(blocks: Blocks, paragraph: Block, line: number, lineEnd: number): Block {
+	const data = blocks.data;
+	const header = data.lastLine(paragraph);
+	// Read before closing the paragraph, which moves its base past definitions and task markers, and which frees its
+	// fields for the table if it held only definitions.
+	const base = data.base(paragraph);
+	const anchors = data.anchors(paragraph);
+
+	data.cutText(paragraph, 0, header);
+
+	if (blocks.tree) {
+		unstamp(blocks);
+		data.setStop(paragraph, sourceOffset(anchors, base + header - 1));
+	}
+
+	blocks.close(blocks.stack.length - 1);
+
+	const table = blocks.push(TABLE, line);
+
+	data.appendLine(table, line, lineEnd);
+
+	if (blocks.tree) {
+		data.setBase(table, base + header);
+		data.setAnchors(table, anchors);
+	}
+
+	return table;
+}
+
+export function renderTable(inline: InlineRenderer, text: string, aligns: string): string {
+	let line = text.indexOf('\n') + 1;
+	let html = '<table>\n<thead>\n' + tableRow(inline, text, aligns, 0, 'th') + '</thead>\n';
+
+	if (line === text.length) {
+		return html + '</table>\n';
+	}
+
+	html += '<tbody>\n';
+
+	for (; line < text.length; line = text.indexOf('\n', line) + 1) {
+		inline.budget.fit(html.length);
+		html += tableRow(inline, text, aligns, line, 'td');
+	}
+
+	return html + '</tbody>\n</table>\n';
+}
+
+export function enterTable(renderer: HtmlRenderer, n: number): void {
+	renderer.html += renderer.open(n, 'table', '') + (renderer.tree.first(n) ? '>\n<thead>\n' : '>\n');
+}
+
+export function enterRow(renderer: HtmlRenderer, n: number): void {
+	renderer.column = 0;
+	renderer.html += renderer.open(n, 'tr', '') + '>\n';
+}
+
+export function enterCell(renderer: HtmlRenderer, n: number): boolean {
+	const tree = renderer.tree;
+	const table = tree.parent(tree.parent(n));
+	const align = tree.value(table);
+
+	// Like cmark-gfm, cells beyond the delimiter row's are dropped.
+	if (renderer.column >= align.length && !(tree.flags(table) & NO_ALIGN)) {
+		return false;
+	}
+
+	renderer.html += renderer.open(n, cellTag(tree, n), alignAttribute(align, renderer.column++)) + '>';
+
+	return true;
+}
+
+export function exitTable(renderer: HtmlRenderer, n: number): void {
+	const tree = renderer.tree;
+
+	const first = tree.first(n);
+
+	if (first) {
+		renderer.html += tree.next(first) ? '</tbody>\n' : '</thead>\n';
+	}
+
+	renderer.html += renderer.close(n, '</table>\n');
+}
+
+export function exitRow(renderer: HtmlRenderer, n: number): void {
+	const tree = renderer.tree;
+	const align = tree.value(tree.parent(n));
+	const tag = cellTag(tree, n);
+
+	for (; renderer.column < align.length; renderer.column++) {
+		renderer.html += '<' + tag + alignAttribute(align, renderer.column) + '></' + tag + '>\n';
+	}
+
+	renderer.html += renderer.close(n, '</tr>\n');
+}
+
+export function exitCell(renderer: HtmlRenderer, n: number): void {
+	renderer.html += renderer.close(n, '</' + cellTag(renderer.tree, n) + '>\n');
+}
+
+function cellTag(tree: Tree, n: number): string {
+	const row = tree.kind(n) === ROW ? n : tree.parent(n);
+
+	return tree.prev(row) ? 'td' : 'th';
+}
+
+function alignAttribute(align: string, column: number): string {
+	return ALIGN_ATTRIBUTES[align[column]] ?? '';
+}
+
+// GFM unescapes pipes before inline parsing; `anchors` gets the shifted offsets mapped back to the source.
+function unescapePipes(value: string, anchors: number[], block: Anchors, offset: number): string {
+	let unescaped = '';
+	let from = 0;
+
+	for (let at = value.indexOf('\\|'); at !== -1; at = value.indexOf('\\|', at + 2)) {
+		unescaped += value.slice(from, at);
+		anchors.push(unescaped.length, sourceOffset(block, offset + at + 1));
+		from = at + 1;
+	}
+
+	return unescaped + value.slice(from);
+}
+
+export function buildTable(tree: Tree, inline: InlineBuilder, data: BlockData, table: Block, parent: number): void {
+	const text = data.text(table);
+	const base = data.base(table);
+	const lines = data.anchors(table);
+
+	for (let line = 0; line < text.length;) {
+		const lineEnd = text.indexOf('\n', line);
+		const end = trimEnd(text, line, lineEnd);
+		// Like remark, rows and their last cells take trailing whitespace.
+		const rowEnd = sourceOffset(lines, base + lineEnd - 1) + 1;
+		const row = tree.makeNode(ROW, 0, sourceOffset(lines, base + line), rowEnd);
+
+		tree.append(parent, row);
+
+		for (let pos = rowStart(text, line); pos < end;) {
+			const stop = cellEnd(text, pos, end);
+			// Like remark, a cell starts at its leading pipe.
+			const cellStart = pos > line && text.charCodeAt(pos - 1) === VERTICAL_LINE ? pos - 1 : pos;
+			const cell = tree.makeNode(
+				CELL,
+				0,
+				sourceOffset(lines, base + cellStart),
+				stop >= end - 1 ? rowEnd : sourceOffset(lines, base + stop - 1) + 1,
+			);
+
+			tree.append(row, cell);
+
+			const anchors = [0, sourceOffset(lines, base + pos)];
+			const value = unescapePipes(text.slice(pos, stop), anchors, lines, base + pos);
+
+			inline.build(trimInline(value), cell, { anchors }, 0);
+			pos = stop + 1;
+		}
+
+		// Like remark, a row of a lone pipe has one empty cell.
+		if (!tree.first(row)) {
+			tree.append(row, tree.makeNode(CELL, 0, tree.start(row), rowEnd));
+		}
+
+		line = lineEnd + 1;
+	}
+}

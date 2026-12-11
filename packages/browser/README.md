@@ -1,0 +1,24 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/logo.svg" alt="picomark" width="84" height="84" />
+</p>
+
+# @picomark/browser
+
+Fast Markdown for browsers. Convert Markdown to HTML, edit it with plugins, or turn HTML and DOM nodes back into Markdown. It uses the browser's own HTML parser, so your users download less.
+
+```sh
+npm install @picomark/browser
+```
+
+```ts
+import { toHtml } from '@picomark/browser';
+
+toHtml('# **Hello** world!');
+// '<h1><strong>Hello</strong> world!</h1>\n'
+```
+
+picomark doesn't sanitize HTML. Sanitize the output before showing Markdown you don't trust.
+
+It needs a DOM, so it doesn't work in Web Workers. Use [`@picomark/node`](https://www.npmjs.com/package/@picomark/node) there.
+
+Documentation: [picomark.dev](https://picomark.dev) · Source: [github.com/filipsobol/picomark](https://github.com/filipsobol/picomark)

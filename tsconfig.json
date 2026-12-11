@@ -1,0 +1,26 @@
+{
+	"compilerOptions": {
+		"target": "ES2024",
+		"module": "NodeNext",
+		"strict": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noEmit": true,
+		"declaration": true,
+		"isolatedDeclarations": true,
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true,
+		"resolveJsonModule": true,
+		"verbatimModuleSyntax": true,
+		// Workspace packages resolve to their sources, so tests and type checks need no build.
+		"customConditions": ["@picomark/source"],
+		"types": ["node"]
+	},
+	"include": [
+		"packages/*/src/**/*.ts",
+		"packages/*/test/**/*.ts",
+		"packages/tests/**/*.ts",
+		"vitest.config.ts",
+		"vitest.stryker.config.ts"
+	]
+}
