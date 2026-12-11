@@ -22,6 +22,7 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 - **Recording differences:** each one goes into the named list its tests use (`REMARK_DIFFERENCES` in `packages/tests/node/tree.test.ts`, `differences` and `treeDifferences` in `packages/tests/fixtures/html-markdown-expected.ts`), and into compatibility.md only as priority 3 describes.
 - **Security review:** changes to escaping, URLs, the Markdown writer, output limits, HTML parsing or plugin reads should get a separate security review. It tries hostile input, other parsers reading picomark's Markdown, and inputs of size n, 4n and 16n for linear time.
 - **HTML → Markdown stability:** saving the Markdown again must not change it. `packages/tests/fixtures/round-trip.ts` checks this, and its list of unstable inputs must only shrink.
+- **Changelog:** add every change users can notice (new features, changed output or behaviour, fixes, breaking changes) to the `## Unreleased` section at the top of [CHANGELOG.md](../CHANGELOG.md), in a short line written for users. Refactors, tests and internal changes don't go there.
 
 ## Repository and package layout
 
@@ -35,6 +36,8 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 | `bench/` | Private benchmark suite (`picomark-bench`). | — |
 
 A package that imports only types from another package still lists it in `dependencies`, not `devDependencies`: its published `.d.ts` files import it, and strict package managers (pnpm, Yarn PnP) don't resolve undeclared packages. Plugins depend on `picomark` with `workspace:^`, so they can share one copy of it with `@picomark/node` or `@picomark/browser`.
+
+Package READMEs use absolute URLs, as npm can't show relative links or images.
 
 ### Entry-point and bundle invariants
 
@@ -129,11 +132,3 @@ Every hot-path optimization must be backed by measurements. Less code is worth s
 - Don't restate the code or its names, narrate history, add section banners, or excuse a bug or workaround. Fix it or open an issue instead.
 - Keep magic comments, such as `oxlint-disable…`, `@ts-expect-error`, Stryker markers, `// falls through`, `/* @__PURE__ */` and `/* @__NO_SIDE_EFFECTS__ */`, and the `Derived from` license headers.
 - Every public export, its option fields and the plugin `ctx` get a short, plain `/** … */` doc comment that shows on hover: what it does, defaults and when it throws, with an example only where it helps, and no JSDoc tags such as `@param`.
-
-## Publishing checklist
-
-- Remove `"private": true` from the `package.json` of `picomark`, `@picomark/node`, `@picomark/browser` and each `@picomark/plugin-*`.
-- `picomark` (core), `@picomark/node` and `@picomark/browser` have short READMEs that point to https://picomark.dev, and plugins have their own. npm can't show relative links or images, so READMEs use absolute URLs.
-- Set the same version in all published packages.
-- Run `pnpm build && pnpm check`.
-- Pack with `pnpm pack`, which replaces `workspace:` versions. npm doesn't.

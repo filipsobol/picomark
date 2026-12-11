@@ -1,0 +1,96 @@
+name: Release
+
+# Pushing a tag such as `v0.2.0` publishes every package at that version to npm and creates the GitHub release. See
+# .github/RELEASING.md.
+on:
+    push:
+        tags: ['v*']
+
+permissions:
+    contents: read
+
+concurrency:
+    group: release
+    cancel-in-progress: false
+
+jobs:
+    # Installs, checks and packs. It can't publish, so the dev dependencies it runs never see the publish token.
+    build:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: pnpm/action-setup@v6
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+            - run: pnpm install --frozen-lockfile
+            - run: mkdir "$RUNNER_TEMP/release"
+            - run: node .github/release.mjs "$RUNNER_TEMP/release/notes.md" > "$RUNNER_TEMP/order.txt"
+            - run: pnpm exec playwright install --with-deps chromium firefox
+            - run: pnpm check
+            - run: pnpm build
+            - run: pnpm check:packages
+            # pnpm packs, as it replaces `workspace:` versions.
+            - name: Pack
+              shell: bash
+              run: |
+                  while read -r dir; do
+                      name=$(node -p "require('./$dir/package.json').name")
+                      tarball=$(cd "$dir" && pnpm pack --pack-destination "$RUNNER_TEMP/release" | tail -n 1)
+                      echo "$name $(basename "$tarball")" >> "$RUNNER_TEMP/release/packages.txt"
+                  done < "$RUNNER_TEMP/order.txt"
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: release
+                  path: ${{ runner.temp }}/release
+                  if-no-files-found: error
+                  overwrite: true
+
+    # Only uploads what `build` packed: no checkout and no install.
+    publish:
+        needs: build
+        runs-on: ubuntu-latest
+        # Requires an approval, and npm's trusted publisher accepts only this environment.
+        environment: release
+        permissions:
+            # Creates the GitHub release.
+            contents: write
+            # npm trusted publishing.
+            id-token: write
+        steps:
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  registry-url: https://registry.npmjs.org
+            - uses: actions/download-artifact@v8
+              with:
+                  name: release
+                  path: ${{ runner.temp }}/release
+            # npm publishes, for trusted publishing and provenance.
+            - name: Publish
+              shell: bash
+              working-directory: ${{ runner.temp }}/release
+              run: |
+                  version="${GITHUB_REF_NAME#v}"
+                  # A prerelease such as 0.2.0-beta.0 goes to the `beta` dist-tag, not `latest`.
+                  tag=latest
+                  if [[ "$version" == *-* ]]; then tag="${version#*-}"; tag="${tag%%.*}"; fi
+                  while read -r name tarball; do
+                      # Skips packages a failed earlier run already published, so the run can be retried.
+                      if npm view "$name@$version" version > /dev/null 2>&1; then
+                          echo "$name@$version is already published"
+                          continue
+                      fi
+                      npm publish "./$tarball" --access public --tag "$tag" --ignore-scripts
+                  done < packages.txt
+            - name: Create the GitHub release
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  prerelease=()
+                  if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease=(--prerelease); fi
+                  gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" \
+                      --notes-file "$RUNNER_TEMP/release/notes.md" "${prerelease[@]}"
