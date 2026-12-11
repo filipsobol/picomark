@@ -1,7 +1,6 @@
 {
 	"name": "@picomark/plugin-alerts",
-	"version": "0.0.0",
-	"private": true,
+	"version": "0.2.0",
 	"description": "picomark plugin that renders > [!NOTE] style blockquotes as alerts.",
 	"keywords": [
 		"admonition",

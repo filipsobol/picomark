@@ -1,7 +1,6 @@
 {
 	"name": "@picomark/browser",
-	"version": "0.0.0",
-	"private": true,
+	"version": "0.2.0",
 	"description": "Fast Markdown to HTML, syntax trees and back, with plugins and HTML to Markdown. Smaller, for browsers.",
 	"keywords": [
 		"browser",

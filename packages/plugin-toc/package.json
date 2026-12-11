@@ -1,7 +1,6 @@
 {
 	"name": "@picomark/plugin-toc",
-	"version": "0.0.0",
-	"private": true,
+	"version": "0.2.0",
 	"description": "picomark plugin that builds a table of contents from headings.",
 	"keywords": [
 		"heading",

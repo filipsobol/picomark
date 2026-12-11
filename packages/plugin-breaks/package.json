@@ -1,7 +1,6 @@
 {
 	"name": "@picomark/plugin-breaks",
-	"version": "0.0.0",
-	"private": true,
+	"version": "0.2.0",
 	"description": "picomark plugin that turns line breaks inside paragraphs into <br>.",
 	"keywords": [
 		"break",

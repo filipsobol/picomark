@@ -1,7 +1,6 @@
 {
 	"name": "@picomark/plugin-highlight",
-	"version": "0.0.0",
-	"private": true,
+	"version": "0.2.0",
 	"description": "picomark plugin that highlights code blocks with the highlighter of your choice.",
 	"keywords": [
 		"code",
