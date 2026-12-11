@@ -1,4 +1,4 @@
-import type { Context, NodeView, Plugin } from 'picomark';
+import type { Context, NodeView, Plugin } from '@picomark/core';
 
 /** Options of `externalLinks`. */
 export type ExternalLinksOptions = {

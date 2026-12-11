@@ -1,8 +1,8 @@
 {
-	"name": "picomark",
+	"name": "@picomark/core",
 	"version": "0.0.0",
 	"private": true,
-	"description": "Fast CommonMark and GFM parser, renderer and HTML to Markdown converter. Core of @picomark/node and @picomark/browser.",
+	"description": "Shared code of @picomark/node and @picomark/browser. Not meant to be used directly.",
 	"keywords": [
 		"commonmark",
 		"gfm",

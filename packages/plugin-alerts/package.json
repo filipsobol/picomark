@@ -42,7 +42,7 @@
 		"prepack": "pnpm run build"
 	},
 	"dependencies": {
-		"picomark": "workspace:^"
+		"@picomark/core": "workspace:^"
 	},
 	"devDependencies": {
 		"@picomark/browser": "workspace:*",

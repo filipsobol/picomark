@@ -293,7 +293,7 @@ importers:
 
   packages/browser:
     dependencies:
-      picomark:
+      '@picomark/core':
         specifier: workspace:*
         version: link:../core
 
@@ -301,19 +301,19 @@ importers:
 
   packages/node:
     dependencies:
+      '@picomark/core':
+        specifier: workspace:*
+        version: link:../core
       entities:
         specifier: ^9.0.0
         version: 9.0.0
       parse5:
         specifier: 8.1.1
         version: 8.1.1
-      picomark:
-        specifier: workspace:*
-        version: link:../core
 
   packages/plugin-alerts:
     dependencies:
-      picomark:
+      '@picomark/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -326,7 +326,7 @@ importers:
 
   packages/plugin-breaks:
     dependencies:
-      picomark:
+      '@picomark/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -339,7 +339,7 @@ importers:
 
   packages/plugin-external-links:
     dependencies:
-      picomark:
+      '@picomark/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -352,7 +352,7 @@ importers:
 
   packages/plugin-heading-ids:
     dependencies:
-      picomark:
+      '@picomark/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -368,7 +368,7 @@ importers:
 
   packages/plugin-highlight:
     dependencies:
-      picomark:
+      '@picomark/core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -387,12 +387,12 @@ importers:
 
   packages/plugin-toc:
     dependencies:
+      '@picomark/core':
+        specifier: workspace:^
+        version: link:../core
       '@picomark/plugin-heading-ids':
         specifier: workspace:^
         version: link:../plugin-heading-ids
-      picomark:
-        specifier: workspace:^
-        version: link:../core
     devDependencies:
       '@picomark/browser':
         specifier: workspace:*

@@ -28,14 +28,14 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 
 | Package | Role | Runtime deps |
 | --- | --- | --- |
-| `picomark` | All shared parsing, arena, plugin, and serialization logic. Not meant for direct use. | none |
-| `@picomark/node` | Entry points for servers and tools (`.`, `./lite`, `./html`, `./html/lite`, `./compat`) using `entities` and `parse5`. | `picomark`, `entities`, `parse5` |
-| `@picomark/browser` | Browser entry points (`.`, `./lite`, `./html`, `./html/lite`, `./compat`) using native DOM APIs. | `picomark` |
-| `@picomark/plugin-*` | First-party plugins, one per package. They work with both `@picomark/node` and `@picomark/browser`. | `picomark` |
+| `@picomark/core` | All shared parsing, arena, plugin, and serialization logic. Not meant for direct use. | none |
+| `@picomark/node` | Entry points for servers and tools (`.`, `./lite`, `./html`, `./html/lite`, `./compat`) using `entities` and `parse5`. | `@picomark/core`, `entities`, `parse5` |
+| `@picomark/browser` | Browser entry points (`.`, `./lite`, `./html`, `./html/lite`, `./compat`) using native DOM APIs. | `@picomark/core` |
+| `@picomark/plugin-*` | First-party plugins, one per package. They work with both `@picomark/node` and `@picomark/browser`. | `@picomark/core` |
 | `@picomark/tests` | Private test suite (CommonMark, GFM, trees, Markdown, HTML → Markdown, browser, pathological, fuzz). | — |
 | `bench/` | Private benchmark suite (`picomark-bench`). | — |
 
-A package that imports only types from another package still lists it in `dependencies`, not `devDependencies`: its published `.d.ts` files import it, and strict package managers (pnpm, Yarn PnP) don't resolve undeclared packages. Plugins depend on `picomark` with `workspace:^`, so they can share one copy of it with `@picomark/node` or `@picomark/browser`.
+A package that imports only types from another package still lists it in `dependencies`, not `devDependencies`: its published `.d.ts` files import it, and strict package managers (pnpm, Yarn PnP) don't resolve undeclared packages. Plugins depend on `@picomark/core` with `workspace:^`, so they can share one copy of it with `@picomark/node` or `@picomark/browser`.
 
 Package READMEs use absolute URLs, as npm can't show relative links or images.
 
@@ -92,7 +92,7 @@ pnpm bench
 
 ### Rules for hot paths
 
-These rules apply to `picomark` (core) and `@picomark/node` hot paths:
+These rules apply to `@picomark/core` and `@picomark/node` hot paths:
 
 - **Write for the JIT:** keep call sites monomorphic, object shapes stable, functions small and inlinable, and use numeric enums/kinds instead of strings. Prefer shared free functions over class inheritance.
 - **Native scans over JS character loops:** classify characters with lookup tables and skip plain runs with `indexOf` or sticky/`lastIndex` regexes. Native C++ scans run at full speed from the very first call, whereas JS loops run unoptimized during the first megabytes of a short-lived process. Keep rare branches out of large hot functions to avoid V8 deoptimization during warm-up.

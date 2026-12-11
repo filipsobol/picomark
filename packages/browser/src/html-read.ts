@@ -1,5 +1,5 @@
-import { Hast, ROOT, TEXT } from 'picomark/html-lite';
-import type { Budget } from 'picomark/html-lite';
+import { Hast, ROOT, TEXT } from '@picomark/core/html-lite';
+import type { Budget } from '@picomark/core/html-lite';
 
 // DOM node types, as numbers: the `Node` global is missing where there's no DOM.
 const ELEMENT_NODE = 1;

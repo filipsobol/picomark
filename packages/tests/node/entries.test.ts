@@ -33,9 +33,7 @@ function chunkOf(id: string, from: string): string | undefined {
 		return sibling;
 	}
 
-	// The core package is `picomark`, built in packages/core.
-	const [, scoped, core, entry] = /^(?:@picomark\/(\w+)|(picomark))(?:\/(.+))?$/.exec(id) ?? [];
-	const name = core ? 'core' : scoped;
+	const [, name, entry] = /^@picomark\/(\w+)(?:\/(.+))?$/.exec(id) ?? [];
 
 	return name ? `${name}/${entry ?? 'index'}.js` : undefined;
 }

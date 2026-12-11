@@ -1,10 +1,10 @@
-import { hastToMarkdown, hastToMdast } from 'picomark/html-mdast';
+import { hastToMarkdown, hastToMdast } from '@picomark/core/html-mdast';
 import { decodeEntity } from './entity.ts';
 import { read } from './html-read.ts';
-import type { MdastRoot } from 'picomark';
-import type { HtmlToMarkdownOptions, HtmlToMdastOptions } from 'picomark/html-mdast';
+import type { MdastRoot } from '@picomark/core';
+import type { HtmlToMarkdownOptions, HtmlToMdastOptions } from '@picomark/core/html-mdast';
 
-export type { HtmlToMarkdownOptions, HtmlToMdastOptions } from 'picomark/html-mdast';
+export type { HtmlToMarkdownOptions, HtmlToMdastOptions } from '@picomark/core/html-mdast';
 
 /**
  * Converts HTML to Markdown, like rehype-parse, rehype-remark, remark-gfm and remark-stringify. It keeps only what

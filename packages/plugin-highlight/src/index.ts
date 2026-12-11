@@ -1,4 +1,4 @@
-import type { Plugin } from 'picomark';
+import type { Plugin } from '@picomark/core';
 
 /** Options of `highlight`. */
 export type HighlightOptions = {

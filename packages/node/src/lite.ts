@@ -1,6 +1,6 @@
-import { toHtml as coreToHtml } from 'picomark/lite';
+import { toHtml as coreToHtml } from '@picomark/core/lite';
 import { decodeEntity } from './entity.ts';
-import type { LiteOptions } from 'picomark/lite';
+import type { LiteOptions } from '@picomark/core/lite';
 
 export type { LiteOptions as Options };
 

@@ -13,8 +13,6 @@ const nodeOnly: ViteUserConfig = {
 	resolve: {
 		...config.resolve,
 		alias: [
-			{ find: /^picomark$/, replacement: PACKAGES + 'core/src/index.ts' },
-			{ find: /^picomark\/([\w-]+)$/, replacement: PACKAGES + 'core/src/$1.ts' },
 			{ find: /^@picomark\/(\w+)\/html\/lite$/, replacement: PACKAGES + '$1/src/html-lite.ts' },
 			{ find: /^@picomark\/(\w+)$/, replacement: PACKAGES + '$1/src/index.ts' },
 			{ find: /^@picomark\/(\w+)\/([\w-]+)$/, replacement: PACKAGES + '$1/src/$2.ts' },

@@ -1,4 +1,4 @@
-// Plugins and mdast live in `picomark/html-mdast`, so the `/html/lite` entries never load the plugin runner.
+// Plugins and mdast live in `@picomark/core/html-mdast`, so the `/html/lite` entries never load the plugin runner.
 
 import { Budget } from './common/budget.ts';
 import { Converter } from './html/converter.ts';

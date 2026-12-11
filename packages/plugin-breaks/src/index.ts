@@ -1,4 +1,4 @@
-import type { Content, Plugin } from 'picomark';
+import type { Content, Plugin } from '@picomark/core';
 
 const BREAK = { type: 'break' };
 

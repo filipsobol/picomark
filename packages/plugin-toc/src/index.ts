@@ -1,5 +1,5 @@
 import { createSlugger, headingText } from '@picomark/plugin-heading-ids';
-import type { Content, NodeView, Plugin } from 'picomark';
+import type { Content, NodeView, Plugin } from '@picomark/core';
 
 // remark-toc's default.
 const DEFAULT_HEADING = '(table[ -]of[ -])?contents?|toc';

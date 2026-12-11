@@ -1,7 +1,7 @@
-import { hastToMarkdown } from 'picomark/html-lite';
+import { hastToMarkdown } from '@picomark/core/html-lite';
 import { decodeEntity } from './entity.ts';
 import { read } from './html-read.ts';
-import type { MarkdownStyle } from 'picomark/html-lite';
+import type { MarkdownStyle } from '@picomark/core/html-lite';
 
 export type { MarkdownStyle as HtmlToMarkdownOptions };
 

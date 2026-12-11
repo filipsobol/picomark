@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are released for the latest `0.x` version of `picomark`, `@picomark/node`, `@picomark/browser`, and all first-party `@picomark/plugin-*` packages.
+Security fixes are released for the latest `0.x` version of `@picomark/core`, `@picomark/node`, `@picomark/browser`, and all first-party `@picomark/plugin-*` packages.
 
 ## Reporting a vulnerability
 

@@ -3,9 +3,9 @@ import {
 	toHtml as coreToHtml,
 	toMarkdown as coreToMarkdown,
 	toMdast as coreToMdast,
-} from 'picomark';
+} from '@picomark/core';
 import { decodeEntity } from './entity.ts';
-import type { HastRoot, MarkdownOptions, MdastRoot, Options, TreeOptions } from 'picomark';
+import type { HastRoot, MarkdownOptions, MdastRoot, Options, TreeOptions } from '@picomark/core';
 
 export {
 	type Content,
@@ -23,7 +23,7 @@ export {
 	type TreeOptions,
 	type Visitor,
 	frontmatter,
-} from 'picomark';
+} from '@picomark/core';
 
 /**
  * Converts Markdown to HTML, following CommonMark and, by default, GFM. It doesn't sanitize the HTML: sanitize the

@@ -1,7 +1,7 @@
 import { defaultTreeAdapter, parse } from 'parse5';
-import { Hast, ROOT, TEXT } from 'picomark/html-lite';
+import { Hast, ROOT, TEXT } from '@picomark/core/html-lite';
+import type { Budget } from '@picomark/core/html-lite';
 import type { DefaultTreeAdapterTypes } from 'parse5';
-import type { Budget } from 'picomark/html-lite';
 
 // Parses like rehype-parse (hast-util-from-html) and reads parse5's tree as hast-util-from-parse5 does.
 export function read(html: string, locations: boolean, budget: Budget): Hast {

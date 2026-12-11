@@ -64,7 +64,7 @@
 		"prepack": "pnpm run build"
 	},
 	"dependencies": {
-		"picomark": "workspace:*"
+		"@picomark/core": "workspace:*"
 	},
 	"engines": {
 		"node": ">=22.12"

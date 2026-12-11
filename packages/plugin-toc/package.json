@@ -41,8 +41,8 @@
 		"prepack": "pnpm run build"
 	},
 	"dependencies": {
-		"@picomark/plugin-heading-ids": "workspace:^",
-		"picomark": "workspace:^"
+		"@picomark/core": "workspace:^",
+		"@picomark/plugin-heading-ids": "workspace:^"
 	},
 	"devDependencies": {
 		"@picomark/browser": "workspace:*",

@@ -1,4 +1,4 @@
-import type { Content, Context, NodeView, Plugin } from 'picomark';
+import type { Content, Context, NodeView, Plugin } from '@picomark/core';
 
 /** Options of the link that `autolink` adds to each heading. */
 export type AutolinkOptions = {

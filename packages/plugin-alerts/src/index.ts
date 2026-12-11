@@ -1,6 +1,6 @@
 import { ICONS } from './icons.ts';
 import type { AlertType } from './icons.ts';
-import type { Plugin } from 'picomark';
+import type { Plugin } from '@picomark/core';
 
 /** Options of `alerts`. */
 export type AlertsOptions = {

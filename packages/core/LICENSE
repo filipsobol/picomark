@@ -22,7 +22,7 @@ SOFTWARE.
 
 ## Third-party code
 
-Parts of `picomark` are derived from the following projects, released under the MIT License:
+Parts of `@picomark/core` are derived from the following projects, released under the MIT License:
 
 - hast-util-to-mdast (https://github.com/syntax-tree/hast-util-to-mdast)
 - markdown-table (https://github.com/wooorm/markdown-table)
@@ -51,7 +51,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Literal autolinks in `picomark` are derived in part from `extensions/autolink.c` of cmark-gfm (https://github.com/github/cmark-gfm), released under the BSD 2-Clause License:
+Literal autolinks in `@picomark/core` are derived in part from `extensions/autolink.c` of cmark-gfm (https://github.com/github/cmark-gfm), released under the BSD 2-Clause License:
 
 Copyright (c) 2014, John MacFarlane
 

@@ -1,8 +1,11 @@
-import { hastToMarkdown, hastToMdast } from 'picomark/html-mdast';
+import { hastToMarkdown, hastToMdast } from '@picomark/core/html-mdast';
 import { decodeEntity } from './entity.ts';
 import { read } from './html-read.ts';
-import type { MdastRoot } from 'picomark';
-import type { HtmlToMarkdownOptions as MarkdownOptions, HtmlToMdastOptions as Options } from 'picomark/html-mdast';
+import type { MdastRoot } from '@picomark/core';
+import type {
+	HtmlToMarkdownOptions as MarkdownOptions,
+	HtmlToMdastOptions as Options,
+} from '@picomark/core/html-mdast';
 
 /** Options of `htmlToMarkdown`: the formatting options of `toMarkdown`, plugins and positions. */
 export type HtmlToMarkdownOptions = MarkdownOptions & {
