@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { toHast, toHtml, toMdast } from '@picomark/node';
 import { alerts } from '../../src/index.ts';
+import type { Plugin } from '@picomark/node';
 
 const html = (markdown: string): string => toHtml(markdown, { plugins: [alerts()] });
 // The icons make expected HTML hard to read, so tests that aren't about them leave them out.
@@ -74,6 +75,15 @@ test('takes custom titles', () => {
 
 	expect(result).toContain('</svg>Hinweis</p>');
 	expect(result).toContain('</svg>Tip</p>');
+});
+
+test('keeps the position of the blockquote and the attributes that other plugins set', () => {
+	const id: Plugin = { name: 'id', blockquote: (node, ctx) => ctx.setAttribute(node, 'id', 'x') };
+
+	expect(toMdast('> [!NOTE]\n> a', { plugins: [id, alerts()] }).children[0]).toMatchObject({
+		data: { hName: 'div', hProperties: { id: 'x' } },
+		position: { start: { offset: 0 }, end: { offset: 13 } },
+	});
 });
 
 test('describes the alert with data.hName and data.hProperties in mdast, like remark plugins', () => {

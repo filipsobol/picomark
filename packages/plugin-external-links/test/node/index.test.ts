@@ -70,6 +70,26 @@ test('works again on the next document', () => {
 	expect(toHtml('[a]\n\n[a]: /a', { plugins })).toBe('<p><a href="/a">a</a></p>\n');
 });
 
+test.each(['[a]: /a\n\n[a]', '[a]\n\n[a]: /a'])(
+	'uses the URL that another plugin gave a definition: %j',
+	(markdown) => {
+		const move: Plugin = { name: 'move', definition: (node, ctx) => ctx.set(node, 'url', 'HTTPS://a.com') };
+
+		expect(toHtml(markdown, { plugins: [externalLinks(), move] })).toBe(
+			'<p><a href="HTTPS://a.com" rel="nofollow">a</a></p>\n',
+		);
+	},
+);
+
+test('works when another plugin renders a nested document with it', () => {
+	const links = externalLinks();
+	const nested: Plugin = { name: 'nested', code: (node) => void toHtml(node.value, { plugins: [links] }) };
+
+	expect(toHtml('```\nb\n```\n\n[a]\n\n[a]: https://a.com', { plugins: [nested, links] })).toContain(
+		'<a href="https://a.com" rel="nofollow">',
+	);
+});
+
 test('rel is a list in hast', () => {
 	expect(toHast('[a](https://a.com)', { plugins: [externalLinks({ target: '_blank' })] })).toMatchObject({
 		children: [{ children: [{ properties: { href: 'https://a.com', rel: ['nofollow'], target: '_blank' } }] }],

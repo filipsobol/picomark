@@ -84,7 +84,7 @@ export function headingIds(options: HeadingIdsOptions = {}): Plugin {
 
 			for (const node of ctx.descendants(root, 'heading')) {
 				// Like rehype-slug, keeps an id set by another plugin, and doesn't count it as taken.
-				const id = (node.data?.hProperties?.id as string | undefined) || prefix + slug(headingText(node));
+				const id = (ctx.getAttribute(node, 'id') as string | undefined) || prefix + slug(headingText(node));
 
 				ctx.setAttribute(node, 'id', id);
 
@@ -107,9 +107,9 @@ function addLink(heading: NodeView, id: string, autolink: AutolinkOptions, ctx: 
 	};
 
 	if (behavior === 'append') {
-		ctx.insertAfter(children.at(-1)!, link);
+		ctx.append(heading, link);
 	} else {
-		ctx.insertBefore(children[0], link);
+		ctx.prepend(heading, link);
 	}
 
 	if (behavior === 'wrap') {
@@ -128,7 +128,7 @@ export function headingText(heading: NodeView): string {
 	// A stack rather than recursion, so deeply nested emphasis can't overflow the call stack.
 	for (let node = stack.pop(); node; node = stack.pop()) {
 		if (node.type === 'text' || node.type === 'inlineCode') {
-			text += node.value as string;
+			text += node.value;
 		} else if (node.type !== 'html') {
 			pushReversed(stack, node.children);
 		}

@@ -1,5 +1,5 @@
 import { createSlugger, headingText } from '@picomark/plugin-heading-ids';
-import type { Content, NodeView, Plugin } from '@picomark/core';
+import type { Content, Context, NodeView, Plugin } from '@picomark/core';
 
 // remark-toc's default.
 const DEFAULT_HEADING = '(table[ -]of[ -])?contents?|toc';
@@ -35,6 +35,7 @@ export type TocOptions = {
 	onEntries?: (entries: TocEntry[]) => void;
 };
 
+type Heading = NodeView<'heading'>;
 type Linked = { content: NodeView[]; entry: TocEntry };
 type ListNode = { type: 'list'; ordered: boolean; spread: boolean; children: ItemNode[] };
 type ItemNode = { type: 'listItem'; spread: boolean; children: Content[] };
@@ -59,7 +60,7 @@ export function toc(options: TocOptions = {}): Plugin {
 		after(root, ctx) {
 			const children = root.children;
 			const indexes = new Map(children.map((child, index) => [child, index]));
-			const found = Array.from(ctx.descendants(root, 'heading'), read);
+			const found = Array.from(ctx.descendants(root, 'heading'), (node) => read(node, ctx));
 			const opening = found.find(({ node, text }) => indexes.has(node) && heading.test(text))?.node;
 
 			if (!opening && !onEntries) {
@@ -68,20 +69,17 @@ export function toc(options: TocOptions = {}): Plugin {
 
 			const start = opening ? indexes.get(opening)! + 1 : 0;
 			// Like mdast-util-toc, links only top-level headings after the section it replaces.
-			const end = opening ? sectionEnd(children, start, opening.depth as number) : 0;
+			const end = opening ? sectionEnd(children, start, opening.depth) : 0;
 			const included = new Set(children.slice(end));
 			const slug = createSlugger();
 			// Every heading, as GitHub numbers repeats across the whole document. Like `headingIds`, keeps existing ids.
 			const withIds = found.map((entry) => ({
 				...entry,
-				id: String(entry.node.data?.hProperties?.id || prefix + slug(entry.text)),
+				id: String(ctx.getAttribute(entry.node, 'id') || prefix + slug(entry.text)),
 			}));
 			const linked: Linked[] = withIds
-				.filter(
-					({ node, text }) =>
-						text && included.has(node) && (node.depth as number) <= maxDepth && !skip?.test(text),
-				)
-				.map(({ node, content, text, id }) => ({ content, entry: { depth: node.depth as number, text, id } }));
+				.filter(({ node, text }) => text && included.has(node) && node.depth <= maxDepth && !skip?.test(text))
+				.map(({ node, content, text, id }) => ({ content, entry: { depth: node.depth, text, id } }));
 
 			onEntries?.(linked.map(({ entry }) => entry));
 
@@ -111,25 +109,17 @@ function wholeMatch(pattern: string): RegExp {
 	return new RegExp(`^(${pattern})$`, 'i');
 }
 
-function read(node: NodeView): { node: NodeView; content: NodeView[]; text: string } {
+function read(node: Heading, ctx: Context): { node: Heading; content: NodeView[]; text: string } {
 	// Without what screen readers skip, such as the links that `headingIds` adds with `autolink`.
-	const content = node.children.filter((child) => !hidden(child));
+	const content = node.children.filter((child) => String(ctx.getAttribute(child, 'aria-hidden')) !== 'true');
 
 	return { node, content, text: content.map(headingText).join('') };
 }
 
 function sectionEnd(children: readonly NodeView[], start: number, depth: number): number {
-	const next = children
-		.slice(start)
-		.findIndex((child) => child.type === 'heading' && (child.depth as number) <= depth);
+	const next = children.slice(start).findIndex((child) => child.type === 'heading' && child.depth <= depth);
 
 	return next === -1 ? children.length : start + next;
-}
-
-function hidden(node: NodeView): boolean {
-	const properties = node.data?.hProperties;
-
-	return properties !== undefined && String(properties.ariaHidden ?? properties['aria-hidden']) === 'true';
 }
 
 // Nests the entries by depth like mdast-util-toc: the shallowest ones make the outer list, and a skipped rank gets an

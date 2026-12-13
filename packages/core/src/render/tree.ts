@@ -45,7 +45,7 @@ import {
 	NO_ALT,
 	TYPES,
 } from '../tree/arena.ts';
-import { buildPending, renderInline } from '../tree/build.ts';
+import { buildPending, renderPending } from '../tree/build.ts';
 import { indexDefinitions } from '../tree/mdast.ts';
 import { CLOSE_TAGS, InlineRenderer, OPEN_TAGS } from './inline.ts';
 import type { AttributeValue } from '../common/attributes.ts';
@@ -92,7 +92,7 @@ export class HtmlRenderer {
 	private readonly inline: InlineRenderer | undefined;
 	// Normalized reference labels, as documents often reference the same label many times.
 	private readonly keys = new Map<string, string>();
-	// `data.hName` of inserted nodes; plugins have run, so it no longer changes.
+	// `data.hName` of nodes; plugins have run, so it no longer changes.
 	readonly names: Map<number, string> | undefined;
 
 	constructor(document: Document, tagFilter: boolean) {
@@ -223,12 +223,12 @@ export class HtmlRenderer {
 				return false;
 			case PARAGRAPH:
 				this.html += (this.tight(n) ? '' : this.open(n, '<p>')) + taskCheckbox(this, n);
-				this.html = renderInline(this.html, this.document, this.inline, n);
+				this.html = renderPending(this.html, this.document, this.inline, n);
 
 				return true;
 			case HEADING:
 				this.html += this.open(n, '<h' + tree.flags(n) + '>');
-				this.html = renderInline(this.html, this.document, this.inline, n);
+				this.html = renderPending(this.html, this.document, this.inline, n);
 
 				return true;
 			case QUOTE:
@@ -253,6 +253,7 @@ export class HtmlRenderer {
 				return false;
 			case TABLE:
 				enterTable(this, n);
+				this.html = renderPending(this.html, this.document, this.inline, n);
 
 				return true;
 			case ROW:
@@ -430,7 +431,7 @@ export class HtmlRenderer {
 	}
 
 	// `start`, a start tag and what may follow it, with the built-in `attributes`, the ones that plugins set, and the
-	// element named by `data.hName` if inserted with one. Callers leave out built-in attributes that a plugin `sets`.
+	// element named by `data.hName` if it's set. Callers leave out built-in attributes that a plugin `sets`.
 	// Taking the whole literal, here and in `close`, avoids building tag strings while rendering.
 	open(n: number, start: string, attributes = ''): string {
 		const extra = this.tree.attributes?.get(n);
@@ -455,7 +456,7 @@ export class HtmlRenderer {
 		return this.tree.attributes?.get(n)?.has(name) ?? false;
 	}
 
-	// `end`, an end tag and what follows it, with the element named by `data.hName` if inserted with one.
+	// `end`, an end tag and what follows it, with the element named by `data.hName` if it's set.
 	close(n: number, end: string): string {
 		const name = this.names?.get(n);
 

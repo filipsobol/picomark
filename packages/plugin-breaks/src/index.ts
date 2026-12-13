@@ -15,7 +15,7 @@ export function breaks(): Plugin {
 	return {
 		name: '@picomark/plugin-breaks',
 		text(node, ctx) {
-			const value = node.value as string;
+			const value = node.value;
 
 			// The text it inserts has no line endings, so the next pass leaves it alone.
 			if (!value.includes('\n')) {

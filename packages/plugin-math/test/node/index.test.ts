@@ -33,7 +33,7 @@ test('plugins visit, change and insert math', () => {
 			}
 
 			ctx.insertAfter(node, { type: 'math', value: 'c' });
-			ctx.setAttribute(node, 'id', node.meta as string);
+			ctx.setAttribute(node, 'id', node.meta);
 			ctx.set(node, 'value', '<$$>');
 		},
 		inlineMath(node, ctx) {

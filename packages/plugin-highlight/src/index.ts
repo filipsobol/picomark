@@ -32,9 +32,9 @@ export function highlight(options: HighlightOptions): Plugin {
 	return {
 		name: '@picomark/plugin-highlight',
 		code(node, ctx) {
-			const code = node.value as string;
-			const lang = node.lang as string | null;
-			const html = options.highlight(code, lang, node.meta as string | null);
+			const code = node.value;
+			const lang = node.lang;
+			const html = options.highlight(code, lang, node.meta);
 
 			if (html === undefined) {
 				return;

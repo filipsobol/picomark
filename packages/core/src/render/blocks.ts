@@ -118,7 +118,7 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 				html += renderHtmlBlock(data.text(block), inline.tagFilter);
 				break;
 			case TABLE:
-				html = renderTable(inline, html, data.text(block), data.aligns(block));
+				html = renderTable(inline, html + '<table>\n', data.text(block), data.aligns(block)) + '</table>\n';
 				break;
 			case DIRECTIVE: {
 				const [tag, attributes, content, close] = inline.syntax![DIRECTIVE]!.html(data.info(block));

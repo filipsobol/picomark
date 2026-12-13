@@ -158,12 +158,13 @@ function splitTable(blocks: Blocks, paragraph: Block, line: number, lineEnd: num
 	return table;
 }
 
+// Appends the rows of a table to `before`, without its own tags.
 export function renderTable(inline: InlineRenderer, before: string, text: string, aligns: string): string {
 	let line = text.indexOf('\n') + 1;
-	let html = tableRow(inline, before + '<table>\n<thead>\n', text, aligns, 0) + '</thead>\n';
+	let html = tableRow(inline, before + '<thead>\n', text, aligns, 0) + '</thead>\n';
 
 	if (line === text.length) {
-		return html + '</table>\n';
+		return html;
 	}
 
 	html += '<tbody>\n';
@@ -173,7 +174,7 @@ export function renderTable(inline: InlineRenderer, before: string, text: string
 		html = tableRow(inline, html, text, aligns, line);
 	}
 
-	return html + '</tbody>\n</table>\n';
+	return html + '</tbody>\n';
 }
 
 export function enterTable(renderer: HtmlRenderer, n: number): void {

@@ -522,7 +522,11 @@ test.each<[string, (n: number) => string]>([
 
 test.each<[string, Omit<Plugin, 'name'>, (n: number) => string]>([
 	['siblings', { paragraph: (node, ctx) => void ctx.parent(node)!.children }, (n) => 'a\n\n'.repeat(n)],
-	['align', { tableCell: (node, ctx) => void ctx.parent(ctx.parent(node)!)!.align }, (n) => square(n)],
+	[
+		'align',
+		{ tableCell: (node, ctx) => void (ctx.parent(ctx.parent(node)!) as NodeView<'table'>).align },
+		(n) => square(n),
+	],
 ])('linear on a plugin that reads the %s of every node', { retry: 2 }, (name, visitors, make) => {
 	expectLinear((markdown) => toHtml(markdown, { plugins: [{ name, ...visitors }] }), make, 5000);
 });
@@ -795,6 +799,152 @@ test('plugins can add more than their input allows', () => {
 	const before = (root: NodeView, ctx: Context) => ctx.replace(first(first(root)), { type: 'text', value: added });
 
 	expect(toHtml('p', { plugins: [{ name: 'add', before }] })).toBe(`<p>${added}</p>\n`);
+});
+
+test.each<[string, Omit<Plugin, 'name'>, (n: number) => string]>([
+	[
+		'a field of a node with a long attribute',
+		{
+			heading: (node, ctx) => ctx.setAttribute(node, 'class', node.children.map(String)),
+			link: (node, ctx) => ctx.set(ctx.parent(node)!, 'depth', 2),
+		},
+		(n) => '# ' + '[x](y) '.repeat(n),
+	],
+	[
+		'a long `url` to what it already is',
+		{
+			emphasis(node, ctx) {
+				const link = ctx.parent(node) as NodeView<'link'>;
+
+				ctx.set(link, 'url', link.url.replace(/^http:/, 'https:'));
+			},
+		},
+		(n) => '[' + '*a* '.repeat(n) + '](http://' + 'u'.repeat(400 * n) + ')',
+	],
+	[
+		'title of a link whose long `url` it reads',
+		{
+			emphasis(node, ctx) {
+				const link = ctx.parent(node) as NodeView<'link'>;
+
+				ctx.set(link, 'title', 't');
+				void link.url;
+			},
+		},
+		(n) => '[' + '*a* '.repeat(n) + '](/' + 'u'.repeat(20 * n) + ')',
+	],
+	[
+		'alt of an image with a long attribute',
+		{
+			emphasis(node, ctx) {
+				const image = ctx.parent(node)!.children[0];
+
+				if (ctx.getAttribute(image, 'class') === undefined) {
+					ctx.setAttribute(image, 'class', ctx.parent(node)!.children.map(String));
+				}
+
+				ctx.set(image, 'alt', 'a');
+			},
+		},
+		(n) => '![x](u)' + ' *a*'.repeat(n),
+	],
+	[
+		'hName of a table whose `align` it reads',
+		{
+			tableCell(node, ctx) {
+				const parent = ctx.parent(ctx.parent(node)!) as NodeView<'table'>;
+
+				if (parent.align!.length > 0) {
+					ctx.set(parent, 'hName', 'x-y');
+				}
+			},
+		},
+		(n) => '|' + 'a|'.repeat(n) + '\n|' + ':-|'.repeat(n),
+	],
+])('linear on a plugin that sets %s many times', { retry: 2 }, (_, visitors, make) => {
+	expectLinear((markdown) => toHtml(markdown, { plugins: [{ name: 'set', ...visitors }] }), make, 2000);
+});
+
+const readsData = (edits: boolean): Plugin => ({
+	name: 'data',
+	paragraph: (node, ctx) => ctx.setAttribute(node, 'class', 'a '.repeat(node.children.length)),
+	emphasis(node, ctx) {
+		const parent = ctx.parent(node)!;
+
+		if (edits) {
+			ctx.setAttribute(parent, 'id', 'x');
+		}
+
+		void parent.data;
+	},
+});
+
+test('linear on a plugin that reads the `data` of a node with a long attribute many times', { retry: 2 }, () => {
+	expectLinear(
+		(markdown) => toHtml(markdown, { plugins: [readsData(false)] }),
+		(n) => '*a* '.repeat(n),
+		2000,
+	);
+});
+
+test('a plugin that reads the `data` of a node with a long attribute after each of many edits throws', () => {
+	expect(toHtml('*a* '.repeat(500), { plugins: [readsData(true)] })).toContain('id="x"');
+	expect(() => toHtml('*a* '.repeat(20_000), { plugins: [readsData(true)] })).toThrow(
+		'plugins read too much of the document',
+	);
+});
+
+test('linear on a plugin that sets a `url` to one of two long, similar ones many times', { retry: 2 }, () => {
+	const urls: string[] = [];
+	const plugin: Plugin = {
+		name: 'swap',
+		before: () => void (urls.length = 0),
+		definition: (node) => void urls.push(node.url),
+		emphasis(node, ctx) {
+			ctx.set(ctx.parent(node) as NodeView<'link'>, 'url', urls[(swaps += 1) % 2]!);
+		},
+		link: (node) => void node.url,
+	};
+	let swaps = 0;
+
+	expectLinear(
+		(markdown) => toMdast(markdown, { plugins: [plugin] }),
+		(n) => {
+			const url = 'u'.repeat(50 * n);
+
+			return `[a]: /${url}1\n[b]: /${url}2\n\n[${'*a* '.repeat(n)}](/u)`;
+		},
+		8000,
+	);
+});
+
+test('plugins can read the `data` of many nodes with a long `src`', () => {
+	const src = 'data:image/png;base64,' + 'A'.repeat(1_000_000);
+	const plugin: Plugin = {
+		name: 'inline',
+		image(node, ctx) {
+			ctx.setAttribute(node, 'src', src);
+			void node.data;
+			ctx.setAttribute(node, 'loading', 'lazy');
+			void node.data;
+		},
+	};
+
+	expect(toHtml('![a](u) '.repeat(40), { plugins: [plugin] })).toContain('loading="lazy"');
+});
+
+test('a plugin that looks up definitions after each of many edits throws', () => {
+	const plugin: Plugin = {
+		name: 'edit',
+		definition: (node, ctx) => ctx.remove(node),
+		linkReference: (node, ctx) => void ctx.definition(node),
+	};
+	const label = 'é'.repeat(900);
+	const make = (n: number) =>
+		'[b]: x\n\n' + Array.from({ length: n }, (_, i) => `[${i}${label}]: u\n\n[b]\n\n`).join('');
+
+	expect(toHtml(make(50), { plugins: [plugin] })).toContain('<p>');
+	expect(() => toHtml(make(2000), { plugins: [plugin] })).toThrow('plugins read too much of the document');
 });
 
 test('content that plugins add and remove again counts nothing toward the budget', () => {

@@ -4,10 +4,34 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+### New syntax plugins
+
 - **Math:** write formulas as `$x^2$` in text, or as blocks between `$$` lines. Add `@picomark/plugin-math` to turn it on, and KaTeX or MathJax to display the formulas. It replaces `remark-math`.
 - **Callouts and other custom blocks:** wrap content in `:::note` and `:::` to make a note, a warning or any other block, and choose the HTML for each. Add `@picomark/plugin-directives` to turn it on. It replaces `remark-directive`.
 
 Both are off by default. Turn them on with the new `syntax` option: `toHtml(markdown, { syntax: [math(), directives()] })`.
+
+### Breaking changes
+
+- **Types only:** TypeScript now knows the fields of each node type, so `node.depth` in a `heading` visitor is a number and needs no cast. If your code reads fields of a node whose type it doesn't know, such as one from `node.children`, check `node.type` first. `ctx.set` now checks field names and values, too.
+- `node.data` is frozen, like the arrays of a node. Copy it before you change it.
+- `externalLinks` now marks reference links after the walk, so it overrides a `rel` or `target` that your own `linkReference` visitor sets. Set them in `after` instead, in a plugin that comes after `externalLinks()`.
+
+### Plugin API
+
+- `ctx.prepend` and `ctx.append` insert content into a node, even an empty one.
+- `ctx.definition` finds the definition of a link or image reference.
+- `ctx.getAttribute` reads an attribute that a plugin set.
+- `ctx.set(node, 'hName', 'div')` changes the HTML element of a node.
+
+### Existing plugins
+
+- `externalLinks` no longer misses reference links when another plugin changes their definition, or renders another document with the same `externalLinks()`.
+- `alerts` keeps the source position of the blockquote in `toMdast` and `toHast`, and attributes that other plugins set on it. It no longer replaces the blockquote, so `blockquote` visitors that run before it don't see the finished alert.
+
+### Performance
+
+- `toHtml` is faster with plugins.
 
 ## 0.2.0
 

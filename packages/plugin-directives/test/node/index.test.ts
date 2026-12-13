@@ -174,7 +174,7 @@ test('plugins visit, change and insert directives', () => {
 				return;
 			}
 
-			ctx.setAttribute(node, 'class', node.name as string);
+			ctx.setAttribute(node, 'class', node.name);
 			expect(Object.isFrozen(node.attributes)).toBe(true);
 			ctx.set(node, 'name', 'x');
 			ctx.set(node, 'attributes', { b: 'c"' });

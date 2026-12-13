@@ -32,4 +32,4 @@ A link is external when its URL starts with `//` or with one of `protocols`, in 
 
 When you set `target`, add `noopener` and `noreferrer` to `rel`, as the example does.
 
-`rel` and `target` are the same for every external link. To add other attributes or skip some links, write a small [plugin](https://github.com/filipsobol/picomark/blob/main/docs/writing-plugins.md) with a `link` visitor.
+`rel` and `target` are the same for every external link. To add other attributes or skip some links, write a small [plugin](https://github.com/filipsobol/picomark/blob/main/docs/writing-plugins.md) with a `link` visitor. Reference links are marked after the walk, so change those in an `after` hook. If another plugin changes definitions in its own `after` hook, as `toc` does when it replaces a section that holds some, put `externalLinks` after it.

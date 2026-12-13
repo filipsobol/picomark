@@ -40,7 +40,7 @@ export function alerts(options: AlertsOptions = {}): Plugin {
 
 			const paragraph = node.children[0];
 			const [text, next] = paragraph?.type === 'paragraph' ? paragraph.children : [];
-			const value = text?.type === 'text' ? (text.value as string) : '';
+			const value = text?.type === 'text' ? text.value : '';
 			const newline = value.indexOf('\n');
 			const marker = newline === -1 ? value : value.slice(0, newline);
 			const type = marker.slice(2, -1).toLowerCase() as AlertType;
@@ -67,19 +67,14 @@ export function alerts(options: AlertsOptions = {}): Plugin {
 				return;
 			}
 
-			ctx.replace(node, {
-				type: 'blockquote',
-				data: { hName: 'div', hProperties: { className: ['markdown-alert', 'markdown-alert-' + type] } },
+			ctx.set(node, 'hName', 'div');
+			ctx.setAttribute(node, 'class', ['markdown-alert', 'markdown-alert-' + type]);
+			ctx.prepend(node, {
+				type: 'paragraph',
+				data: { hProperties: { className: ['markdown-alert-title'] } },
 				children: [
-					{
-						type: 'paragraph',
-						data: { hProperties: { className: ['markdown-alert-title'] } },
-						children: [
-							{ type: 'html', value: ICONS[type] },
-							{ type: 'text', value: titles[type] },
-						],
-					},
-					...node.children,
+					{ type: 'html', value: ICONS[type] },
+					{ type: 'text', value: titles[type] },
 				],
 			});
 		},

@@ -28,13 +28,14 @@ export function externalLinks(options: ExternalLinksOptions = {}): Plugin {
 	const rel =
 		typeof options.rel === 'string' ? options.rel.split(/\s+/).filter(Boolean) : (options.rel ?? DEFAULT_REL);
 	const { target } = options;
-	let definitions = new Map<string, string>();
 
 	function mark(node: NodeView, url: string, ctx: Context): void {
-		const colon = url.indexOf(':');
-
-		// Unlike rehype-external-links, protocols match in any case, as they do in browsers.
-		if (!url.startsWith('//') && !(colon > 0 && protocols.includes(url.slice(0, colon).toLowerCase()))) {
+		// Unlike rehype-external-links, protocols match in any case, as they do in browsers. Many references can share a
+		// long URL, so this reads only its start.
+		if (
+			!url.startsWith('//') &&
+			!protocols.some((protocol) => url.slice(0, protocol.length + 1).toLowerCase() === protocol + ':')
+		) {
 			return;
 		}
 
@@ -49,25 +50,17 @@ export function externalLinks(options: ExternalLinksOptions = {}): Plugin {
 
 	return {
 		name: '@picomark/plugin-external-links',
-		// A reference can come before its definition, so they are collected before the walk.
-		before(root, ctx) {
-			definitions = new Map();
-
-			for (const node of ctx.descendants(root, 'definition')) {
-				// The first definition of a label wins, as in CommonMark.
-				if (!definitions.has(node.identifier as string)) {
-					definitions.set(node.identifier as string, node.url as string);
-				}
-			}
-		},
 		link(node, ctx) {
-			mark(node, node.url as string, ctx);
+			mark(node, node.url, ctx);
 		},
-		linkReference(node, ctx) {
-			const url = definitions.get(node.identifier as string);
+		// After the walk, as visitors of other plugins can change definitions that come after their references.
+		after(root, ctx) {
+			for (const node of ctx.descendants(root, 'linkReference')) {
+				const definition = ctx.definition(node);
 
-			if (url !== undefined) {
-				mark(node, url, ctx);
+				if (definition) {
+					mark(node, definition.url, ctx);
+				}
 			}
 		},
 	};

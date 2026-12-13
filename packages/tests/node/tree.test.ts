@@ -3,7 +3,7 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { toHast, toHtml, toMarkdown, toMdast } from '@picomark/node';
 import * as arena from '../../core/src/tree/arena.ts';
 import { parse } from '../../core/src/tree/build.ts';
@@ -14,8 +14,11 @@ const parser = unified().use(remarkParse).use(remarkGfm);
 const toRemarkHast = unified().use(remarkRehype, { allowDangerousHtml: true });
 const stringify = unified().use(rehypeStringify, { allowDangerousHtml: true });
 
-const edit = (type: string, visit: Visitor) => ({ name: 'edit', [type]: visit }) as Plugin;
-const set = (type: string, field: string, value: unknown) => edit(type, (node, ctx) => ctx.set(node, field, value));
+type Type = NodeView['type'];
+
+const edit = <T extends Type>(type: T, visit: Visitor<T>) => ({ name: 'edit', [type]: visit }) as Plugin;
+const set = (type: Type, field: string, value: unknown) =>
+	edit(type, (node, ctx) => ctx.set(node, field as 'value', value as string));
 
 const AFTER_BREAKS = 'a\\\n[  b](u) a\\\n[*b*](u) a\\\n![  b](u)';
 const inputs = [
@@ -274,10 +277,14 @@ test('the context has only its documented members', () => {
 	toHtml('a', { plugins: [edit('paragraph', (_node, ctx) => (keys = Object.keys(ctx)))] });
 	expect(keys.sort()).toStrictEqual(
 		[
+			'append',
+			'definition',
 			'descendants',
+			'getAttribute',
 			'insertAfter',
 			'insertBefore',
 			'parent',
+			'prepend',
 			'remove',
 			'replace',
 			'set',
@@ -286,6 +293,196 @@ test('the context has only its documented members', () => {
 			'textContent',
 		].sort(),
 	);
+});
+
+test.each<[string, Type, string, string]>([
+	['an empty document', 'root', '', 'X\nY\n'],
+	['an empty quote', 'blockquote', '>', '<blockquote>\nX\nY\n</blockquote>\n'],
+	['an empty heading', 'heading', '#', '<h1>XY</h1>\n'],
+	['a heading', 'heading', '# a *b*', '<h1>Xa <em>b</em>Y</h1>\n'],
+	['a paragraph', 'paragraph', 'a', '<p>XaY</p>\n'],
+	['a link', 'link', '[a](u)', '<p><a href="u">XaY</a></p>\n'],
+])('ctx.prepend and ctx.append add to %s', (_, type, markdown, html) => {
+	const plugin = edit(type, (node, ctx) => {
+		ctx.append(node, { type: 'html', value: 'Y' });
+		ctx.prepend(node, { type: 'html', value: 'X' });
+	});
+
+	expect(toHtml(markdown, { plugins: [plugin] })).toBe(html);
+});
+
+test('ctx.append adds rows to a table and visits them in the next pass', () => {
+	const cells: string[] = [];
+	const row = { type: 'tableRow', children: [{ type: 'tableCell', children: ['b'] }] };
+	const append = edit('table', (node, ctx) => ctx.append(node, row));
+	const read = edit('tableCell', (node, ctx) => void cells.push(ctx.textContent(node)));
+
+	expect(toHtml('| a |\n| - |', { plugins: [append] })).toBe(
+		'<table>\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>b</td>\n</tr>\n</tbody>\n</table>\n',
+	);
+	toHtml('| a |\n| - |', { plugins: [append, read] });
+	expect(cells).toStrictEqual(['a', 'b']);
+});
+
+test('ctx.append throws for nodes that have no children', () => {
+	const append = edit('image', (node, ctx) => ctx.append(node, 'x'));
+
+	expect(() => toHtml('![a](u)', { plugins: [append] })).toThrow("an image node can't have children");
+});
+
+test.each<[Type, string, string]>([
+	['blockquote', '> a', '<x-y>\n<p>a</p>\n</x-y>\n'],
+	['heading', '# a', '<x-y>a</x-y>\n'],
+	['table', '| a |\n| - |', '<x-y>\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n</x-y>\n'],
+	['tableCell', '| a |\n| - |', '<table>\n<thead>\n<tr>\n<x-y>a</x-y>\n</tr>\n</thead>\n</table>\n'],
+])('ctx.set changes the element of a %s with hName', (type, markdown, html) => {
+	const plugins = [set(type, 'hName', 'x-y')];
+
+	expect(toHtml(markdown, { plugins })).toBe(html);
+	expect(JSON.stringify(toHast(markdown, { plugins }))).toContain('"tagName":"x-y"');
+});
+
+test('ctx.set rejects hName for nodes without an element and for invalid tag names', () => {
+	expect(() => toHtml('a', { plugins: [set('text', 'hName', 'b')] })).toThrow("`hName` can't be set on a text node");
+	expect(() => toHtml('a', { plugins: [set('paragraph', 'hName', 'b onclick=x')] })).toThrow(
+		'must be an HTML tag name',
+	);
+});
+
+test('a view has its current fields and data after each edit', () => {
+	const seen: unknown[] = [];
+	const plugin = edit('image', (node, ctx) => {
+		const read = () => seen.push([node.url, node.title, node.alt, node.data]);
+
+		read();
+		ctx.set(node, 'title', 't');
+		ctx.set(node, 'alt', 'b');
+		ctx.setAttribute(node, 'class', 'x y');
+		read();
+		ctx.set(node, 'url', '/v');
+		ctx.set(node, 'hName', 'x-y');
+		ctx.setAttribute(node, 'class', null);
+		read();
+		expect(() => Object.assign(node.data!.hProperties!, { id: 'a' })).toThrow(TypeError);
+	});
+
+	toHtml('![a](/u)', { plugins: [plugin] });
+	expect(seen).toStrictEqual([
+		['/u', null, 'a', undefined],
+		['/u', 't', 'b', { hProperties: { className: ['x', 'y'] } }],
+		['/v', 't', 'b', { hName: 'x-y', hProperties: { className: false } }],
+	]);
+});
+
+test('ctx.getAttribute returns frozen arrays, which ctx.setAttribute takes', () => {
+	const plugin = edit('heading', (node, ctx) => {
+		ctx.setAttribute(node, 'class', ['a']);
+
+		const value = ctx.getAttribute(node, 'class') as readonly string[];
+
+		expect(() => (value as string[]).push('b')).toThrow(TypeError);
+		ctx.setAttribute(node, 'class', [...value, 'c']);
+	});
+
+	expect(toHtml('# h', { plugins: [plugin] })).toBe('<h1 class="a c">h</h1>\n');
+});
+
+test('ctx.getAttribute checks its arguments when no node has attributes', () => {
+	const removed = edit('heading', (node, ctx) => {
+		ctx.remove(node);
+		ctx.getAttribute(node, 'id');
+	});
+
+	expect(() => toHtml('# h', { plugins: [removed] })).toThrow('was removed or replaced');
+	expect(() =>
+		toHtml('# h', { plugins: [edit('heading', (node, ctx) => void ctx.getAttribute(node, 'a b'))] }),
+	).toThrow('must be valid HTML attribute names');
+});
+
+test('ctx.getAttribute returns what plugins set, by either name', () => {
+	const seen: unknown[] = [];
+	const plugin = edit('link', (node, ctx) => {
+		const read = () => ['href', 'aria-hidden', 'className'].map((name) => ctx.getAttribute(node, name));
+
+		seen.push(read());
+		ctx.setAttribute(node, 'ariaHidden', 'true');
+		ctx.setAttribute(node, 'class', ['a', 'b']);
+		ctx.setAttribute(node, 'href', null);
+		seen.push(read());
+	});
+
+	toHtml('[a](u)', { plugins: [plugin] });
+	expect(seen).toStrictEqual([
+		[undefined, undefined, undefined],
+		[false, 'true', ['a', 'b']],
+	]);
+});
+
+describe('ctx.definition', () => {
+	const urls = (markdown: string, before?: Plugin['before']) => {
+		const found: (string | undefined)[] = [];
+		const find: Plugin = {
+			name: 'find',
+			before,
+			linkReference: (node, ctx) => void found.push(ctx.definition(node)?.url),
+			imageReference: (node, ctx) => void found.push(ctx.definition(node)?.url),
+		};
+
+		toHtml(markdown, { plugins: [find] });
+
+		return found;
+	};
+
+	test('finds the first definition of a label', () => {
+		expect(urls('[a][B  c] ![B c]\n\n[b C]: /1\n\n> [b c]: /2')).toStrictEqual(['/1', '/1']);
+	});
+
+	test('follows the edits of plugins', () => {
+		const found = urls('[a] [b] [c]\n\n> [a]: /1\n\n[a]: /2\n\n[b]: /b\n\n[c]: /c', (root, ctx) => {
+			const [, quote, , b, c] = root.children;
+
+			ctx.remove(quote);
+			ctx.set(b, 'url', '/x');
+			ctx.replace(c, { type: 'definition', identifier: 'c', url: '/y' });
+		});
+
+		expect(found).toStrictEqual(['/2', '/x', '/y']);
+		expect(urls('[a]\n\n[a]: /1', (root, ctx) => ctx.remove(root.children[1]))).toStrictEqual([undefined]);
+	});
+
+	test('the HTML has edits from before and after a lookup', () => {
+		const plugin: Plugin = {
+			name: 'edit',
+			before(root, ctx) {
+				const [, definition] = root.children;
+				const [link] = ctx.descendants(root.children[0], 'linkReference');
+
+				ctx.set(definition, 'title', 't');
+				ctx.definition(link);
+				ctx.set(definition, 'url', '/2');
+			},
+		};
+		const link = '<p><a href="/2" title="t">a</a></p>\n';
+
+		expect(toHtml('[a]\n\n[a]: /1\n\n[a]', { plugins: [plugin] })).toBe(link + link);
+	});
+
+	test('throws for other nodes', () => {
+		const plugin = edit('link', (node, ctx) => void ctx.definition(node as never));
+
+		expect(() => toHtml('[a](u)', { plugins: [plugin] })).toThrow('a link node has no definition');
+	});
+});
+
+test('a table that no plugin reads renders the same, with what plugins changed', () => {
+	const markdown = '| a | `b` [^1] |\n| :- | - |\n| [x] \\| y |\n| 1 | 2 | 3 |\n\n[x]: /u\n\n[^1]: n';
+	const html = toHtml(markdown);
+
+	expect(toHtml(markdown, { plugins: [edit('code', () => {})] })).toBe(html);
+	expect(toHtml(markdown, { plugins: [edit('table', (node, ctx) => ctx.setAttribute(node, 'id', 't'))] })).toBe(
+		html.replace('<table>', '<table id="t">'),
+	);
+	expect(toHtml(markdown, { plugins: [set('definition', 'url', '/v')] })).toBe(html.replace('/u', '/v'));
 });
 
 test('the plugin path keeps multi-line reference labels with any line ending', () => {
@@ -414,7 +611,7 @@ test('descendants builds inline content to find inline nodes when nothing built 
 			name: 'walk',
 			before(root, ctx) {
 				for (const node of ctx.descendants(root, type)) {
-					seen.push((node.url ?? node.value) as string);
+					seen.push(node.type === 'link' ? node.url : node.value);
 				}
 			},
 		};
@@ -584,7 +781,7 @@ test('plugins replace, remove and insert nodes, set fields and attributes', () =
 			ctx.remove(node);
 		},
 		link(node, ctx) {
-			ctx.set(node, 'url', 'https://example.com' + String(node.url));
+			ctx.set(node, 'url', 'https://example.com' + node.url);
 			ctx.insertAfter(node, ' (external)');
 		},
 		thematicBreak(node, ctx) {
@@ -707,7 +904,7 @@ test('a built-in class (the code language) can be replaced or removed, in HTML a
 	expect(codeProperties(false)).toStrictEqual({ className: false });
 });
 
-test.each([
+test.each<[Type, string, string, string, string]>([
 	['image', 'alt', '![a](u "t")', '<img src="u" title="t" alt="x" />', '<img src="u" title="t" />'],
 	['list', 'start', '3. a', '<ol start="x">', '<ol>'],
 	['list', 'class', '- [ ] a', '<ul class="x">', '<ul>'],
@@ -725,7 +922,7 @@ test('plugins change toMdast and toHast output too', () => {
 	const plugin: Plugin = {
 		name: 'upper',
 		text(node, ctx) {
-			ctx.set(node, 'value', String(node.value).toUpperCase());
+			ctx.set(node, 'value', node.value.toUpperCase());
 		},
 	};
 
@@ -1137,7 +1334,7 @@ test('inserted nodes are visited in the next pass, and plugins run in order with
 			name: 'first',
 			before: () => order.push('first before'),
 			text(node, ctx) {
-				order.push('first ' + String(node.value));
+				order.push('first ' + node.value);
 
 				if (node.value === 'a') {
 					ctx.insertAfter(node, 'b');
@@ -1145,14 +1342,14 @@ test('inserted nodes are visited in the next pass, and plugins run in order with
 			},
 			after: () => order.push('first after'),
 		},
-		{ name: 'second', text: (node) => order.push('second ' + String(node.value)) },
+		{ name: 'second', text: (node) => order.push('second ' + node.value) },
 	];
 
 	expect(toHtml('a', { plugins })).toBe('<p>ab</p>\n');
 	expect(order).toStrictEqual(['first before', 'first a', 'second a', 'first b', 'second b', 'first after']);
 });
 
-test.each<[string, string, unknown, string, string]>([
+test.each<[Type, string, unknown, string, string]>([
 	['image', 'alt', 'b', '![a](/x)', '<p><img src="/x" alt="b"></p>'],
 	['imageReference', 'alt', 'b', '![a]\n\n[a]: /x', '<p><img src="/x" alt="b"></p>'],
 	['image', 'url', '/y', '![a](/x)', '<p><img src="/y" alt="a"></p>'],
@@ -1204,7 +1401,7 @@ test('nodes inserted into content inserted in the same pass are visited once, wi
 });
 
 test('inserting into headings and items keeps how they render', () => {
-	const prepend = (type: string, content: Content | Content[]) =>
+	const prepend = (type: Type, content: Content | Content[]) =>
 		edit(type, (node, ctx) => ctx.insertBefore(node.children[0], content));
 
 	expect(toHtml('## a', { plugins: [prepend('heading', 'x')] })).toBe('<h2>xa</h2>\n');
@@ -1228,8 +1425,8 @@ test('plugins can insert and read a node for each paragraph of a long document',
 test('plugins can be class instances', () => {
 	class Upper {
 		name = 'upper';
-		text(node: NodeView, ctx: Context) {
-			ctx.set(node, 'value', String(node.value).toUpperCase());
+		text(node: NodeView<'text'>, ctx: Context) {
+			ctx.set(node, 'value', node.value.toUpperCase());
 		}
 	}
 

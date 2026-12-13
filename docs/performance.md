@@ -24,7 +24,7 @@ When plugins, `toMdast()`, `toHast()`, `toMarkdown()`, or `htmlToMarkdown()` are
 Markdown nesting is unbounded, so the block parser, inline scanner, arena walker, and Markdown writer all use explicit stacks rather than JS recursion. The writer recurses only for inline spans and links, at most four levels. HTML nesting is bounded at 512 levels.
 
 ### 5. Lazy inline parsing for plugins
-When `toHtml()` runs with plugins, inline content inside paragraphs and headings stays unparsed until a plugin actually visits or inspects it. A plugin that only touches headings or code blocks skips building inline trees for every paragraph in the document.
+When `toHtml()` runs with plugins, inline content inside paragraphs, headings and tables stays unparsed until a plugin actually visits or inspects it. A plugin that only touches headings or code blocks skips building inline trees for every paragraph and table in the document.
 
 ### 6. Native V8 string scanning
 Hot paths operate directly on JavaScript strings (no UTF-8 `Uint8Array` round-trip) and skip plain text runs using native `indexOf`, sticky regexes, and character lookup tables. Native C++ scans run at full speed from the very first call, keeping cold starts and short builds fast before the JIT warms up.

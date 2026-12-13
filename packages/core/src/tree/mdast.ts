@@ -67,7 +67,7 @@ const SLICED_STRING_MIN_LENGTH = 13;
 
 // A copy of a string field that leaves the parser for mdast or a node view. Block text and many fields are slices of
 // the source, so without it a field kept from the tree would keep the whole input alive.
-function own(value: string): string {
+export function own(value: string): string {
 	return value.length < SLICED_STRING_MIN_LENGTH ? value : (' ' + value).slice(1);
 }
 
@@ -197,7 +197,7 @@ export function fields(tree: Tree, n: number, node: MdastNode): void {
 	}
 }
 
-// A node's `data`: `hName` as inserted, and its attributes as `hProperties` (hast property names, `className` as an
+// A node's `data`: `hName` as plugins set it, and its attributes as `hProperties` (hast property names, `className` as an
 // array, `false` where removed).
 export function nodeData(tree: Tree, n: number): MdastNode['data'] {
 	const hName = tree.hNames?.get(n);
@@ -236,6 +236,18 @@ export function nodeData(tree: Tree, n: number): MdastNode['data'] {
 	data.hProperties = hProperties;
 
 	return data;
+}
+
+// What building `data` reads: a unit per attribute, and per 2 characters of arrays, which it copies, and of classes, which
+// it splits. Other strings, such as a long `src`, cost nothing.
+export function dataUnits(tree: Tree, n: number): number {
+	let units = 0;
+
+	for (const [name, value] of tree.attributes?.get(n) ?? []) {
+		units += 1 + (Array.isArray(value) || name === 'class' ? String(value).length >> 1 : 0);
+	}
+
+	return units;
 }
 
 export function toMdastNode(tree: Tree, root: number, position: boolean): MdastNode {
@@ -301,10 +313,10 @@ export function toMdastNode(tree: Tree, root: number, position: boolean): MdastN
 }
 
 /**
- * Content that plugins insert with `ctx.replace`, `ctx.insertBefore` and `ctx.insertAfter`: a plain mdast node (whose
- * children may also be node views or strings), a node view, which is copied with its positions, or a string, which
- * becomes a `text` node. `data.hName` and `data.hProperties` render as in remark-rehype, `data.hChildren` throws, and
- * other `data` fields are dropped.
+ * Content that plugins insert with `ctx.replace`, `ctx.insertBefore`, `ctx.insertAfter`, `ctx.prepend` and `ctx.append`:
+ * a plain mdast node (whose children may also be node views or strings), a node view, which is copied with its
+ * positions, or a string, which becomes a `text` node. `data.hName` and `data.hProperties` render as in remark-rehype,
+ * `data.hChildren` throws, and other `data` fields are dropped.
  */
 export type Content =
 	| string
@@ -321,8 +333,10 @@ export function itemLoose(item: MdastNode): boolean {
 	return typeof item.spread === 'boolean' ? item.spread : Array.isArray(item.children) && item.children.length > 1;
 }
 
-export function indexDefinitions(document: Document): void {
+// Returns what it read: a unit per node and per 8 characters of a label, which take that long to normalize.
+export function indexDefinitions(document: Document): number {
 	const { tree, root } = document;
+	let units = 0;
 
 	document.definitions.clear();
 	document.footnotes.clear();
@@ -331,7 +345,11 @@ export function indexDefinitions(document: Document): void {
 	for (let n = tree.first(root); n;) {
 		const kind = tree.kind(n);
 
+		units++;
+
 		if (definitionKind(kind)) {
+			units += tree.label(n)!.length >> 3;
+
 			const map = kind === DEFINITION ? document.definitions : document.footnotes;
 			const key = kind === DEFINITION ? normalizeLabel(tree.label(n)!) : footnoteKey(tree.label(n)!);
 
@@ -343,4 +361,6 @@ export function indexDefinitions(document: Document): void {
 		// Only containers of blocks can hold definitions.
 		n = tree.following(n, root, containerKind(kind));
 	}
+
+	return units;
 }

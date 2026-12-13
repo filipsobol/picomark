@@ -1,135 +1,44 @@
+import { attributeName } from '../common/attributes.ts';
 import { describe } from '../common/describe.ts';
+import { normalizeLabel } from '../syntax/link.ts';
 import {
 	TYPES,
-	ROOT,
 	LIST,
 	ITEM,
-	HEADING,
-	CODE,
+	ROW,
+	CELL,
 	HTML,
-	FOOTNOTE,
 	DEFINITION,
-	TEXT,
-	INLINE_CODE,
-	INLINE_MATH,
-	MATH,
-	DIRECTIVE,
-	LINK,
 	IMAGE,
 	IMAGE_REF,
-	YAML,
-	TOML,
-	ORDERED,
-	NO_START,
+	LINK_REF,
 	phrasingKind,
 	containerKind,
+	definitionKind,
+	hasChildren,
 	SPREAD,
 	LOOSE,
-	UNCHECKED,
-	CHECKED,
-	NEWLINE,
 } from './arena.ts';
 import { buildPending } from './build.ts';
-import { checkDepth, checkField, checkStart, checkedFlag, fromMdast, setAlt, setAttribute } from './mdast-insert.ts';
-import { VIEW_ID, article, fields, nodeData, textContent, toMdastNode } from './mdast.ts';
-import type { Tree, Position, NodeType } from './arena.ts';
+import { fromMdast, setAttribute } from './mdast-insert.ts';
+import {
+	VIEW_ID,
+	article,
+	dataUnits,
+	fields,
+	indexDefinitions,
+	nodeData,
+	own,
+	textContent,
+	toMdastNode,
+} from './mdast.ts';
+import { NO_ELEMENT, setField } from './set-field.ts';
+import { childrenWeight, fieldsWeight, weight } from './weight.ts';
+import type { AttributeValue } from '../common/attributes.ts';
+import type { NodeType, Position, Tree } from './arena.ts';
 import type { Document } from './build.ts';
 import type { Content, MdastNode } from './mdast.ts';
-
-/**
- * A read-only view of one node, which plugins get instead of the node itself. It has the fields of the mdast node, such
- * as `type`, `children`, `position`, `data`, `depth`, `url` or `value`; arrays are frozen. Change it through `ctx`. A
- * view can only be used while plugins run, and not after its node was removed or replaced.
- */
-export type NodeView = {
-	readonly type: NodeType;
-	readonly children: readonly NodeView[];
-	readonly position: Position | undefined;
-	readonly data: { hName?: string; hProperties?: Record<string, unknown>; directiveLabel?: boolean } | undefined;
-	readonly [field: string]: unknown;
-};
-
-/** A plugin function that runs for each node of one type, with a view of the node and the context. */
-export type Visitor = (node: NodeView, ctx: Context) => void;
-
-/**
- * A picomark plugin: a `name`, optional `before` and `after` hooks, and visitors named after mdast node types, such as
- * `heading` or `link`. For each node, the visitors of all plugins run in plugin order. Nodes that plugins insert are
- * visited in the next pass, up to 100 passes. Hooks and visitors must be synchronous.
- *
- * ```ts
- * const headingIds: Plugin = {
- * 	name: 'heading-ids',
- * 	heading(node, ctx) {
- * 		ctx.setAttribute(node, 'id', ctx.textContent(node).toLowerCase().replaceAll(' ', '-'));
- * 	},
- * };
- * ```
- */
-export type Plugin = {
-	/** The name of the plugin, used in error messages. */
-	name: string;
-	/** Runs with the root before the walk starts. */
-	before?: (root: NodeView, ctx: Context) => void;
-	/** Runs with the root after the walk finishes. */
-	after?: (root: NodeView, ctx: Context) => void;
-} & { [type in NodeType]?: Visitor };
-
-/**
- * What plugin hooks and visitors get as `ctx`: the source, ways to read the tree, and all edits. Edits apply
- * immediately. Inserted nodes are visited in the next pass, and removed nodes are skipped.
- */
-export type Context = {
-	/**
-	 * The text that `position` offsets point into: the Markdown without a byte order mark, or the HTML for
-	 * `htmlToMarkdown`. It's empty in `@picomark/browser/html`.
-	 */
-	readonly source: string;
-	/** Returns the parent of `node`, or `null` for the root. */
-	parent(node: NodeView): NodeView | null;
-	/**
-	 * Iterates over the descendants of `node` in document order, or only those of `type`. Like `children`, it leaves
-	 * out what's inside image descriptions. The nodes are collected when you call it, so you can edit the tree in the
-	 * loop: nodes inserted while iterating aren't yielded, and nodes removed before their turn are skipped.
-	 *
-	 * ```ts
-	 * for (const link of ctx.descendants(root, 'link')) {
-	 * 	ctx.setAttribute(link, 'rel', 'nofollow');
-	 * }
-	 * ```
-	 */
-	descendants<T extends NodeType = NodeType>(
-		node: NodeView,
-		type?: T,
-	): IterableIterator<NodeView & { readonly type: T }>;
-	/** Returns the plain text of `node` and its descendants, like mdast-util-to-string. */
-	textContent(node: NodeView): string;
-	/** Replaces `node` with `content`. Throws for the root. */
-	replace(node: NodeView, content: Content | Content[]): void;
-	/** Removes `node` and its descendants. Throws for the root. */
-	remove(node: NodeView): void;
-	/** Inserts `content` right before `node`. Throws for the root. */
-	insertBefore(node: NodeView, content: Content | Content[]): void;
-	/** Inserts `content` right after `node`. Throws for the root. */
-	insertAfter(node: NodeView, content: Content | Content[]): void;
-	/**
-	 * Updates a field: `value`, `url`, `title`, `alt`, `lang`, `meta`, `depth`, `checked`, `start`, or `name`
-	 * and `attributes` of a directive. Throws if the node type doesn't have the field or the value doesn't fit it. Replace
-	 * the node for other changes.
-	 *
-	 * ```ts
-	 * ctx.set(node, 'url', String(node.url).replace(/^http:/, 'https:'));
-	 * ```
-	 */
-	set(node: NodeView, field: string, value: unknown): void;
-	/**
-	 * Sets an HTML attribute on the node's element, as `data.hProperties` does in mdast. `null` or `false` removes it,
-	 * even one that picomark renders itself, such as `href`. Names are HTML attribute names; hast names such as
-	 * `className` work too, and `toMdast` and `toHast` keep them as given. Throws for nodes without an element, such as
-	 * `text`, `html` and `definition`.
-	 */
-	setAttribute(node: NodeView, name: string, value: string | number | boolean | string[] | null): void;
-};
+import type { Context, NodeView, Plugin, Visitor } from './plugin.ts';
 
 const FINISHED =
 	'picomark: node views and the context can only be used while plugins run on their own document, not after toHtml returns';
@@ -162,35 +71,40 @@ const FIELDS = [
 	'name',
 	'attributes',
 ];
-const NO_ELEMENT = new Set([ROOT, TEXT, HTML, DEFINITION, FOOTNOTE, YAML, TOML]);
-
-const SETTABLE = new Map<string, readonly number[]>([
-	['value', [TEXT, INLINE_CODE, HTML, CODE, INLINE_MATH, MATH, YAML, TOML]],
-	['url', [LINK, IMAGE, DEFINITION]],
-	['title', [LINK, IMAGE, DEFINITION]],
-	['lang', [CODE]],
-	['meta', [CODE, MATH]],
-	['alt', [IMAGE, IMAGE_REF]],
-	['name', [DIRECTIVE]],
-	['attributes', [DIRECTIVE]],
-	['depth', [HEADING]],
-	['checked', [ITEM]],
-	['start', [LIST]],
-]);
 
 class View {
 	readonly [VIEW_ID]: number;
 	readonly #walk: Walk;
-	// The node's fields, so repeated reads build and copy them once. `set` clears them.
+	// The node's fields and `data`, so repeated reads build and copy them once.
 	#fields: MdastNode | undefined = undefined;
+	// The strings plugins set since `#fields` was last read.
+	#edited: Map<string, string> | undefined = undefined;
+	#data: NodeView['data'] = undefined;
 
 	constructor(walk: Walk, n: number) {
 		this[VIEW_ID] = n;
 		this.#walk = walk;
 	}
 
-	static forget(view: View): void {
-		view.#fields = undefined;
+	// Keeps the other fields, as copying a long one again after each edit would take quadratic time.
+	static update(view: View, field: string, value: unknown): void {
+		if (field === 'hName') {
+			view.#data = undefined;
+		} else if (field === 'name' || field === 'attributes') {
+			// Directives change the attributes they're given.
+			view.#fields = undefined;
+		} else if (view.#fields !== undefined) {
+			if (typeof value === 'string') {
+				(view.#edited ??= new Map()).set(field, value);
+			} else {
+				view.#fields[field] = value;
+				view.#edited?.delete(field);
+			}
+		}
+	}
+
+	static forgetData(view: View): void {
+		view.#data = undefined;
 	}
 
 	get type(): NodeType {
@@ -239,7 +153,24 @@ class View {
 	}
 
 	get data(): NodeView['data'] {
-		return nodeData(this.#walk.tree, this.#walk.check(this));
+		const walk = this.#walk;
+		const n = walk.check(this);
+
+		if (this.#data === undefined) {
+			const data = nodeData(walk.tree, n);
+
+			if (data === undefined) {
+				return undefined;
+			}
+
+			// A plugin can read it after each of many edits.
+			walk.read(dataUnits(walk.tree, n));
+			Object.values(data.hProperties ?? {}).forEach((value) => Object.freeze(value));
+			Object.freeze(data.hProperties);
+			this.#data = Object.freeze(data);
+		}
+
+		return this.#data;
 	}
 
 	static {
@@ -261,6 +192,21 @@ class View {
 			fields(this.#walk.tree, n, this.#fields);
 			Object.freeze(this.#fields.align);
 			Object.freeze(this.#fields.attributes);
+		}
+
+		const edited = this.#edited?.get(name);
+
+		// Compared and copied (it may be a slice of the source) when read rather than when set, as a plugin can set a long
+		// string many times. Comparing is much faster than copying.
+		if (edited !== undefined) {
+			this.#walk.read(edited.length >> 12);
+
+			if (edited !== this.#fields[name]) {
+				this.#walk.read(edited.length >> 8);
+				this.#fields[name] = own(edited);
+			}
+
+			this.#edited!.delete(name);
 		}
 
 		return this.#fields[name];
@@ -287,11 +233,11 @@ class Walk {
 	private plugin = '';
 	private inserter = '';
 	private done = false;
-	// The weight of the document before the first edit, so plugins that only read don't walk it.
-	private weightBefore: number | undefined;
-	// What reads may still walk: a unit per node and per 256 characters of its value, or per 8 `children`
-	// not read before. Reading the text of each of many nested nodes, or the siblings after each of many edits, would
-	// take quadratic time.
+	// What edits added to the weight of the tree, less what they removed.
+	private added = 0;
+	// What reads may still walk: a unit per node and per 256 characters of its value, per 8 `children` not read before, or
+	// for what `data` copies (see `dataUnits`). Reading the text of each of many nested nodes, or the siblings after
+	// each of many edits, would take quadratic time.
 	private readsLeft: number;
 	private readonly context: Context;
 
@@ -305,13 +251,17 @@ class Walk {
 			source: document.tree.source,
 			parent: (node) => this.parent(node),
 			descendants: (node, type) => this.descendants(node, type),
+			definition: (reference) => this.definition(reference),
 			textContent: (node) => this.textContent(node),
 			replace: (node, content) => this.replace(node, content),
 			remove: (node) => this.remove(node),
 			insertBefore: (node, content) => this.insertBefore(node, content),
 			insertAfter: (node, content) => this.insertAfter(node, content),
+			prepend: (node, content) => this.prepend(node, content),
+			append: (node, content) => this.append(node, content),
 			set: (node, field, value) => this.set(node, field, value),
 			setAttribute: (node, name, value) => this.setAttribute(node, name, value),
+			getAttribute: (node, name) => this.getAttribute(node, name),
 		};
 	}
 
@@ -323,7 +273,7 @@ class Walk {
 		}
 
 		// Visitors of inline nodes need them all.
-		if (this.handlers.some((list, kind) => list !== undefined && (phrasingKind(kind) || kind === HTML))) {
+		if (this.handlers.some((list, kind) => list !== undefined && inTextKind(kind))) {
 			buildPending(this.document, this.document.root);
 		}
 
@@ -342,11 +292,9 @@ class Walk {
 			}
 
 			// What plugins add to the tree counts as input, so the budget grows by it.
-			if (this.weightBefore !== undefined) {
-				const added = Math.max(0, weight(this.document, this.document.root) - this.weightBefore);
+			const added = Math.max(0, this.added);
 
-				tree.budget.grow(added, added / ADDED_OUTPUT_DIVISOR);
-			}
+			tree.budget.grow(added, added / ADDED_OUTPUT_DIVISOR);
 		} finally {
 			this.done = true;
 			this.children = undefined;
@@ -382,7 +330,7 @@ class Walk {
 			}
 
 			if (key !== 'before' && key !== 'after') {
-				(this.handlers[TYPES.indexOf(key)] ??= []).push({ plugin, visit });
+				(this.handlers[TYPES.indexOf(key)] ??= []).push({ plugin, visit: visit as Visitor });
 			}
 		}
 	}
@@ -392,7 +340,7 @@ class Walk {
 			const hook = plugin[name];
 
 			if (hook) {
-				this.call(plugin, hook, this.document.root, name);
+				this.call(plugin, hook as Visitor, this.document.root, name);
 			}
 		}
 	}
@@ -477,22 +425,10 @@ class Walk {
 			this.read(1 + (this.tree.value(node).length >> 8));
 		}
 
-		buildPending(this.document, n, this.weightBefore === undefined ? undefined : this.rebase);
+		buildPending(this.document, n);
 
 		return n;
 	}
-
-	// Inline content can weigh more or less built than as text, which isn't the plugin's to add, so the weight before
-	// the first edit moves by the difference.
-	private readonly rebase = (block: number, length: number): void => {
-		let built = 0;
-
-		for (let child = this.tree.first(block); child; child = this.tree.next(child)) {
-			built += weight(this.document, child);
-		}
-
-		this.weightBefore! += built - length;
-	};
 
 	view(n: number): View {
 		return (this.views[n] ??= new View(this, n));
@@ -527,13 +463,7 @@ class Walk {
 			throw new Error(`picomark: can't ${action} the root`);
 		}
 
-		this.weigh();
-
 		return n;
-	}
-
-	private weigh(): void {
-		this.weightBefore ??= weight(this.document, this.document.root);
 	}
 
 	parent(node: NodeView): NodeView | null {
@@ -542,10 +472,7 @@ class Walk {
 		return n === this.document.root ? null : (this.view(this.tree.parent(n)) as unknown as NodeView);
 	}
 
-	descendants<T extends NodeType>(
-		node: NodeView,
-		type: T | undefined,
-	): IterableIterator<NodeView & { readonly type: T }> {
+	descendants<T extends NodeType>(node: NodeView, type: T | undefined): IterableIterator<NodeView<T>> {
 		const root = this.check(node);
 		const tree = this.tree;
 		const kind = type === undefined ? -1 : TYPES.indexOf(type);
@@ -555,7 +482,7 @@ class Walk {
 		}
 
 		// Inline content parsed from Markdown holds no blocks, so finding blocks needn't build it.
-		if (kind === -1 || kind === HTML || phrasingKind(kind)) {
+		if (kind === -1 || inTextKind(kind)) {
 			this.expand(root);
 		}
 
@@ -571,7 +498,7 @@ class Walk {
 			}
 		}
 
-		return this.alive(found) as IterableIterator<NodeView & { readonly type: T }>;
+		return this.alive(found) as IterableIterator<NodeView<T>>;
 	}
 
 	// A generator, so that nodes removed after the call are skipped.
@@ -587,11 +514,31 @@ class Walk {
 		}
 	}
 
+	definition(reference: NodeView): NodeView<'definition'> | null {
+		const n = this.check(reference);
+		const { document, tree } = this;
+		const kind = tree.kind(n);
+
+		if (kind !== LINK_REF && kind !== IMAGE_REF) {
+			throw new TypeError(`picomark: ${article(TYPES[kind])} node has no definition`);
+		}
+
+		if (document.stale) {
+			// Pending content would render with the parsed definitions, and this clears `stale`.
+			buildPending(document, document.root);
+			this.read(indexDefinitions(document));
+		}
+
+		const definition = document.definitions.get(normalizeLabel(tree.label(n)!));
+
+		return definition === undefined ? null : (this.view(definition) as unknown as NodeView<'definition'>);
+	}
+
 	textContent(node: NodeView): string {
 		return textContent(this.tree, this.expand(this.check(node)));
 	}
 
-	replace(node: NodeView, content: Content | Content[]): void {
+	replace(node: NodeView, content: Content | readonly Content[]): void {
 		const n = this.target(node, 'replace');
 		const tree = this.tree;
 
@@ -603,46 +550,62 @@ class Walk {
 		this.unlink(this.target(node, 'remove'));
 	}
 
-	insertBefore(node: NodeView, content: Content | Content[]): void {
+	insertBefore(node: NodeView, content: Content | readonly Content[]): void {
 		const n = this.target(node, 'insert before');
 		const tree = this.tree;
 
 		this.place(tree.parent(n), tree.prev(n), n, content);
 	}
 
-	insertAfter(node: NodeView, content: Content | Content[]): void {
+	insertAfter(node: NodeView, content: Content | readonly Content[]): void {
 		const n = this.target(node, 'insert after');
 		const tree = this.tree;
 
 		this.place(tree.parent(n), n, tree.next(n), content);
 	}
 
+	prepend(node: NodeView, content: Content | readonly Content[]): void {
+		const n = this.container(node);
+
+		this.place(n, 0, this.tree.first(n), content);
+	}
+
+	append(node: NodeView, content: Content | readonly Content[]): void {
+		const n = this.container(node);
+
+		this.place(n, this.tree.last(n), 0, content);
+	}
+
+	private container(node: NodeView): number {
+		const n = this.check(node);
+		const kind = this.tree.kind(n);
+
+		if (!hasChildren(kind)) {
+			throw new TypeError(`picomark: ${article(TYPES[kind])} node can't have children`);
+		}
+
+		return this.tree.pending(n) ? this.expand(n) : n;
+	}
+
 	set(node: NodeView, field: string, value: unknown): void {
 		const n = this.check(node);
 		const kind = this.tree.kind(n);
 
-		this.weigh();
-
-		// The only edit that changes the fields of an existing node.
-		View.forget(node as unknown as View);
-
-		if (!SETTABLE.get(field)?.includes(kind)) {
-			throw new TypeError(
-				`picomark: \`${field}\` can't be set on ${article(TYPES[kind])} node; settable fields are \`value\` (text, inlineCode, html, code, inlineMath, math, yaml, toml), ` +
-					'`url` and `title` (link, image, definition), `alt` (image, imageReference), `lang` (code), `meta` (code, math), `depth` (heading), ' +
-					'`checked` (listItem), `start` (ordered list), `name` and `attributes` (containerDirective). Replace the node for other changes.',
-			);
-		}
+		// Only what the edit can change, as the rest of the node can be long. `alt` is in children.
+		const measure = field === 'alt' ? childrenWeight : fieldsWeight;
+		const before = measure(this.document, n);
 
 		setField(this.tree, n, field, value);
+		this.added += measure(this.document, n) - before;
+		View.update(node as unknown as View, field, value);
 
-		// A changed definition invalidates the definition maps and pending inline content.
-		if (kind === DEFINITION) {
+		// Pending content renders with the parsed definitions. The definition maps stay right, as labels can't change.
+		if (kind === DEFINITION && this.document.lazy !== undefined) {
 			this.document.stale = true;
 		}
 	}
 
-	setAttribute(node: NodeView, name: string, value: string | number | boolean | string[] | null): void {
+	setAttribute(node: NodeView, name: string, value: AttributeValue | null): void {
 		const n = this.check(node);
 		const kind = this.tree.kind(n);
 
@@ -652,11 +615,18 @@ class Walk {
 			);
 		}
 
-		this.weigh();
-		setAttribute(this.tree, n, name, value);
+		this.added += setAttribute(this.tree, n, name, value);
+		View.forgetData(node as unknown as View);
 	}
 
-	private build(content: Content | Content[], parentKind: number): number[] {
+	getAttribute(node: NodeView, name: string): AttributeValue | undefined {
+		const n = this.check(node);
+		const html = attributeName(name);
+
+		return this.tree.attributes?.get(n)?.get(html);
+	}
+
+	private build(content: Content | readonly Content[], parentKind: number): number[] {
 		return fromMdast(this.document, content, parentKind, (view) => {
 			// Spreading a view copies only its id, not its fields, which are getters.
 			if (!(view instanceof View)) {
@@ -669,7 +639,7 @@ class Walk {
 		});
 	}
 
-	private place(parent: number, prev: number, next: number, content: Content | Content[]): void {
+	private place(parent: number, prev: number, next: number, content: Content | readonly Content[]): void {
 		const tree = this.tree;
 		const roots = this.build(content, tree.kind(parent));
 
@@ -677,6 +647,7 @@ class Walk {
 
 		for (const root of roots) {
 			tree.link(parent, before, next, root);
+			this.added += weight(this.document, root);
 			before = root;
 			this.inserted.push(root);
 		}
@@ -712,99 +683,26 @@ class Walk {
 	}
 
 	private unlink(n: number): void {
-		const tree = this.tree;
-		const kind = tree.kind(n);
+		const { document, tree } = this;
 
-		// Definitions may be inside removed blocks; inline nodes hold none.
-		if (kind === DEFINITION || containerKind(kind)) {
-			this.document.stale = true;
+		// Only containers of blocks can hold definitions.
+		for (let node = n; node && !document.stale; node = tree.following(node, n, containerKind(tree.kind(node)))) {
+			document.stale = definitionKind(tree.kind(node));
 		}
 
+		this.added -= weight(this.document, n);
 		this.edited(tree.parent(n));
 		tree.unlink(n);
 	}
 }
 
-function setField(tree: Tree, n: number, field: string, value: unknown): void {
-	const flags = tree.flags(n);
-	const type = TYPES[tree.kind(n)];
-
-	switch (field) {
-		case 'value':
-		case 'url':
-			checkField(typeof value === 'string', type, field, value, 'a string');
-			tree.setValue(n, value);
-
-			if (type === 'code') {
-				tree.setFlags(n, value ? tree.flags(n) | NEWLINE : tree.flags(n) & ~NEWLINE);
-			}
-
-			break;
-		case 'title':
-		case 'lang':
-		case 'meta':
-			checkField(value === null || typeof value === 'string', type, field, value, 'a string or null');
-			(field === 'meta' ? tree.labels : tree.extras)[n] = value;
-			break;
-		case 'alt':
-			checkField(typeof value === 'string', type, field, value, 'a string');
-			setAlt(tree, n, value);
-			break;
-		case 'name':
-		case 'attributes': {
-			const syntax = tree.syntax![DIRECTIVE]!;
-
-			tree.setValue(n, syntax.value({ ...syntax.fields(tree.value(n)), [field]: value }));
-			break;
-		}
-		case 'depth':
-			tree.setFlags(n, checkDepth(value));
-			break;
-		case 'checked':
-			checkField(value === null || typeof value === 'boolean', type, field, value, 'a boolean or null');
-			tree.setFlags(n, (flags & ~(CHECKED | UNCHECKED)) | checkedFlag(value));
-			break;
-		case 'start':
-			if (!(flags & ORDERED)) {
-				throw new TypeError('picomark: only ordered lists have a `start`');
-			}
-
-			tree.setNumber(n, checkStart(value) ?? NO_START);
-	}
+// Kinds that pending content can hold.
+function inTextKind(kind: number): boolean {
+	return phrasingKind(kind) || kind === HTML || kind === ROW || kind === CELL;
 }
 
 export function runPlugins(document: Document, plugins: Plugin[] | undefined, positions = true): void {
 	if (plugins?.length) {
 		new Walk(document, positions).run(plugins);
 	}
-}
-
-// The characters of the strings of the nodes in the subtree of `root`, plus one per node. Pending inline content counts
-// as the text it's parsed from.
-function weight(document: Document, root: number): number {
-	const { tree, lazy } = document;
-	const { insertedLabels, hNames, attributes } = tree;
-	let sum = 0;
-
-	for (let n = root; n; n = tree.following(n, root, true)) {
-		const pending = tree.pending(n);
-		const own = attributes?.get(n);
-
-		sum +=
-			1 +
-			tree.value(n).length +
-			(tree.extra(n)?.length ?? 0) +
-			(tree.label(n)?.length ?? 0) +
-			(insertedLabels?.get(n)?.length ?? 0) +
-			(hNames?.get(n)?.length ?? 0) +
-			(pending ? lazy!.blocks.textLength(pending) : 0);
-
-		if (own) {
-			for (const [name, value] of own) {
-				sum += name.length + String(value).length;
-			}
-		}
-	}
-
-	return sum;
 }

@@ -25,7 +25,7 @@ picomark doesn't sanitize HTML. [Sanitize the output](#security) before showing 
 
 - **Fast and lean:** in our [benchmarks](https://github.com/filipsobol/picomark/blob/main/docs/benchmarks.md), 2–6× faster than other JavaScript parsers, 20–70× faster than unified with ~3× less peak memory, and close to native Rust once warmed up.
 - **Follows the specs:** passes every CommonMark 0.31.2 and GFM 0.29 spec test.
-- **Pure TypeScript, small in browsers:** no native binaries or WebAssembly, so it runs in Node.js and browsers. In browsers, ~16 kB (minified and gzipped) for Markdown to HTML with `/lite` and ~27 kB with document plugins, with no third-party dependencies in `@picomark/browser` (and only `entities` and `parse5` in `@picomark/node`).
+- **Pure TypeScript, small in browsers:** no native binaries or WebAssembly, so it runs in Node.js and browsers. In browsers, ~16 kB (minified and gzipped) for Markdown to HTML with `/lite` and ~28 kB with document plugins, with no third-party dependencies in `@picomark/browser` (and only `entities` and `parse5` in `@picomark/node`).
 - **Works both ways:** Markdown to HTML, syntax trees or cleaned-up Markdown, and HTML or live DOM nodes to Markdown.
 - **Hardened against pathological input:** linear-time parsing, no stack overflows on deeply nested Markdown, output and depth limits, fuzz-tested and mutation-tested.
 - **Easy to adopt:** [move from unified](#coming-from-unified) in two steps, starting with only the parser.
@@ -44,9 +44,9 @@ picomark doesn't sanitize HTML. [Sanitize the output](#security) before showing 
 | You want to | Entry point | [Document plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md#document-plugins) | [Syntax plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md#syntax-plugins) | Size (node) | Size (browser) |
 | --- | --- | :---: | :---: | ---: | ---: |
 | Turn Markdown into HTML | `/lite` | ❌ | ✅ | ~29 kB | ~16 kB |
-| Turn Markdown into HTML, Markdown or syntax trees | none | ✅ | ✅ | ~42 kB | ~27 kB |
+| Turn Markdown into HTML, Markdown or syntax trees | none | ✅ | ✅ | ~42 kB | ~28 kB |
 | Turn HTML into Markdown | `/html/lite` | ❌ | ✅ | ~64 kB | ~22 kB |
-| Turn HTML into Markdown or a syntax tree | `/html` | ✅ | ✅ | ~70 kB | ~27 kB |
+| Turn HTML into Markdown or a syntax tree | `/html` | ✅ | ✅ | ~71 kB | ~28 kB |
 | Speed up an existing [unified pipeline](#coming-from-unified) | `/compat` | ✅ | ✅ | — | — |
 
 - **Document plugins** change the parsed document, for example to add heading ids or a table of contents.
@@ -174,7 +174,7 @@ The first step is there to make migrating easier, not as the place to stay. See 
 
 ## Performance
 
-![Static site build: Node.js docs (ms, lower is better): Sätteri (Rust) 40, picomark lite 63, picomark 66, tanstack-markdown* 152, markdown-exit 165, markdown-it 222, marked 263, unified + picomark 332, comark 334, unified 2011](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
+![Static site build: Node.js docs (ms, lower is better): Sätteri (Rust) 40, picomark lite 65, picomark 67, tanstack-markdown* 154, markdown-exit 170, markdown-it 221, marked 271, unified + picomark 319, comark 340, unified 2072](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
 
 How many times faster picomark's `toHtml` is across real-world Markdown corpora (Node.js docs and npm READMEs), both in a warm process and in a one-off run from a fresh process (import included):
 

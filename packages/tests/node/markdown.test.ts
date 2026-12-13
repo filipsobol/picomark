@@ -98,7 +98,7 @@ const setText = (map: Record<string, string>): Plugin => ({
 
 const setField = (type: string, field: string, value: string): Plugin => ({
 	name: 'set',
-	[type]: (node: NodeView, ctx: Context) => ctx.set(node, field, value),
+	[type]: (node: NodeView, ctx: Context) => ctx.set(node, field as 'value', value),
 });
 
 test('edited content is escaped for its context, like remark-stringify', () => {

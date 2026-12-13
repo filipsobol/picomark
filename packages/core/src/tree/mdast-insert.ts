@@ -43,6 +43,7 @@ import {
 	syntaxKind,
 } from './arena.ts';
 import { ALIGN, VIEW_ID, article, itemLoose } from './mdast.ts';
+import { attributeWeight } from './weight.ts';
 import type { Tree } from './arena.ts';
 import type { Document } from './build.ts';
 import type { Content, MdastNode } from './mdast.ts';
@@ -56,7 +57,7 @@ type Pending = { node: Content; parent: number; kind: number };
 /** Views are copied with their subtrees. `parentKind` decides whether `html` is block HTML. */
 export function fromMdast(
 	document: Document,
-	content: Content | Content[],
+	content: Content | readonly Content[],
 	parentKind: number,
 	resolveView: (view: object) => number,
 ): number[] {
@@ -344,12 +345,17 @@ export function checkedFlag(checked: unknown): number {
 }
 
 // toMdast and toHast keep a hast property name as given, such as `tabIndex`, which can't be derived from the lowercase
-// HTML name.
-export function setAttribute(tree: Tree, n: number, name: string, value: unknown): void {
+// HTML name. Returns the characters it added.
+export function setAttribute(tree: Tree, n: number, name: string, value: unknown): number {
 	const html = attributeName(name);
 	const property = /^[a-z]+[A-Z]/.test(name) && propertyName(html) !== name ? name : undefined;
+	const before = tree.attributes?.get(n)?.get(html);
+	// Frozen, as `getAttribute` returns it.
+	const after = Object.freeze(attributeValue(name, value));
 
-	tree.setAttribute(n, html, attributeValue(name, value), property);
+	tree.setAttribute(n, html, after, property);
+
+	return attributeWeight(html, after) - (before === undefined ? 0 : attributeWeight(html, before));
 }
 
 export function setAlt(tree: Tree, n: number, alt: string): void {

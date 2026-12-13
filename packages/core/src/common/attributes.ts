@@ -33,6 +33,11 @@ export function checkTagName(name: unknown): asserts name is string {
 
 // HTML attribute names are case-insensitive, so they are stored in lowercase.
 export function attributeName(name: string): string {
+	// Most names are in their HTML form already, and this runs for every attribute that plugins set.
+	if (typeof name === 'string' && /^[a-z][a-z\d-]*$/.test(name)) {
+		return name;
+	}
+
 	if (typeof name !== 'string' || !HTML_NAME.test(name)) {
 		throw new TypeError('picomark: attribute names must be valid HTML attribute names, got ' + describe(name));
 	}

@@ -10,7 +10,7 @@ import { firstWord, fenceMeta } from '../syntax/code.ts';
 import { footnoteKey } from '../syntax/footnote.ts';
 import { isOrdered } from '../syntax/list-item.ts';
 import { skipSpace, withoutBom, sourceOffset } from '../syntax/shared.ts';
-import { buildTable } from '../syntax/table.ts';
+import { buildTable, renderTable } from '../syntax/table.ts';
 import {
 	Tree,
 	takeData,
@@ -51,9 +51,9 @@ export type Document = {
 	// The first definition node of each normalized label, and of each footnote key.
 	definitions: Map<string, number>;
 	footnotes: Map<string, number>;
-	// Edits added, removed or changed definitions, so the maps need rebuilding.
+	// Edits added, removed or changed definitions, so the maps need rebuilding and pending content needs building.
 	stale: boolean;
-	// `toHtml`: what building pending inline content needs (see `Tree.pending`), and the parsed definitions that `renderInline`
+	// `toHtml`: what building pending inline content needs (see `Tree.pending`), and the parsed definitions that `renderPending`
 	// renders it with while they're unchanged.
 	lazy: Lazy | undefined;
 };
@@ -65,7 +65,7 @@ type Lazy = {
 };
 
 // `positions` collects line starts while parsing; without it, positions that plugins read scan the source. `lazy` leaves
-// the inline content of paragraphs and headings unbuilt until something needs it (see `buildPending`), and reuses the
+// the content of paragraphs, headings and tables unbuilt until something needs it (see `buildPending`), and reuses the
 // arena's storage, so only `toHtml`, whose tree doesn't outlive the call, may set it.
 export function parse(
 	markdown: string,
@@ -172,7 +172,12 @@ function buildBlocks(document: Document, blocks: Blocks, inline: InlineBuilder):
 
 				break;
 			case TABLE:
-				buildTable(tree, inline, data, block, n);
+				if (document.lazy !== undefined) {
+					tree.setPending(n, block);
+				} else {
+					buildTable(tree, inline, data, block, n);
+				}
+
 				break;
 		}
 	}
@@ -209,10 +214,9 @@ function inlineContent(tree: Tree, inline: InlineBuilder, n: number, data: Block
 	}
 }
 
-// Builds the pending inline content of `n`, or of every paragraph and heading in its subtree, and calls `built` with
-// each block and the length of the text it was built from. The nodes count as born with their block, so a walk doesn't
-// take them for inserted ones.
-export function buildPending(document: Document, n: number, built?: (block: number, length: number) => void): void {
+// Builds the pending content of `n`, or of every paragraph, heading and table in its subtree. The nodes count as born with
+// their block, so a walk doesn't take them for inserted ones.
+export function buildPending(document: Document, n: number): void {
 	const lazy = document.lazy;
 
 	if (lazy === undefined) {
@@ -229,12 +233,16 @@ export function buildPending(document: Document, n: number, built?: (block: numb
 		if (block !== 0 && !tree.removed(node)) {
 			tree.setPending(node, 0);
 			tree.pass = tree.born(node);
-			inlineContent(tree, lazy.inline, node, lazy.blocks, block);
-			built?.(node, lazy.blocks.textLength(block));
+
+			if (kind === TABLE) {
+				buildTable(tree, lazy.inline, lazy.blocks, block, node);
+			} else {
+				inlineContent(tree, lazy.inline, node, lazy.blocks, block);
+			}
 		}
 
-		// Paragraphs and headings hold only inline content.
-		node = tree.following(node, n, kind !== PARAGRAPH && kind !== HEADING);
+		// Tables, paragraphs and headings hold only inline content.
+		node = tree.following(node, n, kind !== PARAGRAPH && kind !== HEADING && kind !== TABLE);
 	}
 
 	tree.pass = pass;
@@ -245,7 +253,7 @@ export function buildPending(document: Document, n: number, built?: (block: numb
 	}
 }
 
-export function renderInline(
+export function renderPending(
 	html: string,
 	document: Document,
 	renderer: InlineRenderer | undefined,
@@ -253,7 +261,15 @@ export function renderInline(
 ): string {
 	const block = document.tree.pending(n);
 
-	return block === 0 ? html : renderer!.render(html, document.lazy!.blocks.inlineText(block));
+	if (block === 0) {
+		return html;
+	}
+
+	const { blocks } = document.lazy!;
+
+	return blocks.kind(block) === TABLE
+		? renderTable(renderer!, html, blocks.text(block), blocks.aligns(block))
+		: renderer!.render(html, blocks.inlineText(block));
 }
 
 function blockNode(tree: Tree, data: BlockData, block: Block): number {

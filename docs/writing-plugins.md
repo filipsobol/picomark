@@ -41,22 +41,26 @@ toHtml('# Hello world', { plugins: [headingIds] });
 
 ## Context API
 
-Nodes passed to visitors are read-only `NodeView` objects with standard mdast fields (`type`, `depth`, `url`, `value`, `position`, etc.; `children` and `align` are frozen arrays). `node.position` is `undefined` in `@picomark/browser/html` and when `position: false` is passed. All mutations go through `ctx`:
+Nodes passed to visitors are read-only `NodeView` objects with standard mdast fields (`type`, `depth`, `url`, `value`, `position`, etc.; `children`, `align` and `data` are frozen). TypeScript knows the fields in a visitor, in a `NodeView<'heading'>`, or after you check `node.type` (not `'url' in node`, which is always true). `node.position` is `undefined` in `@picomark/browser/html` and when `position: false` is passed. All mutations go through `ctx`:
 
 | Method / Property | Description |
 | --- | --- |
 | `ctx.source` | The text that `position` offsets point into: the Markdown without a byte order mark, or the HTML for `htmlToMarkdown`. It's empty in `@picomark/browser/html`. |
 | `ctx.parent(node)` | Returns the parent `NodeView`, or `null` for `root`. |
 | `ctx.textContent(node)` | Plain text content of `node` and its descendants. |
+| `ctx.definition(reference)` | The `definition` that a `linkReference` or `imageReference` refers to, or `null`. |
 | `ctx.descendants(node, type?)` | Iterates over the descendants of `node` in document order, or only those of `type`, such as `'heading'`. |
-| `ctx.set(node, field, value)` | Updates a field: `value`, `url`, `title`, `alt`, `lang`, `meta`, `depth`, `checked`, or `start`, and `name` or `attributes` of a directive. |
+| `ctx.set(node, field, value)` | Updates a field: `value`, `url`, `title`, `alt`, `lang`, `meta`, `depth`, `checked`, or `start`, and `name` or `attributes` of a directive. `hName` sets the HTML element that the node renders as. |
 | `ctx.setAttribute(node, name, value)` | Sets an HTML attribute on the rendered element (equivalent to `data.hProperties[name] = value`). Affects `toHtml` and `toHast`; ignored by `toMarkdown`. |
+| `ctx.getAttribute(node, name)` | An attribute that a plugin set, `false` if one removed it, or `undefined`. Leaves out those picomark renders itself, such as `href`. |
 | `ctx.replace(node, content)` | Replaces `node` with new content. |
 | `ctx.remove(node)` | Removes `node` from the tree. |
 | `ctx.insertBefore(node, content)` | Inserts content immediately before `node`. |
 | `ctx.insertAfter(node, content)` | Inserts content immediately after `node`. |
+| `ctx.prepend(node, content)` | Inserts content before the children of `node`, even if it has none. |
+| `ctx.append(node, content)` | Inserts content after the children of `node`, even if it has none. |
 
-`content` passed to `replace`, `insertBefore`, or `insertAfter` can be:
+`content` passed to `replace`, `insertBefore`, `insertAfter`, `prepend` or `append` can be:
 - a plain mdast node (or array of nodes),
 - an existing `NodeView` (copied, preserving its positions), or
 - a string (inserted as a `text` node).
@@ -81,7 +85,7 @@ import { type Plugin, toHtml } from '@picomark/node';
 const externalLinks: Plugin = {
 	name: 'external-links',
 	link(node, ctx) {
-		if (/^https?:\/\//.test(String(node.url))) {
+		if (/^https?:\/\//.test(node.url)) {
 			ctx.setAttribute(node, 'target', '_blank');
 			ctx.setAttribute(node, 'rel', 'noopener noreferrer');
 		}
@@ -115,7 +119,7 @@ function createToc(entries: TocEntry[]): Plugin {
 				const id = text.toLowerCase().replace(/\s+/g, '-');
 
 				ctx.setAttribute(heading, 'id', id);
-				entries.push({ depth: heading.depth as number, text, id });
+				entries.push({ depth: heading.depth, text, id });
 			}
 		},
 	};
@@ -134,7 +138,7 @@ import { htmlToMarkdown } from '@picomark/node/html';
 const upgradeHttps: Plugin = {
 	name: 'upgrade-https',
 	link(node, ctx) {
-		ctx.set(node, 'url', String(node.url).replace(/^http:/, 'https:'));
+		ctx.set(node, 'url', node.url.replace(/^http:/, 'https:'));
 	},
 };
 

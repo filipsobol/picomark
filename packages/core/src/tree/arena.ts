@@ -18,7 +18,7 @@ const PREV = 6;
 const START = 7;
 const END = 8;
 const A = 9;
-// Paragraphs and headings of `toHtml`: the block whose inline content isn't built yet, or 0.
+// Paragraphs, headings and tables of `toHtml`: the block whose content isn't built yet, or 0.
 const PENDING = 10;
 const PASS = 11;
 const STRIDE = 12;

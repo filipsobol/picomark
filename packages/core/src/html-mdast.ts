@@ -4,7 +4,7 @@ import { runPlugins } from './tree/visit.ts';
 import type { HtmlToMarkdownOptions as LiteOptions, Reader } from './html-lite.ts';
 import type { EntityDecoder } from './syntax/character-reference.ts';
 import type { MdastRoot } from './tree/mdast.ts';
-import type { Plugin } from './tree/visit.ts';
+import type { Plugin } from './tree/plugin.ts';
 
 /** Options of `htmlToMarkdown`: the formatting options of `toMarkdown`, `syntax` and plugins. */
 export type HtmlToMarkdownOptions = LiteOptions & {

@@ -13,8 +13,8 @@ import type { LiteOptions, SyntaxOptions } from './lite.ts';
 import type { MarkdownStyle } from './markdown/options.ts';
 import type { EntityDecoder } from './syntax/character-reference.ts';
 import type { MdastRoot } from './tree/mdast.ts';
+import type { Plugin } from './tree/plugin.ts';
 import type { HastRoot } from './tree/to-hast.ts';
-import type { Plugin } from './tree/visit.ts';
 
 export { frontmatter, type Frontmatter } from './parse/frontmatter.ts';
 export type { Syntax } from './common/syntax.ts';
@@ -23,7 +23,7 @@ export type { EntityDecoder } from './syntax/character-reference.ts';
 export type { Position } from './tree/arena.ts';
 export type { Content, MdastNode, MdastRoot } from './tree/mdast.ts';
 export type { HastNode, HastRoot } from './tree/to-hast.ts';
-export type { Plugin, Context, NodeView, Visitor } from './tree/visit.ts';
+export type { Plugin, Context, NodeView, Visitor } from './tree/plugin.ts';
 
 type BaseOptions = SyntaxOptions & {
 	/** Plugins to run, in order. For each node, the visitors of all plugins run before the walk moves on. */
