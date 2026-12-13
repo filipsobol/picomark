@@ -586,7 +586,13 @@ function contendersSection(byType, env) {
 					'\\* Supports only part of CommonMark and GFM, by design: in our tests, it rendered about half of the npm READMEs and 1 in 10 Node.js docs pages visibly differently from unified.\n',
 				]
 			: []),
-		'These libraries optimize for different goals: **unified** is a general-purpose, micro-packaged ecosystem with async plugins, custom syntax extensions, and a separate hast pipeline; **markdown-it**, **markdown-exit**, and **marked** support custom syntax extensions and mature plugin ecosystems (and marked ships a small ~18 kB gzipped bundle); **Comark** focuses on component syntax and AI streaming auto-close (disabled here for equal work); **Sätteri** is native Rust (faster on raw parsing and cold starts, at the cost of platform-specific binaries or WASM); and **turndown** is a tiny (4.2 kB gzipped) rule-based HTML converter whose speed benchmark runs without GFM tables or task lists.\n',
+		'These libraries optimize for different goals:',
+		'',
+		'* **unified** is a general-purpose, micro-packaged ecosystem with async plugins, custom syntax extensions, and a separate hast pipeline;',
+		'* **markdown-it**, **markdown-exit**, and **marked** support custom syntax extensions and mature plugin ecosystems (and marked ships a small ~18 kB gzipped bundle);',
+		'* **Comark** focuses on component syntax and AI streaming auto-close (disabled here for equal work);',
+		'* **Sätteri** is native Rust (faster on raw parsing and cold starts, at the cost of platform-specific binaries or WASM);',
+		'* **turndown** is a tiny (4.2 kB gzipped) rule-based HTML converter whose speed benchmark runs without GFM tables or task lists.\n',
 	];
 }
 
