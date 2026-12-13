@@ -11,10 +11,10 @@ npm install @picomark/plugin-heading-ids
 It works with both `@picomark/node` and `@picomark/browser`.
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { headingIds } from '@picomark/plugin-heading-ids';
 
-toHtml('# Hello world\n\n## Usage\n\n## Usage', { plugins: [headingIds()] });
+markdownToHtml('# Hello world\n\n## Usage\n\n## Usage', { plugins: [headingIds()] });
 // '<h1 id="hello-world">Hello world</h1>\n<h2 id="usage">Usage</h2>\n<h2 id="usage-1">Usage</h2>\n'
 ```
 
@@ -47,10 +47,10 @@ Set `prefix` when you render content you don't trust: an id such as `config` mak
 Set `autolink` to add a link to the heading's id inside each heading:
 
 ```ts
-toHtml('## Usage', { plugins: [headingIds({ autolink: true })] });
+markdownToHtml('## Usage', { plugins: [headingIds({ autolink: true })] });
 // '<h2 id="usage"><a href="#usage" aria-hidden="true" tabindex="-1"><span class="icon icon-link"></span></a>Usage</h2>\n'
 
-toHtml('## Usage', {
+markdownToHtml('## Usage', {
 	plugins: [headingIds({ autolink: { behavior: 'append', content: '#', properties: { className: ['anchor'] } } })],
 });
 // '<h2 id="usage">Usage<a href="#usage" class="anchor">#</a></h2>\n'
@@ -64,6 +64,6 @@ toHtml('## Usage', {
 | `content` | an empty `<span class="icon icon-link">` | Content of a prepended or appended link: a string, or mdast nodes such as `{ type: 'html', value: '<svg>…</svg>' }`. |
 | `properties` | `{ ariaHidden: 'true', tabIndex: -1 }` for `'prepend'` and `'append'`, none for `'wrap'` | HTML attributes of the link. Both HTML names (`aria-hidden`) and hast names (`ariaHidden`) work. |
 
-Links are added to the document, so `toMarkdown` writes them too: `# Usage` becomes `# [<span class="icon icon-link"></span>](#usage)Usage` with the defaults, or `# [Usage](#usage)` with `behavior: 'wrap'`. Use `autolink` only for HTML. `toMarkdown` leaves out ids.
+Links are added to the document, so `markdownToMarkdown` writes them too: `# Usage` becomes `# [<span class="icon icon-link"></span>](#usage)Usage` with the defaults, or `# [Usage](#usage)` with `behavior: 'wrap'`. Use `autolink` only for HTML. `markdownToMarkdown` leaves out ids.
 
 Non-ASCII characters in link URLs are percent-encoded, as in all links: `href="#h%C3%A9llo"` for `id="héllo"`. Browsers treat both the same.

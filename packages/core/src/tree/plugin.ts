@@ -144,8 +144,8 @@ export type Context = {
 	/**
 	 * Sets an HTML attribute on the node's element, as `data.hProperties` does in mdast. `null` or `false` removes it,
 	 * even one that picomark renders itself, such as `href`. Names are HTML attribute names; hast names such as
-	 * `className` work too, and `toMdast` and `toHast` keep them as given. Throws for nodes without an element, such as
-	 * `text`, `html` and `definition`.
+	 * `className` work too, and `markdownToMdast` and `markdownToHast` keep them as given. Throws for nodes without an
+	 * element, such as `text`, `html` and `definition`.
 	 */
 	setAttribute(
 		node: NodeView,

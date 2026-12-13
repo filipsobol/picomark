@@ -5,7 +5,7 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import shikiJavascript from 'shiki/langs/javascript.mjs';
 import githubLight from 'shiki/themes/github-light.mjs';
 import { describe, expect, test } from 'vitest';
-import { toHast, toHtml, toMarkdown } from '@picomark/node';
+import { markdownToHast, markdownToHtml, markdownToMarkdown } from '@picomark/node';
 import { highlight } from '../../src/index.ts';
 
 // Marks the code with its language and meta, and leaves blocks without a language as they are.
@@ -17,14 +17,14 @@ describe('highlight', () => {
 	test('replaces code blocks with the returned HTML', () => {
 		const markdown = '```js title="a.js"\nlet a;\n```\n\n- item\n\n  ```css\n  a {}\n  ```\n';
 
-		expect(toHtml(markdown, { plugins: [highlight({ highlight: stub })] })).toBe(
+		expect(markdownToHtml(markdown, { plugins: [highlight({ highlight: stub })] })).toBe(
 			'<b>js|title="a.js"|let a;</b>\n<ul>\n<li>\n<p>item</p>\n<b>css|null|a {}</b>\n</li>\n</ul>\n',
 		);
 	});
 
 	test('renders blocks as usual when the callback returns undefined', () => {
 		const calls: unknown[] = [];
-		const html = toHtml('```\nplain\n```\n\n    indented\n', {
+		const html = markdownToHtml('```\nplain\n```\n\n    indented\n', {
 			plugins: [highlight({ highlight: (...args) => void calls.push(args) })],
 		});
 
@@ -42,13 +42,13 @@ describe('highlight', () => {
 			},
 		});
 
-		expect(() => toHtml('```x\na\n```', { plugins: [plugin] })).toThrow('unknown language');
+		expect(() => markdownToHtml('```x\na\n```', { plugins: [plugin] })).toThrow('unknown language');
 	});
 
 	test('wraps the HTML in `<pre><code>` with `wrap`', () => {
 		const plugin = highlight({ highlight: (code) => `<i>${code}</i>`, wrap: true });
 
-		expect(toHtml('```a"&<>b\nx\n```\n\n```js\n```\n\n    y\n', { plugins: [plugin] })).toBe(
+		expect(markdownToHtml('```a"&<>b\nx\n```\n\n```js\n```\n\n    y\n', { plugins: [plugin] })).toBe(
 			'<pre><code class="language-a&quot;&amp;&lt;&gt;b"><i>x</i>\n</code></pre>\n' +
 				'<pre><code class="language-js"><i></i></code></pre>\n' +
 				'<pre><code><i>y</i>\n</code></pre>\n',
@@ -58,8 +58,10 @@ describe('highlight', () => {
 	test('writes the HTML as an HTML block in Markdown and a raw node in hast', () => {
 		const plugins = [highlight({ highlight: stub })];
 
-		expect(toMarkdown('```js\na\n```', { plugins })).toBe('<b>js|null|a</b>\n');
-		expect(toHast('```js\na\n```', { plugins }).children).toEqual([{ type: 'raw', value: '<b>js|null|a</b>' }]);
+		expect(markdownToMarkdown('```js\na\n```', { plugins })).toBe('<b>js|null|a</b>\n');
+		expect(markdownToHast('```js\na\n```', { plugins }).children).toEqual([
+			{ type: 'raw', value: '<b>js|null|a</b>' },
+		]);
 	});
 });
 
@@ -74,7 +76,7 @@ describe('highlighters', () => {
 			highlight: (code, lang) => shiki.codeToHtml(code, { lang: lang ?? 'text', theme: 'github-light' }),
 		});
 
-		expect(toHtml('```js\nlet a\n```\n\n    b\n', { plugins: [plugin] })).toBe(
+		expect(markdownToHtml('```js\nlet a\n```\n\n    b\n', { plugins: [plugin] })).toBe(
 			'<pre class="shiki github-light" style="background-color:#fff;color:#24292e" tabindex="0"><code>' +
 				'<span class="line"><span style="color:#D73A49">let</span><span style="color:#24292E"> a</span></span>' +
 				'</code></pre>\n' +
@@ -92,7 +94,7 @@ describe('highlighters', () => {
 			wrap: true,
 		});
 
-		expect(toHtml('```js\nlet a = "<b>"\n```\n\n```unknown\n<b>\n```\n', { plugins: [plugin] })).toBe(
+		expect(markdownToHtml('```js\nlet a = "<b>"\n```\n\n```unknown\n<b>\n```\n', { plugins: [plugin] })).toBe(
 			'<pre><code class="language-js"><span class="hljs-keyword">let</span> a = ' +
 				'<span class="hljs-string">&quot;&lt;b&gt;&quot;</span>\n</code></pre>\n' +
 				'<pre><code class="language-unknown">&lt;b&gt;\n</code></pre>\n',

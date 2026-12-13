@@ -135,17 +135,17 @@ async function comarkParser(options) {
 // Markdown → HTML with GFM on, for the corpus workloads. Each contender uses its fastest documented setup; the line
 // above each loader cites it.
 export const markdown = {
-	// picomark's own README: one `toHtml` call, no setup.
+	// picomark's own README: one `markdownToHtml` call, no setup.
 	async picomark() {
-		const { toHtml } = await importDist('@picomark/node');
+		const { markdownToHtml } = await importDist('@picomark/node');
 
-		return toHtml;
+		return markdownToHtml;
 	},
 	// The same call from the entry without document plugins.
 	async 'picomark-lite'() {
-		const { toHtml } = await importDist('@picomark/node/lite');
+		const { markdownToHtml } = await importDist('@picomark/node/lite');
 
-		return toHtml;
+		return markdownToHtml;
 	},
 	// unified with @picomark/node/compat in place of remark-parse and remark-gfm, as in `unified` below.
 	async 'picomark-compat'() {
@@ -240,11 +240,11 @@ export const streaming = {
 
 const pluginsLight = {
 	async picomark() {
-		const { toHtml } = await importDist('@picomark/node');
+		const { markdownToHtml } = await importDist('@picomark/node');
 		// Frontmatter off, as for Sätteri and unified here.
 		const options = { frontmatter: false, plugins: [picomarkHeadingPlugin] };
 
-		return (source) => toHtml(source, options);
+		return (source) => markdownToHtml(source, options);
 	},
 	async satteri() {
 		const { markdownToHtml } = await import('satteri');
@@ -269,10 +269,10 @@ const pluginsLight = {
 
 const pluginsHeavy = {
 	async picomark() {
-		const { toHtml } = await importDist('@picomark/node');
+		const { markdownToHtml } = await importDist('@picomark/node');
 		const options = { frontmatter: false, plugins: [countingPlugin] };
 
-		return (source) => toHtml(source, options);
+		return (source) => markdownToHtml(source, options);
 	},
 	async satteri() {
 		const { markdownToHtml } = await import('satteri');
@@ -297,9 +297,9 @@ const pluginsHeavy = {
 
 const markdownOutput = {
 	async picomark() {
-		const { toMarkdown } = await importDist('@picomark/node');
+		const { markdownToMarkdown } = await importDist('@picomark/node');
 
-		return (source) => toMarkdown(source);
+		return (source) => markdownToMarkdown(source);
 	},
 	async unified() {
 		const { unified } = await import('unified');

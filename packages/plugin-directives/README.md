@@ -13,7 +13,7 @@ npm install @picomark/plugin-directives
 It works with both `@picomark/node` and `@picomark/browser`.
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { directives } from '@picomark/plugin-directives';
 
 const syntax = [
@@ -22,7 +22,7 @@ const syntax = [
 	}),
 ];
 
-toHtml(':::note[Read *this*]\nHello\n:::', { syntax });
+markdownToHtml(':::note[Read *this*]\nHello\n:::', { syntax });
 // '<aside class="note">\n<p>Read <em>this</em></p>\n<p>Hello</p>\n</aside>\n'
 ```
 
@@ -36,7 +36,7 @@ Inside the warning
 ::::
 ```
 
-Pass the same `syntax` to `toMarkdown` and `htmlToMarkdown`, so that they escape text that looks like a block.
+Pass the same `syntax` to `markdownToMarkdown` and `htmlToMarkdown`, so that they escape text that looks like a block.
 
 ## Options
 
@@ -55,7 +55,7 @@ The name and attributes come from the document, so check them before you use the
 
 ## What isn't supported
 
-- **Text and leaf directives** (`:name` and `::name`) stay text. `toMarkdown` and `htmlToMarkdown` don't escape them, so a parser that supports them would still read them as directives.
+- **Text and leaf directives** (`:name` and `::name`) stay text. `markdownToMarkdown` and `htmlToMarkdown` don't escape them, so a parser that supports them would still read them as directives.
 - **Titles without brackets:** `:::note Title` stays text. Write `:::note[Title]`.
 - **More than 100 levels of nesting:** deeper blocks stay text.
 - **White space at the edges of labels** is removed.

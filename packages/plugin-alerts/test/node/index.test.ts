@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
-import { toHast, toHtml, toMdast } from '@picomark/node';
+import { markdownToHast, markdownToHtml, markdownToMdast } from '@picomark/node';
 import { alerts } from '../../src/index.ts';
 import type { Plugin } from '@picomark/node';
 
-const html = (markdown: string): string => toHtml(markdown, { plugins: [alerts()] });
+const html = (markdown: string): string => markdownToHtml(markdown, { plugins: [alerts()] });
 // The icons make expected HTML hard to read, so tests that aren't about them leave them out.
 const withoutIcons = (markdown: string): string => html(markdown).replace(/<svg .*?<\/svg>/g, '<svg />');
 
@@ -60,7 +60,7 @@ test.each([
 	['a blockquote in a blockquote', '> > [!NOTE]\n> > a'],
 	['a marker that a definition makes a link', '[!note]: https://example.com\n\n> [!NOTE]\n> a'],
 ])('leaves %s as a blockquote', (_, markdown) => {
-	expect(html(markdown)).toBe(toHtml(markdown));
+	expect(html(markdown)).toBe(markdownToHtml(markdown));
 });
 
 // GitHub leaves them as blockquotes; matching it would mean tracking open HTML tags.
@@ -71,7 +71,9 @@ test('renders alerts inside HTML blocks', () => {
 });
 
 test('takes custom titles', () => {
-	const result = toHtml('> [!NOTE]\n> a\n\n> [!TIP]\n> b', { plugins: [alerts({ titles: { note: 'Hinweis' } })] });
+	const result = markdownToHtml('> [!NOTE]\n> a\n\n> [!TIP]\n> b', {
+		plugins: [alerts({ titles: { note: 'Hinweis' } })],
+	});
 
 	expect(result).toContain('</svg>Hinweis</p>');
 	expect(result).toContain('</svg>Tip</p>');
@@ -80,7 +82,7 @@ test('takes custom titles', () => {
 test('keeps the position of the blockquote and the attributes that other plugins set', () => {
 	const id: Plugin = { name: 'id', blockquote: (node, ctx) => ctx.setAttribute(node, 'id', 'x') };
 
-	expect(toMdast('> [!NOTE]\n> a', { plugins: [id, alerts()] }).children[0]).toMatchObject({
+	expect(markdownToMdast('> [!NOTE]\n> a', { plugins: [id, alerts()] }).children[0]).toMatchObject({
 		data: { hName: 'div', hProperties: { id: 'x' } },
 		position: { start: { offset: 0 }, end: { offset: 13 } },
 	});
@@ -89,7 +91,7 @@ test('keeps the position of the blockquote and the attributes that other plugins
 test('describes the alert with data.hName and data.hProperties in mdast, like remark plugins', () => {
 	const plugins = [alerts()];
 
-	expect(toMdast('> [!NOTE]\n> a', { plugins, position: false }).children).toEqual([
+	expect(markdownToMdast('> [!NOTE]\n> a', { plugins, position: false }).children).toEqual([
 		{
 			type: 'blockquote',
 			data: { hName: 'div', hProperties: { className: ['markdown-alert', 'markdown-alert-note'] } },
@@ -106,7 +108,7 @@ test('describes the alert with data.hName and data.hProperties in mdast, like re
 			],
 		},
 	]);
-	expect(toHast('> [!NOTE]\n> a', { plugins }).children[0]).toMatchObject({
+	expect(markdownToHast('> [!NOTE]\n> a', { plugins }).children[0]).toMatchObject({
 		type: 'element',
 		tagName: 'div',
 		properties: { className: ['markdown-alert', 'markdown-alert-note'] },

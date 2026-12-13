@@ -32,8 +32,8 @@ test.each([
 ])('Trusted Types %s: Markdown and DOM nodes convert', async (_, csp) => {
 	const { markdown, html, document } = await open(csp);
 
-	expect(markdown.toHtml('&copy; &amp; &nope; &notit;')).toBe('<p>© &amp; &amp;nope; &amp;notit;</p>\n');
-	expect(markdown.toMarkdown('&copy;')).toBe('©\n');
+	expect(markdown.markdownToHtml('&copy; &amp; &nope; &notit;')).toBe('<p>© &amp; &amp;nope; &amp;notit;</p>\n');
+	expect(markdown.markdownToMarkdown('&copy;')).toBe('©\n');
 	expect(html.htmlToMarkdown(document.querySelector('p')!)).toBe('a **b** \\&copy;\n');
 });
 
@@ -53,7 +53,7 @@ test('Trusted Types enforced, with picomark not allowed: named character referen
 	const strict = await open(csp);
 	const lenient = await open(csp, "trustedTypes.createPolicy('default', { createHTML: (html) => html });");
 
-	expect(strict.markdown.toHtml('# a')).toBe('<h1>a</h1>\n');
-	expect(() => strict.markdown.toHtml('&copy;')).toThrow();
-	expect(lenient.markdown.toHtml('&copy;')).toBe('<p>©</p>\n');
+	expect(strict.markdown.markdownToHtml('# a')).toBe('<h1>a</h1>\n');
+	expect(() => strict.markdown.markdownToHtml('&copy;')).toThrow();
+	expect(lenient.markdown.markdownToHtml('&copy;')).toBe('<p>©</p>\n');
 });

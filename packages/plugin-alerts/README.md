@@ -11,10 +11,10 @@ npm install @picomark/plugin-alerts
 It works with both `@picomark/node` and `@picomark/browser`.
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { alerts } from '@picomark/plugin-alerts';
 
-toHtml('> [!NOTE]\n> Read the *docs* first.', { plugins: [alerts()] });
+markdownToHtml('> [!NOTE]\n> Read the *docs* first.', { plugins: [alerts()] });
 ```
 
 ```html
@@ -33,7 +33,7 @@ The rules are GitHub's:
 - Only blockquotes at the top level are alerts, not those in lists or other blockquotes.
 - If a link definition such as `[!note]: /url` turns the marker into a link, it isn't an alert.
 
-In `toMdast` the alert is a `blockquote` with `data.hName` and `data.hProperties`, and `toHast` renders it as a `div`. Leave the plugin out of `toMarkdown`: it would write the title and the icon's HTML instead of the marker.
+In `markdownToMdast` the alert is a `blockquote` with `data.hName` and `data.hProperties`, and `markdownToHast` renders it as a `div`. Leave the plugin out of `markdownToMarkdown`: it would write the title and the icon's HTML instead of the marker.
 
 ## Options
 

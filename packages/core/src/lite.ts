@@ -21,15 +21,15 @@ export type SyntaxOptions = {
 	 */
 	gfm?: boolean;
 	/**
-	 * Recognizes YAML (`---`) and TOML (`+++`) frontmatter at the start, as a `yaml` or `toml` node. `toHtml` leaves it
-	 * out of the HTML, and `toMarkdown` writes it back. Default: `true`.
+	 * Recognizes YAML (`---`) and TOML (`+++`) frontmatter at the start, as a `yaml` or `toml` node. `markdownToHtml`
+	 * leaves it out of the HTML, and `markdownToMarkdown` writes it back. Default: `true`.
 	 */
 	frontmatter?: boolean;
 	/** Syntax beyond CommonMark and GFM, such as `math()` of `@picomark/plugin-math`. Default: none. */
 	syntax?: readonly Syntax[];
 };
 
-/** Options of `toHtml` from `/lite`. */
+/** Options of `markdownToHtml` from `/lite`. */
 export type LiteOptions = SyntaxOptions & {
 	/**
 	 * GFM's tag filter: escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags. It isn't a sanitizer.
@@ -38,7 +38,7 @@ export type LiteOptions = SyntaxOptions & {
 	tagFilter?: boolean;
 };
 
-export function toHtml(markdown: string, options: LiteOptions | undefined, decode: EntityDecoder): string {
+export function markdownToHtml(markdown: string, options: LiteOptions | undefined, decode: EntityDecoder): string {
 	setEntityDecoder(decode);
 
 	const gfm = options?.gfm ?? true;

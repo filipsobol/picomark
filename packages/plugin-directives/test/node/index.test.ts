@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
-import { toHast, toHtml, toMarkdown } from '@picomark/node';
+import { markdownToHast, markdownToHtml, markdownToMarkdown } from '@picomark/node';
 import { htmlToMarkdown } from '@picomark/node/html';
-import { toHtml as liteToHtml } from '@picomark/node/lite';
+import { markdownToHtml as liteToHtml } from '@picomark/node/lite';
 import { directives } from '../../src/index.ts';
 import type { Plugin } from '@picomark/node';
 
@@ -29,12 +29,12 @@ test.each(['10:30, a:b, :c, :d[e]{f}', '::youtube{id=x}', 'p\n::a[b]\nq', ':::no
 	'keeps other colons as text: %j',
 	(markdown) => {
 		expect(liteToHtml(markdown, { syntax })).toBe(liteToHtml(markdown));
-		expect(liteToHtml(toMarkdown(markdown, { syntax }), { syntax })).toBe(liteToHtml(markdown));
+		expect(liteToHtml(markdownToMarkdown(markdown, { syntax }), { syntax })).toBe(liteToHtml(markdown));
 	},
 );
 
 test('writes attributes in one style', () => {
-	expect(toMarkdown(':::a{.b #c .d e f=g h="&quot;&amp;amp;&i"}\n:::', { syntax })).toBe(
+	expect(markdownToMarkdown(':::a{.b #c .d e f=g h="&quot;&amp;amp;&i"}\n:::', { syntax })).toBe(
 		':::a{class="b d" id="c" e f="g" h="&#34;&#38;amp;&#38;i"}\n:::\n',
 	);
 });
@@ -56,8 +56,8 @@ test('renders with the `html` option, and ignores attributes without it', () => 
 
 	expect(liteToHtml(markdown, { syntax })).toBe('<div>\n<p>Hi</p>\n<p>b</p>\n</div>\n');
 	expect(liteToHtml(markdown, { syntax: [custom] })).toBe(aside);
-	expect(toHtml(markdown, { syntax: [custom], plugins: [visitNothing] })).toBe(aside);
-	expect(toHast(markdown, { syntax: [custom] }).children).toMatchObject([
+	expect(markdownToHtml(markdown, { syntax: [custom], plugins: [visitNothing] })).toBe(aside);
+	expect(markdownToHast(markdown, { syntax: [custom] }).children).toMatchObject([
 		{
 			tagName: 'aside',
 			properties: { title: 'alert(1)', hidden: true },
@@ -89,8 +89,8 @@ test('writes an attribute once, also if `html` spells it in two ways', () => {
 	const expected = '<aside class="wide" title="b">\n</aside>\n';
 
 	expect(liteToHtml(markdown, options)).toBe(expected);
-	expect(toHtml(markdown, { ...options, plugins: [visitNothing] })).toBe(expected);
-	expect(toHast(markdown, options).children[0].properties).toEqual({ className: 'wide', title: 'b' });
+	expect(markdownToHtml(markdown, { ...options, plugins: [visitNothing] })).toBe(expected);
+	expect(markdownToHast(markdown, options).children[0].properties).toEqual({ className: 'wide', title: 'b' });
 });
 
 test('`html` can call picomark', () => {
@@ -107,14 +107,14 @@ test('an empty label that a plugin takes out of its container writes nothing', (
 		containerDirective: (node, ctx) => ctx.replace(node, node.children as never),
 	};
 
-	expect(toMarkdown('- :::a[]\n  x\n  :::', { syntax, plugins: [unwrap] })).toBe('* x\n');
-	expect(toMarkdown('- :::a[]\n  x\n  :::', { syntax })).toBe('* :::a[]\n  x\n  :::\n');
+	expect(markdownToMarkdown('- :::a[]\n  x\n  :::', { syntax, plugins: [unwrap] })).toBe('* x\n');
+	expect(markdownToMarkdown('- :::a[]\n  x\n  :::', { syntax })).toBe('* :::a[]\n  x\n  :::\n');
 });
 
 test('an empty label that a plugin puts after other content writes nothing', () => {
 	const list = { type: 'list', children: [{ type: 'listItem', children: [{ type: 'paragraph', children: [] }] }] };
 	const write = (...children: object[]): string =>
-		toMarkdown('x', { syntax, plugins: [replaceFirst(container({}, ...children))] });
+		markdownToMarkdown('x', { syntax, plugins: [replaceFirst(container({}, ...children))] });
 
 	expect(write(list, label(), list)).toBe(write(list, list));
 	expect(write(label(), list)).toBe(':::a[]\n*\n:::\n');
@@ -131,7 +131,7 @@ test('plugins can tell labels from other paragraphs', () => {
 		},
 	};
 
-	toHtml(':::a[b]\nc\n:::', { syntax, plugins: [collect] });
+	markdownToHtml(':::a[b]\nc\n:::', { syntax, plugins: [collect] });
 	expect(labels).toEqual(['b']);
 });
 
@@ -142,8 +142,8 @@ test('works with its own copy of core, as separate bundles have', async () => {
 	const own = [separate({ html: ({ attributes }) => ({ hName: 'div', hProperties: attributes }) })];
 	const markdown = ':::note{title="A &amp; &quot;B&quot; &amp;lt;"}\n:::';
 
-	expect(toHtml(markdown, { syntax: own })).toBe('<div title="A &amp; &quot;B&quot; &amp;lt;">\n</div>\n');
-	expect(toMarkdown(markdown, { syntax: own })).toBe(toMarkdown(markdown, { syntax }));
+	expect(markdownToHtml(markdown, { syntax: own })).toBe('<div title="A &amp; &quot;B&quot; &amp;lt;">\n</div>\n');
+	expect(markdownToMarkdown(markdown, { syntax: own })).toBe(markdownToMarkdown(markdown, { syntax }));
 });
 
 test('attributes from plugins replace those of the directive', () => {
@@ -156,7 +156,7 @@ test('attributes from plugins replace those of the directive', () => {
 		},
 	};
 
-	expect(toHtml(':::a{.b title="c=&quot;d&quot;" id=e}\n:::', { syntax: own, plugins: [plugin] })).toBe(
+	expect(markdownToHtml(':::a{.b title="c=&quot;d&quot;" id=e}\n:::', { syntax: own, plugins: [plugin] })).toBe(
 		'<div id="e" class="x">\n</div>\n',
 	);
 });
@@ -186,10 +186,10 @@ test('plugins visit, change and insert directives', () => {
 		},
 	};
 
-	expect(toMarkdown(':::a\n*x*\n:::', { syntax, plugins: [plugin] })).toBe(
+	expect(markdownToMarkdown(':::a\n*x*\n:::', { syntax, plugins: [plugin] })).toBe(
 		':::x{b="c&#34;"}\n*x*\n:::\n\n::::c[l\\]]\n:::d\n:::\n::::\n',
 	);
-	expect(toHtml(':::a\n*x*\n:::', { syntax, plugins: [plugin] })).toBe(
+	expect(markdownToHtml(':::a\n*x*\n:::', { syntax, plugins: [plugin] })).toBe(
 		'<div class="a">\n<p><em>x</em></p>\n</div>\n<div>\n<p>l]</p>\n<div>\n</div>\n</div>\n',
 	);
 });
@@ -198,7 +198,7 @@ test('rejects names and attributes that Markdown can not hold, and directives wi
 	const insert =
 		(fields: object, options: object = { syntax }) =>
 		() =>
-			toMarkdown('x', { ...options, plugins: [replaceFirst(container(fields))] });
+			markdownToMarkdown('x', { ...options, plugins: [replaceFirst(container(fields))] });
 
 	expect(insert({ name: 'a b' })).toThrow('`name` of a containerDirective');
 	expect(insert({ name: undefined })).toThrow('`name` of a containerDirective');
@@ -210,13 +210,15 @@ test('rejects names and attributes that Markdown can not hold, and directives wi
 	expect(insert({ attributes: null })()).toBe(':::a\n:::\n');
 });
 
-test('toMarkdown never turns code in a label into HTML', () => {
+test('markdownToMarkdown never turns code in a label into HTML', () => {
 	for (const value of [']<img src=x onerror=alert(1)>', '[', ']][[[`', '\\]']) {
 		const code = { type: 'inlineCode', value };
 		const plugins = [replaceFirst(container({}, label(code)))];
-		const written = toMarkdown('x', { syntax, plugins });
+		const written = markdownToMarkdown('x', { syntax, plugins });
 
-		expect(liteToHtml(written, { syntax }).replaceAll(/<!--[[\]]+-->/g, '')).toBe(toHtml('x', { syntax, plugins }));
+		expect(liteToHtml(written, { syntax }).replaceAll(/<!--[[\]]+-->/g, '')).toBe(
+			markdownToHtml('x', { syntax, plugins }),
+		);
 	}
 });
 
@@ -228,7 +230,7 @@ test('nests at most 100 containers', () => {
 });
 
 test('fences are only longer than the lines that would end them', () => {
-	const write = (markdown: string) => toMarkdown(markdown, { syntax }).split('\n')[0];
+	const write = (markdown: string) => markdownToMarkdown(markdown, { syntax }).split('\n')[0];
 
 	expect(write('::::::a\nx::::\n\n```\n:::x\n    ::::\n```\n\n> :::b\n> :::')).toBe(':::a');
 	expect(write('::::::a\n- ```\n  ::::\n  ```')).toBe(':::::a');
@@ -246,7 +248,7 @@ test.each([
 		const runs = Array.from({ length: 3 }, () => {
 			const start = performance.now();
 
-			expect(toMarkdown(markdown, { syntax }).length).toBeLessThan(markdown.length + 10_000);
+			expect(markdownToMarkdown(markdown, { syntax }).length).toBeLessThan(markdown.length + 10_000);
 
 			return performance.now() - start;
 		});

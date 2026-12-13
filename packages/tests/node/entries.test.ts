@@ -150,8 +150,8 @@ async function bundleApp(source: string): Promise<string> {
 	return output[0].code;
 }
 
-// A top-level statement with a side effect in a shared chunk keeps toMarkdown's escape tables in every bundle. Names
-// that other modules declare too (`lineEnd`) only show that the bundler kept one of them, so they don't count.
+// A top-level statement with a side effect in a shared chunk keeps markdownToMarkdown's escape tables in every bundle.
+// Names that other modules declare too (`lineEnd`) only show that the bundler kept one of them, so they don't count.
 const moduleNames = (markdown: boolean) =>
 	[...chunks.values()].flatMap((chunk) =>
 		Object.entries(chunk.modules)
@@ -162,18 +162,18 @@ const otherNames = new Set(moduleNames(false));
 const markdownNames = new Set(moduleNames(true).filter((name) => !otherNames.has(name)));
 
 test.each([
-	['toHtml', 'export { toHtml } from "@picomark/node";'],
-	['toMdast', 'export { toMdast } from "@picomark/node";'],
+	['markdownToHtml', 'export { markdownToHtml } from "@picomark/node";'],
+	['markdownToMdast', 'export { markdownToMdast } from "@picomark/node";'],
 	['@picomark/node/compat', 'export { default } from "@picomark/node/compat";'],
-	['@picomark/browser toHtml', 'export { toHtml } from "@picomark/browser";'],
-])('a %s bundle has no toMarkdown code', async (_, source) => {
+	['@picomark/browser markdownToHtml', 'export { markdownToHtml } from "@picomark/browser";'],
+])('a %s bundle has no markdownToMarkdown code', async (_, source) => {
 	const names = topLevelNames(await bundleApp(source));
 
 	expect(names.filter((name) => markdownNames.has(name))).toStrictEqual([]);
 });
 
-test('a toMarkdown bundle has toMarkdown code', async () => {
-	const names = topLevelNames(await bundleApp('export { toMarkdown } from "@picomark/node";'));
+test('a markdownToMarkdown bundle has markdownToMarkdown code', async () => {
+	const names = topLevelNames(await bundleApp('export { markdownToMarkdown } from "@picomark/node";'));
 
 	expect(names).toContain('Unsafe');
 });

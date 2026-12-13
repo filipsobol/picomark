@@ -111,8 +111,8 @@ function definitionContent(tree: Tree, nodes: number[]): number[] {
 	return [node];
 }
 
-// Unlike in hast-util-to-mdast, the items of a spread list with more than one child are spread too: `toHtml` gives them
-// paragraphs, which would spread them on the next round trip.
+// Unlike in hast-util-to-mdast, the items of a spread list with more than one child are spread too: `markdownToHtml`
+// gives them paragraphs, which would spread them on the next round trip.
 function spreadFlag(tree: Tree, items: number[]): number {
 	if (items.length < 2 || !items.some((item) => tree.flags(item) & SPREAD)) {
 		return 0;

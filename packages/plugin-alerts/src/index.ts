@@ -24,7 +24,7 @@ const TITLES: Record<AlertType, string> = {
  * alerts, with the same HTML as GitHub.
  *
  * ```ts
- * toHtml('> [!NOTE]\n> Read this first.', { plugins: [alerts()] });
+ * markdownToHtml('> [!NOTE]\n> Read this first.', { plugins: [alerts()] });
  * ```
  */
 export function alerts(options: AlertsOptions = {}): Plugin {

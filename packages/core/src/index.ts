@@ -1,4 +1,4 @@
-import { toHtml as liteToHtml } from './lite.ts';
+import { markdownToHtml as liteToHtml } from './lite.ts';
 import { markdownSettings } from './markdown/options.ts';
 import { renderMarkdown } from './markdown/writer.ts';
 import { renderTree } from './render/tree.ts';
@@ -30,10 +30,10 @@ type BaseOptions = SyntaxOptions & {
 	plugins?: Plugin[];
 };
 
-/** Options of `toHtml`. */
-export type Options = BaseOptions & LiteOptions;
+/** Options of `markdownToHtml`. */
+export type MarkdownToHtmlOptions = BaseOptions & LiteOptions;
 
-/** Options of `toMdast`, `toHast` and the unified parser plugin of `/compat`. */
+/** Options of `markdownToMdast`, `markdownToHast` and the unified parser plugin of `/compat`. */
 export type TreeOptions = BaseOptions & {
 	/**
 	 * Adds source positions to the nodes of the result and the nodes plugins see. Turn it off for more speed. Default:
@@ -42,7 +42,11 @@ export type TreeOptions = BaseOptions & {
 	position?: boolean;
 };
 
-export function toHtml(markdown: string, options: Options | undefined, decode: EntityDecoder): string {
+export function markdownToHtml(
+	markdown: string,
+	options: MarkdownToHtmlOptions | undefined,
+	decode: EntityDecoder,
+): string {
 	const plugins = options?.plugins;
 
 	if (!plugins?.length) {
@@ -66,7 +70,7 @@ export function toHtml(markdown: string, options: Options | undefined, decode: E
 	return document.tree.budget.check(html);
 }
 
-export function toMdast(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): MdastRoot {
+export function markdownToMdast(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): MdastRoot {
 	return mdast(markdown, options, decode).root;
 }
 
@@ -85,10 +89,14 @@ function mdast(
 	return { root: toMdastNode(document.tree, document.root, position) as MdastRoot, budget: document.tree.budget };
 }
 
-/** Options of `toMarkdown`: the formatting options, plus `gfm`, `frontmatter`, `syntax` and `plugins`. */
-export type MarkdownOptions = MarkdownStyle & BaseOptions;
+/** Options of `markdownToMarkdown`: the formatting options, plus `gfm`, `frontmatter`, `syntax` and `plugins`. */
+export type MarkdownToMarkdownOptions = MarkdownStyle & BaseOptions;
 
-export function toMarkdown(markdown: string, options: MarkdownOptions | undefined = {}, decode: EntityDecoder): string {
+export function markdownToMarkdown(
+	markdown: string,
+	options: MarkdownToMarkdownOptions | undefined = {},
+	decode: EntityDecoder,
+): string {
 	setEntityDecoder(decode);
 
 	const gfm = options.gfm ?? true;
@@ -101,7 +109,7 @@ export function toMarkdown(markdown: string, options: MarkdownOptions | undefine
 	return document.tree.budget.check(renderMarkdown(document, gfm, frontmatter, settings));
 }
 
-export function toHast(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): HastRoot {
+export function markdownToHast(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): HastRoot {
 	const { root, budget } = mdast(markdown, options, decode);
 
 	return mdastToHast(root, budget);

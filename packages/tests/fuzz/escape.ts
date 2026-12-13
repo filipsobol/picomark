@@ -1,6 +1,6 @@
-// The HTML oracle of the `escape` fuzzer: parsed by a browser's rules (parse5), the HTML that toHtml writes may only
-// hold elements and attributes from picomark's own output, or elements that the input's raw HTML has, and the URLs, titles
-// and language classes it writes must be the ones in the tree, so nothing breaks out of an attribute.
+// The HTML oracle of the `escape` fuzzer: parsed by a browser's rules (parse5), the HTML that markdownToHtml writes may
+// only hold elements and attributes from picomark's own output, or elements that the input's raw HTML has, and the
+// URLs, titles and language classes it writes must be the ones in the tree, so nothing breaks out of an attribute.
 
 import { parseFragment } from 'parse5';
 import { normalizeUri } from '../../core/src/syntax/link.ts';
@@ -47,7 +47,7 @@ for (const tag of ['h1', 'h3', 'h4', 'h5', 'h6']) {
 
 const CLASSES = new Set(['contains-task-list', 'task-list-item', 'footnotes', 'sr-only', 'data-footnote-backref']);
 
-/** Returns what's wrong with `html`, the toHtml output for the Markdown whose tree is `tree`, or undefined. */
+/** Returns what's wrong with `html`, the markdownToHtml output for the Markdown whose tree is `tree`, or undefined. */
 export function checkEscaping(html: string, tree: MdastNode): string | undefined {
 	// Raw HTML may use any element, and may have links and images of its own or hide picomark's in a comment or script.
 	const raw = new Set<string>();
@@ -150,7 +150,7 @@ export function checkEscaping(html: string, tree: MdastNode): string | undefined
 			}
 		}
 
-		// toHtml writes only referenced footnotes, after the content, so links in footnotes aren't compared.
+		// markdownToHtml writes only referenced footnotes, after the content, so links in footnotes aren't compared.
 		const want = expected(walk(tree, true));
 
 		for (const kind of ['links', 'images', 'classes'] as const) {
@@ -192,8 +192,8 @@ function expected(nodes: MdastNode[]) {
 	return { links: want.links.sort(), images: want.images.sort(), classes: want.classes.sort() };
 }
 
-// Alt text compared without whitespace: toHtml writes line endings and hard breaks in it as spaces (docs/compatibility.md,
-// image descriptions), and NUL as U+FFFD.
+// Alt text compared without whitespace: markdownToHtml writes line endings and hard breaks in it as spaces
+// (docs/compatibility.md, image descriptions), and NUL as U+FFFD.
 const withoutWhitespace = (value: unknown) =>
 	String(value ?? '')
 		.replaceAll('\0', '\uFFFD')

@@ -12,19 +12,19 @@ See [benchmarks.md](benchmarks.md) for current numbers against Sätteri, markdow
 ## Why it's fast
 
 ### 1. Direct-render fast path
-Without plugins, `toHtml()` never builds an AST or allocates node objects. It parses blocks and renders inline content directly to HTML. Even better, `@picomark/node/lite` and `@picomark/browser/lite` omit all tree, visitor, and serializer code for faster module imports and smaller bundles.
+Without plugins, `markdownToHtml()` never builds an AST or allocates node objects. It parses blocks and renders inline content directly to HTML. Even better, `@picomark/node/lite` and `@picomark/browser/lite` omit all tree, visitor, and serializer code for faster module imports and smaller bundles.
 
 ### 2. Blocks in typed arrays
 The block parser keeps all blocks of a document in one typed array (`packages/core/src/parse/block-data.ts`) instead of one object per block, which means far fewer allocations.
 
 ### 3. Linked typed-array arena
-When plugins, `toMdast()`, `toHast()`, `toMarkdown()`, or `htmlToMarkdown()` are used, nodes live in a linked typed-array arena (`packages/core/src/tree/arena.ts`) instead of thousands of JS heap objects. Visitors receive lightweight read-only `NodeView` wrappers; plain mdast/hast objects are materialized only when `toMdast()`, `toHast()`, or `@picomark/node/compat` explicitly asks for them.
+When plugins, `markdownToMdast()`, `markdownToHast()`, `markdownToMarkdown()`, or `htmlToMarkdown()` are used, nodes live in a linked typed-array arena (`packages/core/src/tree/arena.ts`) instead of thousands of JS heap objects. Visitors receive lightweight read-only `NodeView` wrappers; plain mdast/hast objects are materialized only when `markdownToMdast()`, `markdownToHast()`, or `@picomark/node/compat` explicitly asks for them.
 
 ### 4. Linear-time, non-recursive engines
 Markdown nesting is unbounded, so the block parser, inline scanner, arena walker, and Markdown writer all use explicit stacks rather than JS recursion. The writer recurses only for inline spans and links, at most four levels. HTML nesting is bounded at 512 levels.
 
 ### 5. Lazy inline parsing for plugins
-When `toHtml()` runs with plugins, inline content inside paragraphs, headings and tables stays unparsed until a plugin actually visits or inspects it. A plugin that only touches headings or code blocks skips building inline trees for every paragraph and table in the document.
+When `markdownToHtml()` runs with plugins, inline content inside paragraphs, headings and tables stays unparsed until a plugin actually visits or inspects it. A plugin that only touches headings or code blocks skips building inline trees for every paragraph and table in the document.
 
 ### 6. Native V8 string scanning
 Hot paths operate directly on JavaScript strings (no UTF-8 `Uint8Array` round-trip) and skip plain text runs using native `indexOf`, sticky regexes, and character lookup tables. Native C++ scans run at full speed from the very first call, keeping cold starts and short builds fast before the JIT warms up.

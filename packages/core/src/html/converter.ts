@@ -364,8 +364,8 @@ export class Converter {
 		const title = collapse(this.hast.attribute(n, 'title')) || null;
 
 		if (label !== undefined) {
-			// Unlike hast-util-to-mdast, the URL is encoded as `toHtml` encodes it, so the Markdown doesn't change on the
-			// next round trip (`/a b` would become `/a%20b`).
+			// Unlike hast-util-to-mdast, the URL is encoded as `markdownToHtml` encodes it, so the Markdown doesn't
+			// change on the next round trip (`/a b` would become `/a%20b`).
 			const node = this.make(LINK, 0, normalizeUri(url), label === title ? null : title, n);
 
 			append(this.tree, node, label ? [this.text(label)] : children);

@@ -42,28 +42,28 @@ const CONTENDERS = [
 		name: '@picomark/node',
 		core: {
 			roots: ['@picomark/node'],
-			entry: `import { toHtml } from "@picomark/node";\nexport const render = toHtml;`,
+			entry: `import { markdownToHtml } from "@picomark/node";\nexport const render = markdownToHtml;`,
 		},
 	},
 	{
 		name: '@picomark/node/lite',
 		core: {
 			roots: ['@picomark/node'],
-			entry: `import { toHtml } from "@picomark/node/lite";\nexport const render = toHtml;`,
+			entry: `import { markdownToHtml } from "@picomark/node/lite";\nexport const render = markdownToHtml;`,
 		},
 	},
 	{
 		name: '@picomark/browser',
 		core: {
 			roots: ['@picomark/browser'],
-			entry: `import { toHtml } from "@picomark/browser";\nexport const render = toHtml;`,
+			entry: `import { markdownToHtml } from "@picomark/browser";\nexport const render = markdownToHtml;`,
 		},
 	},
 	{
 		name: '@picomark/browser/lite',
 		core: {
 			roots: ['@picomark/browser'],
-			entry: `import { toHtml } from "@picomark/browser/lite";\nexport const render = toHtml;`,
+			entry: `import { markdownToHtml } from "@picomark/browser/lite";\nexport const render = markdownToHtml;`,
 		},
 	},
 	{
@@ -201,11 +201,11 @@ const turndownGfm = `
 import TurndownService from "turndown";
 import { gfm } from "turndown-plugin-gfm";
 const service = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" }).remove(["script", "style"]).use(gfm);
-export const toMarkdown = (html) => service.turndown(html);`;
+export const htmlToMarkdown = (html) => service.turndown(html);`;
 const markdownEntry = (name) =>
 	CONTENDERS.find((contender) => contender.name === name).gfm.entry.replace(
 		'export const render =',
-		'export const toHtml =',
+		'export const markdownToHtml =',
 	);
 
 // Setups that convert both ways, as an editor that round-trips does: one bundle with a Markdown → HTML function and an
@@ -214,12 +214,12 @@ const BOTH_WAYS = [
 	{
 		name: '@picomark/browser',
 		roots: ['@picomark/browser'],
-		entry: `export { toHtml } from "@picomark/browser";\nexport { htmlToMarkdown as toMarkdown } from "@picomark/browser/html";`,
+		entry: `export { markdownToHtml } from "@picomark/browser";\nexport { htmlToMarkdown } from "@picomark/browser/html";`,
 	},
 	{
 		name: '@picomark/browser/lite',
 		roots: ['@picomark/browser'],
-		entry: `export { toHtml } from "@picomark/browser/lite";\nexport { htmlToMarkdown as toMarkdown } from "@picomark/browser/html/lite";`,
+		entry: `export { markdownToHtml } from "@picomark/browser/lite";\nexport { htmlToMarkdown } from "@picomark/browser/html/lite";`,
 	},
 	{
 		name: 'unified',
@@ -242,11 +242,11 @@ import rehypeStringify from "rehype-stringify";
 import rehypeParse from "rehype-parse";
 import rehypeRemark from "rehype-remark";
 import remarkStringify from "remark-stringify";
-const toHtmlProcessor = unified().use(remarkParse).use(remarkGfm)
+const markdownToHtmlProcessor = unified().use(remarkParse).use(remarkGfm)
 	.use(remarkRehype, { allowDangerousHtml: true }).use(rehypeStringify, { allowDangerousHtml: true }).freeze();
-const toMarkdownProcessor = unified().use(rehypeParse).use(rehypeRemark).use(remarkGfm).use(remarkStringify).freeze();
-export const toHtml = (source) => String(toHtmlProcessor.processSync(source));
-export const toMarkdown = (html) => String(toMarkdownProcessor.processSync(html));`,
+const htmlToMarkdownProcessor = unified().use(rehypeParse).use(rehypeRemark).use(remarkGfm).use(remarkStringify).freeze();
+export const markdownToHtml = (source) => String(markdownToHtmlProcessor.processSync(source));
+export const htmlToMarkdown = (html) => String(htmlToMarkdownProcessor.processSync(html));`,
 	},
 	{
 		name: 'marked + turndown',

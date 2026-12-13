@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { toHtml, toMdast } from '@picomark/node';
+import { markdownToHtml, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { checkEscaping } from '../fuzz/escape.ts';
 import { gained, repeatsIds } from '../fuzz/fuzz.ts';
@@ -22,8 +22,8 @@ test.each<[string, string, string]>([
 	['[a](u)', '[a](u "t")', 'title:t'],
 	['a\\[^x]\n\n[^x]: n', 'a[^x]\n\n[^x]: n', 'node:footnoteReference'],
 ])('gained() reports what %j gains as %j', (before, after, problem) => {
-	expect(gained(toMdast(before), toMdast(before))).toBeUndefined();
-	expect(gained(toMdast(before), toMdast(after))).toContain(problem);
+	expect(gained(markdownToMdast(before), markdownToMdast(before))).toBeUndefined();
+	expect(gained(markdownToMdast(before), markdownToMdast(after))).toContain(problem);
 });
 
 // Blocks in a cell are written with `<br>` around them, rows and cells in a cell too.
@@ -32,8 +32,8 @@ test.each(['<table><tr><td><p>a<p>b</table>', '<del><table><tr><td>a<td>b</table
 	(html) => {
 		const markdown = htmlToMarkdown(html);
 
-		expect(gained(htmlToMdast(html), toMdast(markdown))).toBeUndefined();
-		expect(gained(htmlToMdast(html), toMdast(markdown.replace('|', '| ' + '<br>'.repeat(9))))).toContain(
+		expect(gained(htmlToMdast(html), markdownToMdast(markdown))).toBeUndefined();
+		expect(gained(htmlToMdast(html), markdownToMdast(markdown.replace('|', '| ' + '<br>'.repeat(9))))).toContain(
 			'html:<br>',
 		);
 	},
@@ -53,8 +53,8 @@ test.each<[string, string, string, string]>([
 	['- [x] a', 'type="checkbox"', 'type="text"', 'input type text'],
 	['a[^x]\n\n[^x]: n', '#user-content-fn-x', '/x', 'footnote href'],
 ])('checkEscaping() reports %j with %j changed to %j', (markdown, from, to, problem) => {
-	const html = toHtml(markdown);
-	const tree = toMdast(markdown);
+	const html = markdownToHtml(markdown);
+	const tree = markdownToMdast(markdown);
 
 	expect(checkEscaping(html, tree)).toBeUndefined();
 	expect(html).toContain(from);
@@ -62,7 +62,7 @@ test.each<[string, string, string, string]>([
 });
 
 test('repeatsIds() reports a repeated footnote id', () => {
-	const html = toHtml('a[^x]\n\n[^x]: n');
+	const html = markdownToHtml('a[^x]\n\n[^x]: n');
 
 	expect(repeatsIds(html)).toBe(false);
 	expect(repeatsIds(html.replace('id="footnote-label"', 'id="user-content-fn-x"'))).toBe(true);
@@ -114,7 +114,7 @@ test.each<[string, string, string, (tree: MdastNode) => void]>([
 		(tree) => Object.assign(child(tree, 1).position!, { start: point(0) }),
 	],
 ])('checkPositions() reports %s', (_, markdown, problem, change) => {
-	const tree = toMdast(markdown);
+	const tree = markdownToMdast(markdown);
 
 	expect(checkPositions(markdown, tree)).toBeUndefined();
 	change(tree);

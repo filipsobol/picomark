@@ -11,13 +11,13 @@ npm install @picomark/plugin-breaks
 It works with both `@picomark/node` and `@picomark/browser`.
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { breaks } from '@picomark/plugin-breaks';
 
-toHtml('Roses are red\nViolets are *blue*', { plugins: [breaks()] });
+markdownToHtml('Roses are red\nViolets are *blue*', { plugins: [breaks()] });
 // '<p>Roses are red<br />\nViolets are <em>blue</em></p>\n'
 ```
 
 It changes every soft line break in text, including the lines of a setext heading and text in emphasis or links. Spaces around the line break are dropped, as without the plugin. Code, inline code, raw HTML and image alt text stay as written. A carriage return written as `&#13;` isn't a line break, so it stays in the text.
 
-In `toMdast` each line break becomes a `break` node, which `toHast` renders as a `br` element and `toMarkdown` writes as a backslash at the end of the line (`a\` followed by a newline).
+In `markdownToMdast` each line break becomes a `break` node, which `markdownToHast` renders as a `br` element and `markdownToMarkdown` writes as a backslash at the end of the line (`a\` followed by a newline).

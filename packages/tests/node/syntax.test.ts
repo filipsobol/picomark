@@ -7,8 +7,8 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { expect, test } from 'vitest';
-import { toHtml, toMarkdown, toMdast } from '@picomark/node';
-import { toHtml as liteToHtml } from '@picomark/node/lite';
+import { markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
+import { markdownToHtml as liteToHtml } from '@picomark/node/lite';
 import { directives } from '../../plugin-directives/src/index.ts';
 import { math } from '../../plugin-math/src/index.ts';
 import { noop, plain } from './helpers.ts';
@@ -57,18 +57,18 @@ test.each(MATH_SAMPLES)('parses and renders like remark-math: %j', (markdown) =>
 		.replaceAll('&#x3C;', '&lt;')
 		.replaceAll('&#x26;', '&amp;');
 
-	expect(toMdast(markdown, options)).toEqual(plain(remarkMathParser.parse(markdown)));
+	expect(markdownToMdast(markdown, options)).toEqual(plain(remarkMathParser.parse(markdown)));
 	expect(unescapeGreaterThan(liteToHtml(markdown, options))).toBe(html);
-	expect(unescapeGreaterThan(toHtml(markdown, { ...options, plugins: [noop] }))).toBe(html);
+	expect(unescapeGreaterThan(markdownToHtml(markdown, { ...options, plugins: [noop] }))).toBe(html);
 });
 
 test.each([...MATH_SAMPLES, '| $a\\|b$ | $c$ |\n| - | - |'])('writes math that renders the same: %j', (markdown) => {
-	const written = toMarkdown(markdown, { syntax });
+	const written = markdownToMarkdown(markdown, { syntax });
 	// Like code spans, math can trade a line ending for a space.
-	const html = (source: string): string => toHtml(source, { syntax }).replaceAll(/(?<!>)\n/g, ' ');
+	const html = (source: string): string => markdownToHtml(source, { syntax }).replaceAll(/(?<!>)\n/g, ' ');
 
 	expect(html(written)).toBe(html(markdown));
-	expect(toMarkdown(written, { syntax })).toBe(written);
+	expect(markdownToMarkdown(written, { syntax })).toBe(written);
 });
 
 const DIRECTIVE_SAMPLES = [
@@ -115,11 +115,13 @@ test.each(DIRECTIVE_SAMPLES)('parses like remark-directive: %j', (markdown) => {
 	const options = { gfm: false, frontmatter: false, syntax };
 	const html = liteToHtml(markdown, options);
 	const tree = JSON.parse(
-		JSON.stringify(toMdast(markdown, options), (key, value) => (key === 'data' && value.hName ? undefined : value)),
+		JSON.stringify(markdownToMdast(markdown, options), (key, value) =>
+			key === 'data' && value.hName ? undefined : value,
+		),
 	);
 
 	expect(withoutPositions(tree)).toEqual(withoutPositions(remarkDirectiveParser.parse(markdown)));
-	expect(toHtml(markdown, { ...options, plugins: [noop] })).toBe(html);
+	expect(markdownToHtml(markdown, { ...options, plugins: [noop] })).toBe(html);
 });
 
 test('gives positions like remark-directive', () => {
@@ -139,7 +141,7 @@ test('gives positions like remark-directive', () => {
 		return found;
 	};
 
-	expect(positions(toMdast(markdown, { syntax, position: true }))).toEqual(
+	expect(positions(markdownToMdast(markdown, { syntax, position: true }))).toEqual(
 		positions(remarkDirectiveParser.parse(markdown)),
 	);
 });
@@ -159,9 +161,9 @@ test.each([
 	':::a[<b title="]">x</b> `[`]]\n:::',
 	':::a[www.b.c]\n:::',
 ])('writes directives that read back the same: %j', (markdown) => {
-	const written = toMarkdown(markdown, { syntax });
+	const written = markdownToMarkdown(markdown, { syntax });
 
 	// Comments pair brackets in labels.
 	expect(liteToHtml(written, { syntax }).replaceAll(/<!--[[\]]+-->/g, '')).toBe(liteToHtml(markdown, { syntax }));
-	expect(toMarkdown(written, { syntax })).toBe(written);
+	expect(markdownToMarkdown(written, { syntax })).toBe(written);
 });

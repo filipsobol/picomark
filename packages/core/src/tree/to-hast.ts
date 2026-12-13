@@ -256,7 +256,9 @@ class HastBuilder {
 					return this.element(node, 'div', {}, node.children ? this.wrap(results, true) : given);
 				}
 
-				throw new Error(`picomark: internal error, toHast can't handle a ${describe(node.type)} node here.`);
+				throw new Error(
+					`picomark: internal error, markdownToHast can't handle a ${describe(node.type)} node here.`,
+				);
 		}
 	}
 
@@ -306,7 +308,7 @@ class HastBuilder {
 
 	private resourceProperties(node: MdastNode, definition: MdastNode, image: boolean): Record<string, unknown> {
 		const name = image ? 'src' : 'href';
-		// Like toHtml, the URL and title that plugins replaced aren't built.
+		// Like markdownToHtml, the URL and title that plugins replaced aren't built.
 		const replaced = (node.data?.hProperties ?? {}) as Record<string, unknown>;
 		const source = (definition.url as string) || '';
 		const url = name in replaced ? '' : normalizeUri(source);

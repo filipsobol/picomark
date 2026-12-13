@@ -18,7 +18,7 @@ export { Hast, ROOT, TEXT } from './html/hast.ts';
 export type { Budget } from './common/budget.ts';
 export type { MarkdownStyle } from './markdown/options.ts';
 
-/** Options of `htmlToMarkdown` from `/html/lite`: the formatting options of `toMarkdown`, and `syntax`. */
+/** Options of `htmlToMarkdown` from `/html/lite`: the formatting options of `markdownToMarkdown`, and `syntax`. */
 export type HtmlToMarkdownOptions = MarkdownStyle & {
 	/** Syntax that will read the Markdown, so that text isn't written as that syntax. Default: none. */
 	syntax?: readonly Syntax[];
@@ -38,8 +38,8 @@ export function hastToMarkdown(
 	const settings = markdownSettings(options);
 	const document = fromHast(read, source, decode, plugins, mergeSyntax(options.syntax));
 
-	// Text is escaped as with frontmatter on, which `toHtml` detects by default, so `+++` and `---` in text can't
-	// turn the document into frontmatter. Without remark-frontmatter, remark-stringify doesn't escape them.
+	// Text is escaped as with frontmatter on, which `markdownToHtml` detects by default, so `+++` and `---` in text
+	// can't turn the document into frontmatter. Without remark-frontmatter, remark-stringify doesn't escape them.
 	return document.tree.budget.check(renderMarkdown(document, true, true, settings));
 }
 

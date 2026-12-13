@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { toHtml, toMarkdown } from '@picomark/node';
+import { markdownToHtml, markdownToMarkdown } from '@picomark/node';
 import { htmlToMarkdown } from '@picomark/node/html';
 import { fuzz, fuzzers, isLimitError } from '../fuzz/fuzz.ts';
 
@@ -47,9 +47,11 @@ test('fuzzers accept only the documented limit errors', () => {
 		}
 	};
 
-	expect(isLimitError(thrown(() => toMarkdown('> '.repeat(5000) + 'a\n' + 'b\n'.repeat(20_000))))).toBe(true);
+	expect(isLimitError(thrown(() => markdownToMarkdown('> '.repeat(5000) + 'a\n' + 'b\n'.repeat(20_000))))).toBe(true);
 	expect(isLimitError(thrown(() => htmlToMarkdown('<div>'.repeat(600))))).toBe(true);
-	expect(isLimitError(thrown(() => toHtml('[a]: /' + 'u'.repeat(5000) + '\n\n' + '[a]'.repeat(5000))))).toBe(true);
+	expect(isLimitError(thrown(() => markdownToHtml('[a]: /' + 'u'.repeat(5000) + '\n\n' + '[a]'.repeat(5000))))).toBe(
+		true,
+	);
 
 	const fonts = Array.from({ length: 200 }, (_, i) => `<p><font color=${i}>x`).join('');
 

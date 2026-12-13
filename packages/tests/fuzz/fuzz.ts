@@ -2,7 +2,7 @@
 // images, HTML, definitions or frontmatter that the input didn't have. Others check properties such as idempotence and
 // positions. `node/fuzz.test.ts` runs each briefly; `pnpm fuzz` (run.ts) runs long campaigns.
 
-import { toHast, toHtml, toMarkdown, toMdast } from '@picomark/node';
+import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { normalizeLabel, normalizeUri } from '../../core/src/syntax/link.ts';
 import { directives } from '../../plugin-directives/src/index.ts';
@@ -10,7 +10,7 @@ import { math } from '../../plugin-math/src/index.ts';
 import { checkEscaping } from './escape.ts';
 import { checkPositions } from './positions.ts';
 import { resolver, walk } from './walk.ts';
-import type { MdastNode, MarkdownOptions, Plugin } from '@picomark/node';
+import type { MdastNode, MarkdownToMarkdownOptions, Plugin } from '@picomark/node';
 
 export type Random = () => number;
 /** A failing input: the generated parts (joined, the input), the options, and what went wrong. */
@@ -543,7 +543,7 @@ function changedSyntax(
 	output: string,
 	options: object,
 ): { problem: string; output: string } | undefined {
-	const after = toMdast(output, { ...options, syntax });
+	const after = markdownToMdast(output, { ...options, syntax });
 	const nodes = syntaxNodes(before);
 	const problem = gained(before, after) ?? (nodes === syntaxNodes(after) ? undefined : 'changed ' + nodes);
 
@@ -597,7 +597,7 @@ function addSyntax(random: Random, node: MdastNode): MdastNode {
 }
 
 export const fuzzers: Record<string, Fuzzer> = {
-	/** toMarkdown of Markdown with random style options. */
+	/** markdownToMarkdown of Markdown with random style options. */
 	markdown: {
 		generate: markdownCase,
 		check(input, options) {
@@ -605,8 +605,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 				gfm: options.gfm as boolean | undefined,
 				frontmatter: options.frontmatter as boolean | undefined,
 			};
-			const output = toMarkdown(input, options as MarkdownOptions);
-			const problem = gained(toMdast(input, tree), toMdast(output, tree));
+			const output = markdownToMarkdown(input, options as MarkdownToMarkdownOptions);
+			const problem = gained(markdownToMdast(input, tree), markdownToMdast(output, tree));
 
 			return problem ? { problem, output } : undefined;
 		},
@@ -616,12 +616,15 @@ export const fuzzers: Record<string, Fuzzer> = {
 		generate: htmlCase,
 		check(input, options) {
 			const output = htmlToMarkdown(input, options);
-			const problem = gained(htmlToMdast(input, { ...options, position: false }), toMdast(output));
+			const problem = gained(htmlToMdast(input, { ...options, position: false }), markdownToMdast(output));
 
 			return problem ? { problem, output } : undefined;
 		},
 	},
-	/** toMarkdown of plugin-built trees, in the shapes the writer promises to handle. The input is the tree's JSON. */
+	/**
+	 * markdownToMarkdown of plugin-built trees, in the shapes the writer promises to handle. The input is the tree's
+	 * JSON.
+	 */
 	trees: {
 		generate: (random) => ({
 			parts: [JSON.stringify({ type: 'root', children: [...flow(random, 0), ...definitions()] })],
@@ -630,13 +633,13 @@ export const fuzzers: Record<string, Fuzzer> = {
 		check(input, options) {
 			const tree = JSON.parse(input) as MdastNode;
 			const plugin: Plugin = { name: 'tree', root: (root, ctx) => ctx.replace(root.children[0], tree.children!) };
-			const output = toMarkdown('x', { ...options, plugins: [plugin] });
-			const problem = gained(tree, toMdast(output));
+			const output = markdownToMarkdown('x', { ...options, plugins: [plugin] });
+			const problem = gained(tree, markdownToMdast(output));
 
 			return problem ? { problem, output } : undefined;
 		},
 	},
-	/** toHtml directly and through the plugin path, which must agree. */
+	/** markdownToHtml directly and through the plugin path, which must agree. */
 	paths: {
 		generate: (random) => {
 			const { parts, options } = markdownCase(random);
@@ -648,8 +651,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 			return { parts, options };
 		},
 		check(input, options) {
-			const direct = toHtml(input, options);
-			const plugins = toHtml(input, { ...options, plugins: [noop] });
+			const direct = markdownToHtml(input, options);
+			const plugins = markdownToHtml(input, { ...options, plugins: [noop] });
 
 			if (direct !== plugins) {
 				return { problem: 'the plugin path differs', output: plugins };
@@ -658,7 +661,10 @@ export const fuzzers: Record<string, Fuzzer> = {
 			return repeatsIds(direct) ? { problem: 'repeated ids', output: direct } : undefined;
 		},
 	},
-	/** toHtml keeps its structure: only its own elements and attributes, and the URLs, titles and classes of the tree. */
+	/**
+	 * markdownToHtml keeps its structure: only its own elements and attributes, and the URLs, titles and classes of the
+	 * tree.
+	 */
 	escape: {
 		generate: (random) => {
 			// Inject into an already parsed tree: Markdown can't express multiline HTML directly in ATX headings or cells.
@@ -697,33 +703,33 @@ export const fuzzers: Record<string, Fuzzer> = {
 				const value = options.value;
 				const plugin: Plugin = { name: 'html', html: (node, ctx) => ctx.set(node, 'value', value) };
 				const plugins = [plugin];
-				const tree = toMdast(input, { plugins });
-				const output = toMarkdown(input, { plugins });
-				const problem = gained(tree, toMdast(output));
+				const tree = markdownToMdast(input, { plugins });
+				const output = markdownToMarkdown(input, { plugins });
+				const problem = gained(tree, markdownToMdast(output));
 
 				return problem ? { problem, output } : undefined;
 			}
 
-			const rendered = toHtml(input, options);
+			const rendered = markdownToHtml(input, options);
 			// The plugin path has escaping of its own.
-			const plugins = toHtml(input, { ...options, plugins: [noop] });
+			const plugins = markdownToHtml(input, { ...options, plugins: [noop] });
 
 			if (plugins !== rendered) {
 				return { problem: 'escaping: the plugin path differs', output: plugins };
 			}
 
-			const tree = toMdast(input, { gfm: options.gfm as boolean | undefined });
+			const tree = markdownToMdast(input, { gfm: options.gfm as boolean | undefined });
 			const problem = checkEscaping(rendered, tree);
 
 			return problem ? { problem: 'escaping: ' + problem, output: rendered } : undefined;
 		},
 	},
-	/** toMarkdown is idempotent: writing its output again with the same options changes nothing. */
+	/** markdownToMarkdown is idempotent: writing its output again with the same options changes nothing. */
 	idempotent: {
 		generate: markdownCase,
 		check(input, options) {
-			const once = toMarkdown(input, options as MarkdownOptions);
-			const twice = toMarkdown(once, options as MarkdownOptions);
+			const once = markdownToMarkdown(input, options as MarkdownToMarkdownOptions);
+			const twice = markdownToMarkdown(once, options as MarkdownToMarkdownOptions);
 
 			return twice === once ? undefined : { problem: 'changed by a second pass', output: twice };
 		},
@@ -740,18 +746,18 @@ export const fuzzers: Record<string, Fuzzer> = {
 		},
 		check(input, options) {
 			const lf = input.replace(/\r\n?/g, '\n');
-			const tree = withoutOffsets(toMdast(lf, options));
-			const rendered = toHtml(lf, options);
+			const tree = withoutOffsets(markdownToMdast(lf, options));
+			const rendered = markdownToHtml(lf, options);
 
 			for (const ending of ['\r\n', '\r']) {
 				const other = lf.replaceAll('\n', ending);
-				const otherTree = withoutOffsets(toMdast(other, options));
+				const otherTree = withoutOffsets(markdownToMdast(other, options));
 
 				if (otherTree !== tree) {
 					return { problem: `mdast differs with ${JSON.stringify(ending)}`, output: otherTree };
 				}
 
-				const otherHtml = toHtml(other, options);
+				const otherHtml = markdownToHtml(other, options);
 
 				if (otherHtml !== rendered) {
 					return { problem: `html differs with ${JSON.stringify(ending)}`, output: otherHtml };
@@ -765,7 +771,7 @@ export const fuzzers: Record<string, Fuzzer> = {
 	positions: {
 		generate: markdownCase,
 		check(input, options) {
-			const tree = toMdast(input, {
+			const tree = markdownToMdast(input, {
 				gfm: options.gfm as boolean | undefined,
 				frontmatter: options.frontmatter as boolean | undefined,
 			});
@@ -774,7 +780,7 @@ export const fuzzers: Record<string, Fuzzer> = {
 			return problem ? { problem, output: JSON.stringify(tree) } : undefined;
 		},
 	},
-	/** Math and directives: both paths of toHtml agree, and toMarkdown keeps them and is idempotent. */
+	/** Math and directives: both paths of markdownToHtml agree, and markdownToMarkdown keeps them and is idempotent. */
 	syntax: {
 		generate(random) {
 			const parts = tokens(random, SYNTAX_TOKENS, 14);
@@ -792,20 +798,20 @@ export const fuzzers: Record<string, Fuzzer> = {
 				gfm: options.gfm as boolean | undefined,
 				frontmatter: options.frontmatter as boolean | undefined,
 			};
-			const direct = toHtml(input, { ...tree, syntax });
+			const direct = markdownToHtml(input, { ...tree, syntax });
 
-			if (toHtml(input, { ...tree, syntax, plugins: [noop] }) !== direct) {
+			if (markdownToHtml(input, { ...tree, syntax, plugins: [noop] }) !== direct) {
 				return { problem: 'the plugin path differs', output: direct };
 			}
 
-			const output = toMarkdown(input, { ...options, syntax });
+			const output = markdownToMarkdown(input, { ...options, syntax });
 
 			// Whitespace next to a comment that pairs brackets needs no encoding the second time.
-			if (!/<!--[[\]]+-->/.test(output) && toMarkdown(output, { ...options, syntax }) !== output) {
+			if (!/<!--[[\]]+-->/.test(output) && markdownToMarkdown(output, { ...options, syntax }) !== output) {
 				return { problem: 'written differently by a second pass', output };
 			}
 
-			return changedSyntax(toMdast(input, { ...tree, syntax }), output, tree);
+			return changedSyntax(markdownToMdast(input, { ...tree, syntax }), output, tree);
 		},
 	},
 	/** Math and directives from plugins, with any values. */
@@ -823,7 +829,7 @@ export const fuzzers: Record<string, Fuzzer> = {
 			const tree = JSON.parse(input) as MdastNode;
 			const plugin: Plugin = { name: 'tree', root: (root, ctx) => ctx.replace(root.children[0], tree.children!) };
 
-			return changedSyntax(tree, toMarkdown('x', { ...options, syntax, plugins: [plugin] }), {});
+			return changedSyntax(tree, markdownToMarkdown('x', { ...options, syntax, plugins: [plugin] }), {});
 		},
 	},
 	/** Text in HTML never becomes math or directives. */
@@ -849,11 +855,11 @@ export const fuzzers: Record<string, Fuzzer> = {
 		check(input, options) {
 			const tree = { gfm: options.gfm as boolean, frontmatter: options.frontmatter as boolean };
 
-			toHtml(input, { ...tree, tagFilter: true });
-			toHtml(input, { ...tree, plugins: [noop] });
-			toMdast(input, tree);
-			toHast(input, tree);
-			toMarkdown(input, options as MarkdownOptions);
+			markdownToHtml(input, { ...tree, tagFilter: true });
+			markdownToHtml(input, { ...tree, plugins: [noop] });
+			markdownToMdast(input, tree);
+			markdownToHast(input, tree);
+			markdownToMarkdown(input, options as MarkdownToMarkdownOptions);
 			htmlToMarkdown(input, options);
 			htmlToMdast(input);
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
-import { toHtml } from '@picomark/node';
-import type { Options, Plugin } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
+import type { MarkdownToHtmlOptions, Plugin } from '@picomark/node';
 
 type Input = { name: string; markdown: string };
 
@@ -15,10 +15,10 @@ export const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 export const noop: Plugin = { name: 'noop', text() {} };
 
 /** Renders through the direct path, checks that the plugin path renders the same, and returns the HTML. */
-export function renderBoth(markdown: string, options?: Options): string {
-	const html = toHtml(markdown, options);
+export function renderBoth(markdown: string, options?: MarkdownToHtmlOptions): string {
+	const html = markdownToHtml(markdown, options);
 
-	expect(toHtml(markdown, { ...options, plugins: [noop] }), 'plugin path').toBe(html);
+	expect(markdownToHtml(markdown, { ...options, plugins: [noop] }), 'plugin path').toBe(html);
 
 	return html;
 }

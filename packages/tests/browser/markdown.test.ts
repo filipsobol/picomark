@@ -14,7 +14,7 @@ test('@picomark/browser decodes in a page with an element named createElement', 
 	document.body.insertAdjacentHTML('beforeend', '<img name=createElement>');
 
 	try {
-		expect(browser.toHtml('&copy;')).toBe('<p>©</p>\n');
+		expect(browser.markdownToHtml('&copy;')).toBe('<p>©</p>\n');
 	} finally {
 		document.querySelector('img')!.remove();
 	}
@@ -27,9 +27,9 @@ const examples = Object.entries({ 'spec.json': spec, 'gfm-spec.json': gfm, 'foot
 );
 
 test.each(examples)('@picomark/browser converts $name as @picomark/node does', ({ markdown }) => {
-	expect(browser.toHtml(markdown)).toBe(node.toHtml(markdown));
-	expect(browser.toMdast(markdown)).toStrictEqual(node.toMdast(markdown));
-	expect(browser.toMarkdown(markdown)).toBe(node.toMarkdown(markdown));
+	expect(browser.markdownToHtml(markdown)).toBe(node.markdownToHtml(markdown));
+	expect(browser.markdownToMdast(markdown)).toStrictEqual(node.markdownToMdast(markdown));
+	expect(browser.markdownToMarkdown(markdown)).toBe(node.markdownToMarkdown(markdown));
 });
 
 // Inputs and style options from the `markdown` fuzzer, with a fixed seed.
@@ -43,9 +43,11 @@ test('@picomark/browser converts generated Markdown as @picomark/node does', () 
 		const markdown = parts.join('');
 		const message = `input ${i}: ${JSON.stringify(markdown)}`;
 
-		expect(browser.toHtml(markdown, options), message).toBe(node.toHtml(markdown, options));
-		expect(browser.toMdast(markdown, options), message).toStrictEqual(node.toMdast(markdown, options));
-		expect(browser.toMarkdown(markdown, options), message).toBe(node.toMarkdown(markdown, options));
+		expect(browser.markdownToHtml(markdown, options), message).toBe(node.markdownToHtml(markdown, options));
+		expect(browser.markdownToMdast(markdown, options), message).toStrictEqual(
+			node.markdownToMdast(markdown, options),
+		);
+		expect(browser.markdownToMarkdown(markdown, options), message).toBe(node.markdownToMarkdown(markdown, options));
 	}
 });
 
@@ -66,5 +68,7 @@ test('@picomark/browser/compat sets the parser of a unified processor', () => {
 
 	picomarkParse.call(processor, { gfm: false });
 
-	expect(processor.parser!('# ~~a~~ &copy;')).toStrictEqual(browser.toMdast('# ~~a~~ &copy;', { gfm: false }));
+	expect(processor.parser!('# ~~a~~ &copy;')).toStrictEqual(
+		browser.markdownToMdast('# ~~a~~ &copy;', { gfm: false }),
+	);
 });

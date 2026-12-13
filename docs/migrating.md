@@ -30,7 +30,7 @@ const html = String(
 );
 ```
 
-It takes the [options](../README.md#options) of `toMdast`. If your pipeline didn't use `remark-gfm` or `remark-frontmatter`, disable them with `.use(picomarkParse, { gfm: false, frontmatter: false })`. picomark plugins in `plugins` run before the unified ones, so you can already move plugins over one by one.
+It takes the [options](../README.md#options) of `markdownToMdast`. If your pipeline didn't use `remark-gfm` or `remark-frontmatter`, disable them with `.use(picomarkParse, { gfm: false, frontmatter: false })`. picomark plugins in `plugins` run before the unified ones, so you can already move plugins over one by one.
 
 Known limits:
 
@@ -44,18 +44,18 @@ Each pipeline becomes one function call:
 
 | unified | picomark |
 | --- | --- |
-| `remark-parse` → `remark-rehype` → `rehype-stringify` | `toHtml(markdown)` |
-| `remark-parse` → `remark-stringify` | `toMarkdown(markdown)` |
+| `remark-parse` → `remark-rehype` → `rehype-stringify` | `markdownToHtml(markdown)` |
+| `remark-parse` → `remark-stringify` | `markdownToMarkdown(markdown)` |
 | `rehype-parse` → `rehype-remark` → `remark-stringify` | `htmlToMarkdown(html)` from `@picomark/node/html` |
-| `remark-parse` only, for the mdast tree | `toMdast(markdown)` |
-| `remark-parse` → `remark-rehype`, for the hast tree | `toHast(markdown)` |
+| `remark-parse` only, for the mdast tree | `markdownToMdast(markdown)` |
+| `remark-parse` → `remark-rehype`, for the hast tree | `markdownToHast(markdown)` |
 | `remark-gfm`, `remark-frontmatter` | On by default |
 | Raw HTML (`allowDangerousHtml`) | Always kept (unified drops it by default); [sanitize](security.md#sanitizing) untrusted input |
 
 Then replace your plugins with [first-party ones](#plugins) where they exist, and rewrite the rest as [picomark plugins](writing-plugins.md). Many are only a few lines. For example, a simple version of `rehype-slug` (`@picomark/plugin-heading-ids` is the full one):
 
 ```ts
-import { type Plugin, toHtml } from '@picomark/node';
+import { type Plugin, markdownToHtml } from '@picomark/node';
 
 const headingIds: Plugin = {
 	name: 'heading-ids',
@@ -64,7 +64,7 @@ const headingIds: Plugin = {
 	},
 };
 
-const html = toHtml('# Hello', { plugins: [headingIds] });
+const html = markdownToHtml('# Hello', { plugins: [headingIds] });
 // '<h1 id="hello">Hello</h1>\n'
 ```
 

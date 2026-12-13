@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { toHast, toHtml, toMarkdown, toMdast } from '@picomark/node';
+import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { breaks } from '../../src/index.ts';
 
-const html = (markdown: string): string => toHtml(markdown, { plugins: [breaks()] });
+const html = (markdown: string): string => markdownToHtml(markdown, { plugins: [breaks()] });
 
 test('turns line endings in paragraphs into breaks and drops the whitespace around them', () => {
 	expect(html('a \n  b\r\nc\rd')).toBe('<p>a<br />\nb<br />\nc<br />\nd</p>\n');
@@ -15,7 +15,7 @@ test('covers headings, inline content and containers', () => {
 });
 
 test('adds no empty text next to a line ending at the edge of a text node', () => {
-	expect(toMdast('*a*\nb\n*c*', { plugins: [breaks()], position: false }).children).toEqual([
+	expect(markdownToMdast('*a*\nb\n*c*', { plugins: [breaks()], position: false }).children).toEqual([
 		{
 			type: 'paragraph',
 			children: [
@@ -32,12 +32,12 @@ test('adds no empty text next to a line ending at the edge of a text node', () =
 test('leaves code, inline code, raw HTML, image alt text and hard breaks alone', () => {
 	const markdown = '```\na\nb\n```\n\n<div>\na\nb\n</div>\n\n`a\nb` <span\nid="x"> ![a\nb](u) c\\\nd  \ne';
 
-	expect(html(markdown)).toBe(toHtml(markdown));
+	expect(html(markdown)).toBe(markdownToHtml(markdown));
 });
 
 test('writes breaks as backslashes in Markdown and as <br> in hast', () => {
-	expect(toMarkdown('a\nb', { plugins: [breaks()] })).toBe('a\\\nb\n');
-	expect(toHast('a\nb', { plugins: [breaks()] }).children[0]).toMatchObject({
+	expect(markdownToMarkdown('a\nb', { plugins: [breaks()] })).toBe('a\\\nb\n');
+	expect(markdownToHast('a\nb', { plugins: [breaks()] }).children[0]).toMatchObject({
 		children: [
 			{ type: 'text', value: 'a' },
 			{ type: 'element', tagName: 'br' },

@@ -28,11 +28,11 @@ const DATA_LABELS = { xyChart: { showDataLabel: true } };
 
 // Every contender's display name, its npm package (for the version) and what it is, in the order of the contenders table.
 const CONTENDERS = {
-	picomark: { name: 'picomark', package: '@picomark/node', about: '`toHtml` from `@picomark/node`' },
+	picomark: { name: 'picomark', package: '@picomark/node', about: '`markdownToHtml` from `@picomark/node`' },
 	'picomark-lite': {
 		name: 'picomark lite',
 		package: '@picomark/node',
-		about: 'the same `toHtml` from `@picomark/node/lite` (and `htmlToMarkdown` from `@picomark/node/html/lite`), with syntax plugins only, for faster imports and smaller bundles',
+		about: 'the same `markdownToHtml` from `@picomark/node/lite` (and `htmlToMarkdown` from `@picomark/node/html/lite`), with syntax plugins only, for faster imports and smaller bundles',
 	},
 	'picomark-compat': {
 		name: 'unified + picomark',

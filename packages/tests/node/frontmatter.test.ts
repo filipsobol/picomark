@@ -2,7 +2,7 @@ import rehypeStringify from 'rehype-stringify';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { expect, test } from 'vitest';
-import { frontmatter, toHast, toHtml, toMdast } from '@picomark/node';
+import { frontmatter, markdownToHast, markdownToHtml, markdownToMdast } from '@picomark/node';
 import picomarkParse from '@picomark/node/compat';
 import { plain, renderBoth } from './helpers.ts';
 import type { Plugin } from '@picomark/node';
@@ -10,7 +10,7 @@ import type { Plugin } from '@picomark/node';
 // The top-level nodes as [type, value, start offset, end offset], expected values from remark-parse with remark-gfm and
 // remark-frontmatter(['yaml', 'toml']).
 const summary = (markdown: string) =>
-	toMdast(markdown).children.map((node) => [
+	markdownToMdast(markdown).children.map((node) => [
 		node.type,
 		node.value,
 		node.position!.start.offset,
@@ -102,7 +102,7 @@ test('frontmatter is detected like remark-frontmatter', () => {
 
 test('lines after frontmatter are counted with any line ending', () => {
 	for (const eol of ['\n', '\r\n', '\r']) {
-		const [yaml, heading] = toMdast(`---${eol}a: 1${eol}---${eol}${eol}# H${eol}`).children;
+		const [yaml, heading] = markdownToMdast(`---${eol}a: 1${eol}---${eol}${eol}# H${eol}`).children;
 
 		expect(yaml.position!.end, JSON.stringify(eol)).toMatchObject({ line: 3, column: 4 });
 		expect(heading.position!.start, JSON.stringify(eol)).toMatchObject({ line: 5, column: 1 });
@@ -113,8 +113,8 @@ test('an opening fence without a closing one is parsed as if frontmatter were of
 	// remark-frontmatter reads the block quote here as a paragraph.
 	const markdown = '---\n> q\n';
 
-	expect(toMdast(markdown)).toStrictEqual(toMdast(markdown, { frontmatter: false }));
-	expect(toHtml(markdown)).toBe('<hr />\n<blockquote>\n<p>q</p>\n</blockquote>\n');
+	expect(markdownToMdast(markdown)).toStrictEqual(markdownToMdast(markdown, { frontmatter: false }));
+	expect(markdownToHtml(markdown)).toBe('<hr />\n<blockquote>\n<p>q</p>\n</blockquote>\n');
 	expect(frontmatter(markdown)).toBe(null);
 });
 
@@ -122,11 +122,13 @@ test('HTML and hast leave frontmatter out', () => {
 	const markdown = '---\ntitle: x\n---\n# Hi\n';
 
 	expect(renderBoth(markdown)).toBe('<h1>Hi</h1>\n');
-	expect(plain(toHast(markdown, { position: false }))).toStrictEqual({
+	expect(plain(markdownToHast(markdown, { position: false }))).toStrictEqual({
 		type: 'root',
 		children: [{ type: 'element', tagName: 'h1', properties: {}, children: [{ type: 'text', value: 'Hi' }] }],
 	});
-	expect(toHast('+++\na = 1\n+++\n# Hi', { position: false })).toStrictEqual(toHast(markdown, { position: false }));
+	expect(markdownToHast('+++\na = 1\n+++\n# Hi', { position: false })).toStrictEqual(
+		markdownToHast(markdown, { position: false }),
+	);
 
 	const processor = unified().use(picomarkParse).use(remarkRehype).use(rehypeStringify);
 
@@ -134,8 +136,8 @@ test('HTML and hast leave frontmatter out', () => {
 });
 
 test('frontmatter: false parses the fences as Markdown', () => {
-	expect(toHtml('---\ntitle: x\n---\n', { frontmatter: false })).toBe('<hr />\n<h2>title: x</h2>\n');
-	expect(toMdast('+++\na\n+++', { frontmatter: false }).children[0].type).toBe('paragraph');
+	expect(markdownToHtml('---\ntitle: x\n---\n', { frontmatter: false })).toBe('<hr />\n<h2>title: x</h2>\n');
+	expect(markdownToMdast('+++\na\n+++', { frontmatter: false }).children[0].type).toBe('paragraph');
 });
 
 test('frontmatter() returns the kind and the raw value', () => {
@@ -157,7 +159,7 @@ test('plugins visit frontmatter and set its value', () => {
 			ctx.set(node, 'value', 'title: y');
 		},
 	};
-	const tree = toMdast('---\ntitle: x\n---\ntext', { plugins: [plugin], position: false });
+	const tree = markdownToMdast('---\ntitle: x\n---\ntext', { plugins: [plugin], position: false });
 
 	expect(seen).toStrictEqual(['yaml "title: x" title: x']);
 	expect(plain(tree)).toStrictEqual({
@@ -177,7 +179,7 @@ test('plugins insert frontmatter', () => {
 		},
 	};
 
-	expect(toMdast('x', { plugins: [insert], position: false }).children[0]).toStrictEqual({
+	expect(markdownToMdast('x', { plugins: [insert], position: false }).children[0]).toStrictEqual({
 		type: 'toml',
 		value: 'a = 1',
 	});
@@ -192,9 +194,9 @@ test('plugins remove frontmatter', () => {
 	};
 
 	expect(
-		toMdast('---\na\n---\n# H', { plugins: [remove], position: false }).children.map((node) => node.type),
+		markdownToMdast('---\na\n---\n# H', { plugins: [remove], position: false }).children.map((node) => node.type),
 	).toStrictEqual(['heading']);
-	expect(toHtml('---\na\n---\n# H', { plugins: [remove] })).toBe('<h1>H</h1>\n');
+	expect(markdownToHtml('---\na\n---\n# H', { plugins: [remove] })).toBe('<h1>H</h1>\n');
 });
 
 test('plugins replace frontmatter with content that renders', () => {
@@ -205,5 +207,5 @@ test('plugins replace frontmatter with content that renders', () => {
 		},
 	};
 
-	expect(toHtml('---\na\n---\n# H', { plugins: [replace] })).toBe('<p>p</p>\n<h1>H</h1>\n');
+	expect(markdownToHtml('---\na\n---\n# H', { plugins: [replace] })).toBe('<p>p</p>\n<h1>H</h1>\n');
 });

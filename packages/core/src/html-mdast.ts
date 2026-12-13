@@ -6,7 +6,7 @@ import type { EntityDecoder } from './syntax/character-reference.ts';
 import type { MdastRoot } from './tree/mdast.ts';
 import type { Plugin } from './tree/plugin.ts';
 
-/** Options of `htmlToMarkdown`: the formatting options of `toMarkdown`, `syntax` and plugins. */
+/** Options of `htmlToMarkdown`: the formatting options of `markdownToMarkdown`, `syntax` and plugins. */
 export type HtmlToMarkdownOptions = LiteOptions & {
 	/** Plugins to run, in order, on the tree before it's written as Markdown. */
 	plugins?: Plugin[];

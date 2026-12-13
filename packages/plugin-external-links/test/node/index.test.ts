@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
-import { toHast, toHtml, toMarkdown } from '@picomark/node';
+import { markdownToHast, markdownToHtml, markdownToMarkdown } from '@picomark/node';
 import { externalLinks } from '../../src/index.ts';
 import type { ExternalLinksOptions } from '../../src/index.ts';
 import type { Plugin } from '@picomark/node';
 
 const html = (markdown: string, options?: ExternalLinksOptions): string =>
-	toHtml(markdown, { plugins: [externalLinks(options)] });
+	markdownToHtml(markdown, { plugins: [externalLinks(options)] });
 
 test('adds rel="nofollow" to external links by default', () => {
 	expect(html('[a](https://example.com) [b](http://example.com) [c](//example.com)')).toBe(
@@ -16,7 +16,7 @@ test('adds rel="nofollow" to external links by default', () => {
 
 test('leaves other links alone', () => {
 	expect(html('[a](/docs) [b](#top) [c](./x.md) [d](mailto:a@b.c) [e](https) [f](javascript:x) [g](C:\\x)')).toBe(
-		toHtml('[a](/docs) [b](#top) [c](./x.md) [d](mailto:a@b.c) [e](https) [f](javascript:x) [g](C:\\x)'),
+		markdownToHtml('[a](/docs) [b](#top) [c](./x.md) [d](mailto:a@b.c) [e](https) [f](javascript:x) [g](C:\\x)'),
 	);
 });
 
@@ -64,10 +64,10 @@ test('replaces the default protocols', () => {
 test('works again on the next document', () => {
 	const plugins = [externalLinks()];
 
-	expect(toHtml('[a]\n\n[a]: https://a.com', { plugins })).toBe(
+	expect(markdownToHtml('[a]\n\n[a]: https://a.com', { plugins })).toBe(
 		'<p><a href="https://a.com" rel="nofollow">a</a></p>\n',
 	);
-	expect(toHtml('[a]\n\n[a]: /a', { plugins })).toBe('<p><a href="/a">a</a></p>\n');
+	expect(markdownToHtml('[a]\n\n[a]: /a', { plugins })).toBe('<p><a href="/a">a</a></p>\n');
 });
 
 test.each(['[a]: /a\n\n[a]', '[a]\n\n[a]: /a'])(
@@ -75,7 +75,7 @@ test.each(['[a]: /a\n\n[a]', '[a]\n\n[a]: /a'])(
 	(markdown) => {
 		const move: Plugin = { name: 'move', definition: (node, ctx) => ctx.set(node, 'url', 'HTTPS://a.com') };
 
-		expect(toHtml(markdown, { plugins: [externalLinks(), move] })).toBe(
+		expect(markdownToHtml(markdown, { plugins: [externalLinks(), move] })).toBe(
 			'<p><a href="HTTPS://a.com" rel="nofollow">a</a></p>\n',
 		);
 	},
@@ -83,15 +83,15 @@ test.each(['[a]: /a\n\n[a]', '[a]\n\n[a]: /a'])(
 
 test('works when another plugin renders a nested document with it', () => {
 	const links = externalLinks();
-	const nested: Plugin = { name: 'nested', code: (node) => void toHtml(node.value, { plugins: [links] }) };
+	const nested: Plugin = { name: 'nested', code: (node) => void markdownToHtml(node.value, { plugins: [links] }) };
 
-	expect(toHtml('```\nb\n```\n\n[a]\n\n[a]: https://a.com', { plugins: [nested, links] })).toContain(
+	expect(markdownToHtml('```\nb\n```\n\n[a]\n\n[a]: https://a.com', { plugins: [nested, links] })).toContain(
 		'<a href="https://a.com" rel="nofollow">',
 	);
 });
 
 test('rel is a list in hast', () => {
-	expect(toHast('[a](https://a.com)', { plugins: [externalLinks({ target: '_blank' })] })).toMatchObject({
+	expect(markdownToHast('[a](https://a.com)', { plugins: [externalLinks({ target: '_blank' })] })).toMatchObject({
 		children: [{ children: [{ properties: { href: 'https://a.com', rel: ['nofollow'], target: '_blank' } }] }],
 	});
 });
@@ -104,13 +104,13 @@ test('lets an earlier plugin remove a reference after the walk', () => {
 		},
 	};
 
-	expect(toHtml('[a]\n\n[b][a]\n\n[a]: https://a.com', { plugins: [removeFirst, externalLinks()] })).toBe(
+	expect(markdownToHtml('[a]\n\n[b][a]\n\n[a]: https://a.com', { plugins: [removeFirst, externalLinks()] })).toBe(
 		'<p><a href="https://a.com" rel="nofollow">b</a></p>\n',
 	);
 });
 
-test('toMarkdown leaves the attributes out', () => {
+test('markdownToMarkdown leaves the attributes out', () => {
 	const markdown = '[a](https://a.com) [b]\n\n[b]: https://b.com\n';
 
-	expect(toMarkdown(markdown, { plugins: [externalLinks({ target: '_blank' })] })).toBe(markdown);
+	expect(markdownToMarkdown(markdown, { plugins: [externalLinks({ target: '_blank' })] })).toBe(markdown);
 });

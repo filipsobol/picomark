@@ -15,9 +15,9 @@ npm install @picomark/browser
 ```
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 
-toHtml('# **Hello** world!');
+markdownToHtml('# **Hello** world!');
 // '<h1><strong>Hello</strong> world!</h1>\n'
 ```
 
@@ -56,7 +56,7 @@ picomark doesn't sanitize HTML. [Sanitize the output](#security) before showing 
 
 Not sure? Start with `/lite`, and switch when you need document plugins or syntax trees. The output is the same.
 
-Sizes are minified and gzipped, for a bundle that uses only `toHtml` or `htmlToMarkdown`, without plugins.
+Sizes are minified and gzipped, for a bundle that uses only `markdownToHtml` or `htmlToMarkdown`, without plugins.
 
 ## Usage
 
@@ -65,7 +65,7 @@ Sizes are minified and gzipped, for a bundle that uses only `toHtml` or `htmlToM
 A document plugin visits Markdown nodes by type and changes them through `ctx`:
 
 ```ts
-import { type Plugin, toHtml } from '@picomark/node';
+import { type Plugin, markdownToHtml } from '@picomark/node';
 
 const headingIds: Plugin = {
 	name: 'heading-ids',
@@ -74,11 +74,11 @@ const headingIds: Plugin = {
 	},
 };
 
-toHtml('# Hello world', { plugins: [headingIds] });
+markdownToHtml('# Hello world', { plugins: [headingIds] });
 // '<h1 id="hello-world">Hello world</h1>\n'
 ```
 
-[First-party plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md) cover common needs such as heading ids, a table of contents, code highlighting, math and callouts. The [plugin guide](https://github.com/filipsobol/picomark/blob/main/docs/writing-plugins.md) has the full API and more examples. It also covers `toMdast` and `toHast`, which return standard syntax trees.
+[First-party plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md) cover common needs such as heading ids, a table of contents, code highlighting, math and callouts. The [plugin guide](https://github.com/filipsobol/picomark/blob/main/docs/writing-plugins.md) has the full API and more examples. It also covers `markdownToMdast` and `markdownToHast`, which return standard syntax trees.
 
 ### Frontmatter
 
@@ -92,12 +92,12 @@ frontmatter('---\ntitle: Hello\n---\n# Hello'); // { kind: 'yaml', value: 'title
 
 ### Markdown → Markdown
 
-`toMarkdown` formats Markdown, or writes it back after plugins changed it. You can choose the [formatting](#options):
+`markdownToMarkdown` formats Markdown, or writes it back after plugins changed it. You can choose the [formatting](#options):
 
 ```ts
-import { toMarkdown } from '@picomark/node';
+import { markdownToMarkdown } from '@picomark/node';
 
-toMarkdown('* a\n\n*b*', { bullet: '-', emphasis: '_' }); // '- a\n\n_b_\n'
+markdownToMarkdown('* a\n\n*b*', { bullet: '-', emphasis: '_' }); // '- a\n\n_b_\n'
 ```
 
 ### HTML → Markdown
@@ -123,20 +123,20 @@ It converts semantic HTML to clean CommonMark/GFM and drops layout and styling t
 
 ## Options
 
-Pass options as the second argument: `toHtml(markdown, { gfm: false })`.
+Pass options as the second argument: `markdownToHtml(markdown, { gfm: false })`.
 
 | Option | Default | What it does | Works in |
 | --- | --- | --- | --- |
-| `gfm` | `true` | GitHub Flavored Markdown: tables, task lists, strikethrough, literal autolinks (bare URLs and `www.`) and footnotes | `toHtml`, `toMarkdown`, `toMdast`, `toHast` |
-| `frontmatter` | `true` | Recognizes YAML (`---`) and TOML (`+++`) frontmatter. `toHtml` leaves it out of the HTML. | `toHtml`, `toMarkdown`, `toMdast`, `toHast` |
+| `gfm` | `true` | GitHub Flavored Markdown: tables, task lists, strikethrough, literal autolinks (bare URLs and `www.`) and footnotes | `markdownToHtml`, `markdownToMarkdown`, `markdownToMdast`, `markdownToHast` |
+| `frontmatter` | `true` | Recognizes YAML (`---`) and TOML (`+++`) frontmatter. `markdownToHtml` leaves it out of the HTML. | `markdownToHtml`, `markdownToMarkdown`, `markdownToMdast`, `markdownToHast` |
 | `plugins` | none | [Document plugins](#plugins) to run, in order | Everything except `lite`, `html/lite` and `frontmatter()` |
 | `syntax` | none | Extra Markdown syntax to turn on | Everything except `htmlToMdast` and `frontmatter()` |
-| `tagFilter` | `false` | GFM's tag filter: escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags. It isn't a sanitizer. | `toHtml` |
-| `position` | `true` | Adds source positions to nodes. Turn it off for more speed. | `toMdast`, `toHast`, and `htmlToMdast` and `htmlToMarkdown` from `@picomark/node/html` |
+| `tagFilter` | `false` | GFM's tag filter: escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags. It isn't a sanitizer. | `markdownToHtml` |
+| `position` | `true` | Adds source positions to nodes. Turn it off for more speed. | `markdownToMdast`, `markdownToHast`, and `htmlToMdast` and `htmlToMarkdown` from `@picomark/node/html` |
 
 For plain CommonMark, pass `{ gfm: false, frontmatter: false }`.
 
-`toMarkdown` and `htmlToMarkdown` also take formatting options, with the same names and defaults as in `remark-stringify` and `remark-gfm`:
+`markdownToMarkdown` and `htmlToMarkdown` also take formatting options, with the same names and defaults as in `remark-stringify` and `remark-gfm`:
 
 <details><summary>Formatting options</summary>
 
@@ -178,7 +178,7 @@ The first step is there to make migrating easier, not as the place to stay. See 
 
 ![Static site build: Node.js docs (ms, lower is better): Sätteri (Rust) 40, picomark lite 65, picomark 67, tanstack-markdown* 154, markdown-exit 170, markdown-it 221, marked 271, unified + picomark 319, comark 340, unified 2072](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
 
-How many times faster picomark's `toHtml` is across real-world Markdown corpora (Node.js docs and npm READMEs), both in a warm process and in a one-off run from a fresh process (import included):
+How many times faster picomark's `markdownToHtml` is across real-world Markdown corpora (Node.js docs and npm READMEs), both in a warm process and in a one-off run from a fresh process (import included):
 
 | Compared with | Warm (steady state) | One-off (incl. import) |
 | --- | ---: | ---: |
@@ -190,8 +190,8 @@ How many times faster picomark's `toHtml` is across real-world Markdown corpora 
 
 \* TanStack Markdown implements a smaller subset of CommonMark and GFM by design, and ships a smaller bundle (~7 kB gzipped).
 
-- **Markdown → HTML:** `toHtml` is 2–6× faster than other JavaScript parsers and 20–70× faster than unified, as in the table above.
-- **Markdown → Markdown:** `toMarkdown` is 25–30× faster than unified.
+- **Markdown → HTML:** `markdownToHtml` is 2–6× faster than other JavaScript parsers and 20–70× faster than unified, as in the table above.
+- **Markdown → Markdown:** `markdownToMarkdown` is 25–30× faster than unified.
 - **HTML → Markdown:** `htmlToMarkdown` is 5–10× faster than unified, and 1.5–4× faster than turndown (measured without turndown's GFM plugin).
 - **Streaming AI chat:** ~2.5–4× faster than other JavaScript parsers (and ~30× faster than unified) when re-rendering a growing answer in our synthetic chat benchmark.
 
@@ -202,10 +202,10 @@ These numbers are for Markdown processing only, not whole site builds. See the [
 **picomark doesn't sanitize HTML.** Raw HTML and `javascript:` links pass through, as the CommonMark spec allows. Sanitize the output before showing Markdown that someone else wrote, for example with [DOMPurify](https://github.com/cure53/DOMPurify):
 
 ```ts
-import { toHtml } from '@picomark/browser';
+import { markdownToHtml } from '@picomark/browser';
 import DOMPurify from 'dompurify';
 
-element.innerHTML = DOMPurify.sanitize(toHtml(markdown));
+element.innerHTML = DOMPurify.sanitize(markdownToHtml(markdown));
 ```
 
 **Built-in DoS hardening:** picomark is designed for linear-time execution, handles deeply nested Markdown without stack overflows, enforces output, HTML-depth and plugin budgets (throwing a `RangeError` if exceeded), and is fuzz-tested and mutation-tested.

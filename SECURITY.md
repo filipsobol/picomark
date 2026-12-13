@@ -23,7 +23,7 @@ picomark is designed with linear-time algorithms, non-recursive Markdown travers
 - Quadratic or worse time on any Markdown or HTML input.
 - Unbounded memory or output amplification bypassing picomark's limits.
 - Stack overflows on deeply nested Markdown or HTML input.
-- `toMarkdown()` / `htmlToMarkdown()` turning plain text into links, images, or raw HTML when picomark or another CommonMark and GFM parser with the same extensions reads the output.
+- `markdownToMarkdown()` / `htmlToMarkdown()` turning plain text into links, images, or raw HTML when picomark or another CommonMark and GFM parser with the same extensions reads the output.
 - Security bugs (such as escaping issues, quadratic behavior, or DOM clobbering) in first-party `@picomark/plugin-*` packages.
 
 **Out of scope:**

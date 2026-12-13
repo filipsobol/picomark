@@ -18,11 +18,11 @@ These change the parsed document. Pass them in the `plugins` option:
 | [`@picomark/plugin-alerts`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-alerts#readme) | Renders GitHub-style alerts (`> [!NOTE]`) as callout boxes |
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { headingIds } from '@picomark/plugin-heading-ids';
 import { toc } from '@picomark/plugin-toc';
 
-toHtml(markdown, {
+markdownToHtml(markdown, {
 	plugins: [
 		headingIds({ autolink: true }),
 		toc()
@@ -40,11 +40,11 @@ These add new Markdown syntax. Pass them in the `syntax` option:
 | [`@picomark/plugin-directives`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-directives#readme) | Adds custom blocks, such as notes and warnings, between `:::note` and `:::` lines. You choose the HTML for each. |
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { directives } from '@picomark/plugin-directives';
 import { math } from '@picomark/plugin-math';
 
-toHtml(markdown, {
+markdownToHtml(markdown, {
 	syntax: [
 		math(),
 		directives()

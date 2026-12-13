@@ -18,7 +18,7 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 
 - **Checking other parsers:** compare with remark through `remark-rehype` and `rehype-stringify` with `allowDangerousHtml: true`, or raw HTML disappears from remark's output and the comparison is wrong. Try several shapes of an input, not only the one at the end of the document: a fix that matches GitHub and remark when nothing follows can still break a list when something does.
 - **Differences from unified that aren't worth effort:** output that renders the same (attribute order, `<br />`, entity style, blank lines, extra escaping), positions or `spread` in rare cases, cases where remark doesn't follow the spec, and losses unified has too. Losses unified shares don't go in [compatibility.md](compatibility.md).
-- **Changes that need care:** anything that changes what a page displays; links (it's better not to link than to link when we shouldn't); URLs (check the scheme before percent-encoding, as encoding can hide a scheme but never create one); Markdown the writer outputs, which must read back as the same tree and never turn text into live markup; and `toHtml` output, which the benchmarks compare with unified's.
+- **Changes that need care:** anything that changes what a page displays; links (it's better not to link than to link when we shouldn't); URLs (check the scheme before percent-encoding, as encoding can hide a scheme but never create one); Markdown the writer outputs, which must read back as the same tree and never turn text into live markup; and `markdownToHtml` output, which the benchmarks compare with unified's.
 - **Recording differences:** each one goes into the named list its tests use (`REMARK_DIFFERENCES` in `packages/tests/node/tree.test.ts`, `differences` and `treeDifferences` in `packages/tests/fixtures/html-markdown-expected.ts`), and into compatibility.md only as priority 3 describes.
 - **Security review:** changes to escaping, URLs, the Markdown writer, output limits, HTML parsing or plugin reads should get a separate security review. It tries hostile input, other parsers reading picomark's Markdown, and inputs of size n, 4n and 16n for linear time.
 - **HTML → Markdown stability:** saving the Markdown again must not change it. `packages/tests/fixtures/round-trip.ts` checks this, and its list of unstable inputs must only shrink.
@@ -48,7 +48,7 @@ Enforced by `packages/tests/node/entries.test.ts`:
 - Other entry points must never pull in `parse5` or the HTML converter.
 - `/lite` entry points must never pull in the tree arena, visitor walker, or Markdown serializer.
 - `/html/lite` entry points must never pull in the plugin runner.
-- Module-level code in `toMarkdown`'s modules must stay side-effect free so bundlers tree-shake unused functions.
+- Module-level code in `markdownToMarkdown`'s modules must stay side-effect free so bundlers tree-shake unused functions.
 
 ## Building and testing
 

@@ -41,7 +41,7 @@ import type { Content, MdastNode } from './mdast.ts';
 import type { Context, NodeView, Plugin, Visitor } from './plugin.ts';
 
 const FINISHED =
-	'picomark: node views and the context can only be used while plugins run on their own document, not after toHtml returns';
+	'picomark: node views and the context can only be used while plugins run on their own document, not after the conversion returns';
 const MAX_PASSES = 100;
 // After two passes, the tree may grow by this many nodes plus this many times its size: a visitor that always replaces a
 // node with two of its type would run out of memory long before the last pass.

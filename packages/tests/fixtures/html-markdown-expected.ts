@@ -3,7 +3,7 @@ import type { MdastNode } from '@picomark/node';
 import type { HtmlToMarkdownOptions } from '@picomark/node/html';
 
 // What rehype-parse + rehype-remark (+ remark-gfm + remark-stringify) make of synthetic cases and of the bench
-// fixtures rendered to HTML by toHtml (stored too), written by `pnpm --filter @picomark/tests generate`.
+// fixtures rendered to HTML by markdownToHtml (stored too), written by `pnpm --filter @picomark/tests generate`.
 export const expected = data as unknown as {
 	cases: { name: string; html: string; options?: HtmlToMarkdownOptions; markdown: string; mdast: MdastNode }[];
 	fixtures: Record<string, { html: string; markdown: string }>;
@@ -31,7 +31,7 @@ export const differences: Map<string, string> = new Map([
 	// Markdown output: empty paragraphs and lists are left out.
 	['empty paragraph', 'x\n\na\n'],
 	['list without items', '* a\n* b\n'],
-	// HTML to Markdown: URLs are encoded as `toHtml` encodes them, and anchors without `href` aren't links.
+	// HTML to Markdown: URLs are encoded as `markdownToHtml` encodes them, and anchors without `href` aren't links.
 	['links', '[rel](/x) [abs](https://e.com "t t") none [empty]() [space](a%20b)\n'],
 	['link and image urls', '[e](https://e.com/%E2%82%AC?q=a%20b) [pct](/%E2%82%AC) ![i](/a%20b.png) named\n'],
 	// HTML to Markdown: white space in text, inline code and table cells is collapsed as HTML shows it.

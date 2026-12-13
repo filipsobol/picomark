@@ -2,7 +2,7 @@
 import type { MdastNode } from '@picomark/node';
 
 /**
- * The nodes of `tree` in document order. `rendered` leaves out what toHtml doesn't write in place: footnote
+ * The nodes of `tree` in document order. `rendered` leaves out what markdownToHtml doesn't write in place: footnote
  * definitions, and body cells beyond the header's.
  */
 export function walk(tree: MdastNode, rendered = false): MdastNode[] {

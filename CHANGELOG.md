@@ -9,9 +9,25 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 - **Math:** write formulas as `$x^2$` in text, or as blocks between `$$` lines. Add `@picomark/plugin-math` to turn it on, and KaTeX or MathJax to display the formulas. It replaces `remark-math`.
 - **Callouts and other custom blocks:** wrap content in `:::note` and `:::` to make a note, a warning or any other block, and choose the HTML for each. Add `@picomark/plugin-directives` to turn it on. It replaces `remark-directive`.
 
-Both are off by default. Turn them on with the new `syntax` option: `toHtml(markdown, { syntax: [math(), directives()] })`.
+Both are off by default. Turn them on with the new `syntax` option: `markdownToHtml(markdown, { syntax: [math(), directives()] })`.
 
 ### Breaking changes
+
+- The functions that take Markdown now start with `markdownTo`, to match `htmlToMarkdown` and `htmlToMdast`. The old names are removed:
+
+  | Before | Now |
+  | --- | --- |
+  | `toHtml` | `markdownToHtml` |
+  | `toMarkdown` | `markdownToMarkdown` |
+  | `toMdast` | `markdownToMdast` |
+  | `toHast` | `markdownToHast` |
+
+  Two option types are renamed to match:
+
+  | Before | Now |
+  | --- | --- |
+  | `Options` | `MarkdownToHtmlOptions` |
+  | `MarkdownOptions` | `MarkdownToMarkdownOptions` |
 
 - **Types only:** TypeScript now knows the fields of each node type, so `node.depth` in a `heading` visitor is a number and needs no cast. If your code reads fields of a node whose type it doesn't know, such as one from `node.children`, check `node.type` first. `ctx.set` now checks field names and values, too.
 - `node.data` is frozen, like the arrays of a node. Copy it before you change it.
@@ -27,11 +43,11 @@ Both are off by default. Turn them on with the new `syntax` option: `toHtml(mark
 ### Existing plugins
 
 - `externalLinks` no longer misses reference links when another plugin changes their definition, or renders another document with the same `externalLinks()`.
-- `alerts` keeps the source position of the blockquote in `toMdast` and `toHast`, and attributes that other plugins set on it. It no longer replaces the blockquote, so `blockquote` visitors that run before it don't see the finished alert.
+- `alerts` keeps the source position of the blockquote in `markdownToMdast` and `markdownToHast`, and attributes that other plugins set on it. It no longer replaces the blockquote, so `blockquote` visitors that run before it don't see the finished alert.
 
 ### Performance
 
-- `toHtml` is faster with plugins.
+- `markdownToHtml` is faster with plugins.
 
 ## 0.2.0
 

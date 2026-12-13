@@ -1,18 +1,20 @@
 import { expect, test } from 'vitest';
-import { frontmatter, toHast, toHtml, toMarkdown, toMdast } from '@picomark/node';
+import { frontmatter, markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { renderBoth } from './helpers.ts';
 
 test('an interrupting list item can start with indented code', () => {
-	expect(toHtml('a\n-     b\n')).toBe('<p>a</p>\n<ul>\n<li>\n<pre><code>b\n</code></pre>\n</li>\n</ul>\n');
+	expect(markdownToHtml('a\n-     b\n')).toBe('<p>a</p>\n<ul>\n<li>\n<pre><code>b\n</code></pre>\n</li>\n</ul>\n');
 });
 
 test("a standalone inline tag lazily continues a quoted paragraph, as the spec's laziness rule says", () => {
 	expect(renderBoth('> a\n<x>\n')).toBe('<blockquote>\n<p>a\n<x></p>\n</blockquote>\n');
 	expect(renderBoth('- a\n<span>')).toBe('<ul>\n<li>a\n<span></li>\n</ul>\n');
-	expect(toHtml('> a\n> <x>')).toBe('<blockquote>\n<p>a\n<x></p>\n</blockquote>\n');
+	expect(markdownToHtml('> a\n> <x>')).toBe('<blockquote>\n<p>a\n<x></p>\n</blockquote>\n');
 	// Other HTML block types still interrupt, and a new container starts fresh.
-	expect(toHtml('> a\n<div>\n')).toBe('<blockquote>\n<p>a</p>\n</blockquote>\n<div>\n');
-	expect(toHtml('> a\n- <x>\n')).toBe('<blockquote>\n<p>a</p>\n</blockquote>\n<ul>\n<li>\n<x>\n</li>\n</ul>\n');
+	expect(markdownToHtml('> a\n<div>\n')).toBe('<blockquote>\n<p>a</p>\n</blockquote>\n<div>\n');
+	expect(markdownToHtml('> a\n- <x>\n')).toBe(
+		'<blockquote>\n<p>a</p>\n</blockquote>\n<ul>\n<li>\n<x>\n</li>\n</ul>\n',
+	);
 });
 
 test('a list goes on after an inline tag that lazily continues its item, like commonmark.js, markdown-it and remark', () => {
@@ -21,11 +23,11 @@ test('a list goes on after an inline tag that lazily continues its item, like co
 });
 
 test('a percent sign is kept in URLs before two ASCII letters or digits, as in remark', () => {
-	expect(toHtml('[a](%zz) [b](%2g) [c](%a) [d](%2F) [e](a%) <http://a.b/%zz> www.a.b/%zz')).toBe(
+	expect(markdownToHtml('[a](%zz) [b](%2g) [c](%a) [d](%2F) [e](a%) <http://a.b/%zz> www.a.b/%zz')).toBe(
 		'<p><a href="%zz">a</a> <a href="%2g">b</a> <a href="%25a">c</a> <a href="%2F">d</a> <a href="a%25">e</a> ' +
 			'<a href="http://a.b/%zz">http://a.b/%zz</a> <a href="http://www.a.b/%zz">www.a.b/%zz</a></p>\n',
 	);
-	expect(toHast('[a](%z)')).toMatchObject({ children: [{ children: [{ properties: { href: '%25z' } }] }] });
+	expect(markdownToHast('[a](%z)')).toMatchObject({ children: [{ children: [{ properties: { href: '%25z' } }] }] });
 });
 
 test('whitespace-only lines in a fence keep what deep containers leave of them', () => {
@@ -38,40 +40,40 @@ test('whitespace-only lines in a fence keep what deep containers leave of them',
 });
 
 test('CRLF, CR and NUL work in prose, destinations, code and raw HTML', () => {
-	expect(toHtml('a\0b\r\n\r[link](<a\0b>)\r\n\r\n`x\0y`\r\r<div>\0</div>')).toBe(
+	expect(markdownToHtml('a\0b\r\n\r[link](<a\0b>)\r\n\r\n`x\0y`\r\r<div>\0</div>')).toBe(
 		'<p>a�b</p>\n<p><a href="a%EF%BF%BDb">link</a></p>\n<p><code>x�y</code></p>\n<div>�</div>\n',
 	);
 });
 
 test('a leading byte order mark is skipped, like remark', () => {
 	expect(renderBoth('\uFEFF# a')).toBe('<h1>a</h1>\n');
-	expect(toMdast('\uFEFF# a').position).toStrictEqual({
+	expect(markdownToMdast('\uFEFF# a').position).toStrictEqual({
 		start: { line: 1, column: 1, offset: 0 },
 		end: { line: 1, column: 4, offset: 3 },
 	});
-	expect(toMarkdown('\uFEFF---\na\n---\n# b')).toBe('---\na\n---\n\n# b\n');
+	expect(markdownToMarkdown('\uFEFF---\na\n---\n# b')).toBe('---\na\n---\n\n# b\n');
 	// Only one, and only at the start.
-	expect(toHtml('\uFEFF\uFEFFa\uFEFF')).toBe('<p>\uFEFFa\uFEFF</p>\n');
+	expect(markdownToHtml('\uFEFF\uFEFFa\uFEFF')).toBe('<p>\uFEFFa\uFEFF</p>\n');
 });
 
 test('named references require an exact name and a semicolon', () => {
-	expect(toHtml('&notin; &notit; &notin &amp;copy; &Afr;&NotEqualTilde;')).toBe(
+	expect(markdownToHtml('&notin; &notit; &notin &amp;copy; &Afr;&NotEqualTilde;')).toBe(
 		'<p>∉ &amp;notit; &amp;notin &amp;copy; 𝔄≂̸</p>\n',
 	);
 
 	const tail = 'more text after a long character reference';
 
-	expect(toHtml(`&CounterClockwiseContourIntegral; ${tail}`)).toBe(`<p>∳ ${tail}</p>\n`);
+	expect(markdownToHtml(`&CounterClockwiseContourIntegral; ${tail}`)).toBe(`<p>∳ ${tail}</p>\n`);
 
 	const link = '<p><a href="/%C2%A9&amp;copy" title="∉ &amp;notit;">text</a></p>\n';
 
-	expect(toHtml('[text](/&copy;&copy "&notin; &notit;")')).toBe(link);
-	expect(toHtml('[text]\n\n[text]: /&copy;&copy "&notin; &notit;"')).toBe(link);
+	expect(markdownToHtml('[text](/&copy;&copy "&notin; &notit;")')).toBe(link);
+	expect(markdownToHtml('[text]\n\n[text]: /&copy;&copy "&notin; &notit;"')).toBe(link);
 });
 
 test('reference names match case-insensitively and do not leak between renders', () => {
-	expect(toHtml('[straße]\n\n[STRASSE]: /street')).toBe('<p><a href="/street">straße</a></p>\n');
-	expect(toHtml('[straße]')).toBe('<p>[straße]</p>\n');
+	expect(markdownToHtml('[straße]\n\n[STRASSE]: /street')).toBe('<p><a href="/street">straße</a></p>\n');
+	expect(markdownToHtml('[straße]')).toBe('<p>[straße]</p>\n');
 });
 
 test('reference and footnote labels keep dotless i apart from i, like cmark', () => {
@@ -82,13 +84,13 @@ test('reference and footnote labels keep dotless i apart from i, like cmark', ()
 	expect(renderBoth('x[^ı]\n\n[^I]: n')).toBe('<p>x[^ı]</p>\n');
 	expect(renderBoth('[XıY]: /u\n\n[xıy] [xy]')).toBe('<p><a href="/u">xıy</a> [xy]</p>\n');
 
-	// toHast resolves them as toHtml does, unlike remark-rehype, which uppercases identifiers.
+	// markdownToHast resolves them as markdownToHtml does, unlike remark-rehype, which uppercases identifiers.
 	const both = '[I]: /b\n[ı]: /a\n\n[x][ı]';
 
-	expect(toHtml(both)).toBe('<p><a href="/a">x</a></p>\n');
-	expect(toHast(both)).toMatchObject({ children: [{ children: [{ properties: { href: '/a' } }] }] });
+	expect(markdownToHtml(both)).toBe('<p><a href="/a">x</a></p>\n');
+	expect(markdownToHast(both)).toMatchObject({ children: [{ children: [{ properties: { href: '/a' } }] }] });
 
-	const notes = JSON.stringify(toHast('x[^ı]\n\n[^I]: b\n[^ı]: a').children[2]);
+	const notes = JSON.stringify(markdownToHast('x[^ı]\n\n[^I]: b\n[^ı]: a').children[2]);
 
 	expect(notes).toContain('"value":"a "');
 	expect(notes).not.toContain('"value":"b "');
@@ -97,9 +99,11 @@ test('reference and footnote labels keep dotless i apart from i, like cmark', ()
 test('a footnote reference in an image description adds the footnotes section, as on GitHub', () => {
 	const input = '![a[^1]](x.png)\n\n[^1]: note\n';
 
-	expect(toHtml(input)).toMatch(/^<p><img src="x.png" alt="a" \/><\/p>\n<section data-footnotes class="footnotes">/);
-	// toHast follows remark-rehype, which leaves the section out.
-	expect(toHast(input).children).toHaveLength(1);
+	expect(markdownToHtml(input)).toMatch(
+		/^<p><img src="x.png" alt="a" \/><\/p>\n<section data-footnotes class="footnotes">/,
+	);
+	// markdownToHast follows remark-rehype, which leaves the section out.
+	expect(markdownToHast(input).children).toHaveLength(1);
 });
 
 test('a quoted string after whitespace in a link is its destination, not a title', () => {
@@ -155,17 +159,17 @@ test('deeply nested brackets and large emphasis runs render without recursion', 
 	const depth = 10_000;
 	const labels = '['.repeat(depth) + 'x' + ']'.repeat(depth);
 
-	expect(toHtml(labels)).toBe('<p>' + labels + '</p>\n');
+	expect(markdownToHtml(labels)).toBe('<p>' + labels + '</p>\n');
 
 	const opened = '<strong>'.repeat(depth);
 	const closed = '</strong>'.repeat(depth);
 	const markers = '*'.repeat(depth * 2);
 
-	expect(toHtml(markers + 'x' + markers)).toBe('<p>' + opened + 'x' + closed + '</p>\n');
+	expect(markdownToHtml(markers + 'x' + markers)).toBe('<p>' + opened + 'x' + closed + '</p>\n');
 });
 
 test('nested items reuse indentation across a partial tab', () => {
-	expect(toHtml('- - - x\n\t\ty\n')).toBe(
+	expect(markdownToHtml('- - - x\n\t\ty\n')).toBe(
 		'<ul>\n<li>\n'.repeat(2) + '<ul>\n<li>x\ny</li>\n</ul>\n' + '</li>\n</ul>\n'.repeat(2),
 	);
 });
@@ -173,16 +177,16 @@ test('nested items reuse indentation across a partial tab', () => {
 test('invalid reference suffixes do not suppress a shortcut, but undefined labels do', () => {
 	const definition = '\n\n[foo]: /url';
 
-	expect(toHtml('[foo][ ]' + definition)).toBe('<p><a href="/url">foo</a>[ ]</p>\n');
-	expect(toHtml('[foo][]' + definition)).toBe('<p><a href="/url">foo</a></p>\n');
-	expect(toHtml('[foo][missing]' + definition)).toBe('<p>[foo][missing]</p>\n');
+	expect(markdownToHtml('[foo][ ]' + definition)).toBe('<p><a href="/url">foo</a>[ ]</p>\n');
+	expect(markdownToHtml('[foo][]' + definition)).toBe('<p><a href="/url">foo</a></p>\n');
+	expect(markdownToHtml('[foo][missing]' + definition)).toBe('<p>[foo][missing]</p>\n');
 });
 
 test("an autolink doesn't prevent a surrounding link or image, as in the spec and remark", () => {
-	expect(toHtml('[<https://example.com>](outer)')).toBe(
+	expect(markdownToHtml('[<https://example.com>](outer)')).toBe(
 		'<p><a href="outer"><a href="https://example.com">https://example.com</a></a></p>\n',
 	);
-	expect(toHtml('![<https://example.com>](image.png)')).toBe(
+	expect(markdownToHtml('![<https://example.com>](image.png)')).toBe(
 		'<p><img src="image.png" alt="https://example.com" /></p>\n',
 	);
 });
@@ -190,31 +194,33 @@ test("an autolink doesn't prevent a surrounding link or image, as in the spec an
 test('form feed in an unquoted attribute does not prevent a raw HTML block', () => {
 	const input = '<x a=b\f>\n*text*\n';
 
-	expect(toHtml(input)).toBe(input);
+	expect(markdownToHtml(input)).toBe(input);
 });
 
 test('blank runs keep list boundaries and preserve code and raw HTML', () => {
-	expect(toHtml('- + x\n\n \t\nend\n')).toBe('<ul>\n<li>\n<ul>\n<li>x</li>\n</ul>\n</li>\n</ul>\n<p>end</p>\n');
-	expect(toHtml('- ```\n\n \t\n  ```\n')).toBe('<ul>\n<li>\n<pre><code>\n  \n</code></pre>\n</li>\n</ul>\n');
-	expect(toHtml('<!-- a\n\n \t\n-->\n')).toBe('<!-- a\n\n \t\n-->\n');
+	expect(markdownToHtml('- + x\n\n \t\nend\n')).toBe(
+		'<ul>\n<li>\n<ul>\n<li>x</li>\n</ul>\n</li>\n</ul>\n<p>end</p>\n',
+	);
+	expect(markdownToHtml('- ```\n\n \t\n  ```\n')).toBe('<ul>\n<li>\n<pre><code>\n  \n</code></pre>\n</li>\n</ul>\n');
+	expect(markdownToHtml('<!-- a\n\n \t\n-->\n')).toBe('<!-- a\n\n \t\n-->\n');
 });
 
 test('trees have LF line endings, also in titles, labels, code, HTML and frontmatter', () => {
 	const input =
 		'---\r\na\r\rb\r\n---\r\n[a](/u "t\r\n  u") <b\r\nc> `d\re` [c\r\n  d][]\r\n```\r\nx\r\ny\r\n```\r\n[c d]: /w "p\r\nq"\r\n';
 
-	expect(JSON.stringify(toMdast(input))).not.toContain('\\r');
-	expect(toMdast('[c\r\n  d]: /w').children[0].label).toBe('c\nd');
-	expect(toMarkdown(input)).not.toContain('\r');
-	expect(toMarkdown('a\r\nb\r\n\r\nc\r\n')).toBe('a\nb\n\nc\n');
+	expect(JSON.stringify(markdownToMdast(input))).not.toContain('\\r');
+	expect(markdownToMdast('[c\r\n  d]: /w').children[0].label).toBe('c\nd');
+	expect(markdownToMarkdown(input)).not.toContain('\r');
+	expect(markdownToMarkdown('a\r\nb\r\n\r\nc\r\n')).toBe('a\nb\n\nc\n');
 	expect(frontmatter(input)!.value).toBe('a\n\nb');
 	expect(renderBoth('[a](/u "t\r\nu") ![b\r\nc](/v)')).toBe(
 		'<p><a href="/u" title="t\nu">a</a> <img src="/v" alt="b\nc" /></p>\n',
 	);
 	// Positions are offsets in the input.
-	expect(toMdast('a\r\nb\r\n\r\nc').children[1].position!.start.offset).toBe(8);
-	expect(toMdast('a&#13;b').children[0].children![0].value).toBe('a\rb');
-	expect(JSON.stringify(toMdast('`\0` <b\0>\n\n<b>\0\n\n    \0'))).not.toContain('\\u0000');
+	expect(markdownToMdast('a\r\nb\r\n\r\nc').children[1].position!.start.offset).toBe(8);
+	expect(markdownToMdast('a&#13;b').children[0].children![0].value).toBe('a\rb');
+	expect(JSON.stringify(markdownToMdast('`\0` <b\0>\n\n<b>\0\n\n    \0'))).not.toContain('\\u0000');
 });
 
 test('raw HTML that only a closing tag ends spans the blank lines it keeps, like remark', () => {
@@ -227,7 +233,7 @@ test('raw HTML that only a closing tag ends spans the blank lines it keeps, like
 	];
 
 	for (const [input, start, end, container] of cases) {
-		const first = toMdast(input).children[0];
+		const first = markdownToMdast(input).children[0];
 		const parent = first.type === 'list' ? first.children![0] : first;
 		const node = parent.children![0];
 
@@ -237,7 +243,7 @@ test('raw HTML that only a closing tag ends spans the blank lines it keeps, like
 });
 
 test('an empty item after an item with only a definition spans its marker', () => {
-	const items = toMdast('- [x]: /u\n-\n').children[0].children!;
+	const items = markdownToMdast('- [x]: /u\n-\n').children[0].children!;
 
 	expect(items[1].position).toMatchObject({ start: { offset: 10 }, end: { offset: 11 } });
 });
@@ -260,7 +266,7 @@ test('a definition after or before a blank line in a list item makes the list lo
 });
 
 test('lists in footnotes are tight, loose and `spread` like other lists', () => {
-	const list = (markdown: string) => toMdast(markdown).children[1].children![0];
+	const list = (markdown: string) => markdownToMdast(markdown).children[1].children![0];
 
 	// A blank line between items spreads the list, where remark spreads the item.
 	const loose = 'r[^f]\n\n[^f]: - a\n\n    - b\n';
@@ -280,7 +286,7 @@ test("a blank line ends an empty list item, however far it's indented, as in the
 		expect(renderBoth(markdown), markdown).toMatch(/<li><\/li>\n<\/[ou]l>\n<p>foo<\/p>\n$/);
 	}
 
-	expect(toMdast('-\n   \n  foo\n').children.map((node) => node.type)).toStrictEqual(['list', 'paragraph']);
+	expect(markdownToMdast('-\n   \n  foo\n').children.map((node) => node.type)).toStrictEqual(['list', 'paragraph']);
 	// An item that held only definitions isn't empty, but its next paragraph isn't its first, so it gets no checkbox.
 	expect(renderBoth('- [x]: /u\n\n\n  a\n- b\n')).toBe('<ul>\n<li>\n<p>a</p>\n</li>\n<li>\n<p>b</p>\n</li>\n</ul>\n');
 	expect(renderBoth('- [a]: /u\n\n  [ ] t\n')).toBe('<ul>\n<li>\n<p>[ ] t</p>\n</li>\n</ul>\n');
@@ -324,6 +330,6 @@ test.each([
 	['*a\t*', '<p>*a\t*</p>\n'],
 	['_a_\tb', '<p><em>a</em>\tb</p>\n'],
 	['*\fa*', '<p>*\fa*</p>\n'],
-])('toHtml renders %j', (markdown, html) => {
+])('markdownToHtml renders %j', (markdown, html) => {
 	expect(renderBoth(markdown)).toBe(html);
 });

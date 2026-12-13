@@ -1,8 +1,8 @@
 import { describe } from '../common/describe.ts';
 
 /**
- * Formatting options of `toMarkdown` and `htmlToMarkdown`, with the same names and defaults as in remark-stringify and
- * remark-gfm. A value that isn't allowed throws.
+ * Formatting options of `markdownToMarkdown` and `htmlToMarkdown`, with the same names and defaults as in
+ * remark-stringify and remark-gfm. A value that isn't allowed throws.
  */
 export type MarkdownStyle = {
 	/** Marker of bullet lists: `'*'`, `'+'` or `'-'`. Default: `'*'`. */

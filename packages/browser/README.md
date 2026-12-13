@@ -11,9 +11,9 @@ npm install @picomark/browser
 ```
 
 ```ts
-import { toHtml } from '@picomark/browser';
+import { markdownToHtml } from '@picomark/browser';
 
-toHtml('# **Hello** world!');
+markdownToHtml('# **Hello** world!');
 // '<h1><strong>Hello</strong> world!</h1>\n'
 ```
 

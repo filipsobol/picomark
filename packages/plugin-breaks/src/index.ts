@@ -7,7 +7,7 @@ const BREAK = { type: 'break' };
  * Code, inline code, raw HTML and image alt text stay as written.
  *
  * ```ts
- * toHtml('Roses are red\nViolets are blue', { plugins: [breaks()] });
+ * markdownToHtml('Roses are red\nViolets are blue', { plugins: [breaks()] });
  * // '<p>Roses are red<br />\nViolets are blue</p>\n'
  * ```
  */

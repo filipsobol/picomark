@@ -68,7 +68,7 @@ export function createSlugger(): (text: string) => string {
  * id that another plugin set.
  *
  * ```ts
- * toHtml('## Usage', { plugins: [headingIds({ autolink: true })] });
+ * markdownToHtml('## Usage', { plugins: [headingIds({ autolink: true })] });
  * ```
  */
 export function headingIds(options: HeadingIdsOptions = {}): Plugin {

@@ -53,8 +53,8 @@ export type Document = {
 	footnotes: Map<string, number>;
 	// Edits added, removed or changed definitions, so the maps need rebuilding and pending content needs building.
 	stale: boolean;
-	// `toHtml`: what building pending inline content needs (see `Tree.pending`), and the parsed definitions that `renderPending`
-	// renders it with while they're unchanged.
+	// `markdownToHtml`: what building pending inline content needs (see `Tree.pending`), and the parsed definitions
+	// that `renderPending` renders it with while they're unchanged.
 	lazy: Lazy | undefined;
 };
 
@@ -66,7 +66,7 @@ type Lazy = {
 
 // `positions` collects line starts while parsing; without it, positions that plugins read scan the source. `lazy` leaves
 // the content of paragraphs, headings and tables unbuilt until something needs it (see `buildPending`), and reuses the
-// arena's storage, so only `toHtml`, whose tree doesn't outlive the call, may set it.
+// arena's storage, so only `markdownToHtml`, whose tree doesn't outlive the call, may set it.
 export function parse(
 	markdown: string,
 	options: SyntaxOptions | undefined,

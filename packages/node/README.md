@@ -11,9 +11,9 @@ npm install @picomark/node
 ```
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 
-toHtml('# **Hello** world!');
+markdownToHtml('# **Hello** world!');
 // '<h1><strong>Hello</strong> world!</h1>\n'
 ```
 

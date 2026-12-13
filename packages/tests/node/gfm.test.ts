@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { toHast, toHtml } from '@picomark/node';
+import { markdownToHast, markdownToHtml } from '@picomark/node';
 import { readJson, renderBoth } from './helpers.ts';
 
 type Example = { example: number; section: string; extension: string; markdown: string; html: string };
@@ -31,14 +31,14 @@ const DIFFERENT = new Map([
 
 for (const { example, section, extension, markdown, html } of examples) {
 	test(`GFM ${example}: ${section}`, () => {
-		expect(toHtml(markdown, { tagFilter: extension === 'tagfilter' })).toBe(DIFFERENT.get(example) ?? html);
+		expect(markdownToHtml(markdown, { tagFilter: extension === 'tagfilter' })).toBe(DIFFERENT.get(example) ?? html);
 	});
 }
 
 for (const { source, markdown, html } of footnotes) {
 	test(`footnotes: ${source}`, () => {
 		// rehype-stringify writes `&` in attributes as `&#x26;`; picomark uses `&amp;` everywhere.
-		expect(toHtml(markdown)).toBe(html.replaceAll('&#x26;', '&amp;'));
+		expect(markdownToHtml(markdown)).toBe(html.replaceAll('&#x26;', '&amp;'));
 	});
 }
 
@@ -46,7 +46,7 @@ test('gfm: false turns off every extension', () => {
 	const input = '| a |\n| - |\n\n- [ ] t\n\n~~s~~ www.a.com x@y.com http://a.com\n\nn[^1]\n\n[^1]: d\n';
 
 	// Without GFM, `[^1]: d` is a link reference definition.
-	expect(toHtml(input, { gfm: false })).toBe(
+	expect(markdownToHtml(input, { gfm: false })).toBe(
 		'<p>| a |\n| - |</p>\n<ul>\n<li>[ ] t</li>\n</ul>\n' +
 			'<p>~~s~~ www.a.com x@y.com http://a.com</p>\n<p>n<a href="d">^1</a></p>\n',
 	);
@@ -55,8 +55,8 @@ test('gfm: false turns off every extension', () => {
 test('the tag filter is off by default and covers raw HTML blocks and inline tags', () => {
 	const input = '<script>\nx\n</script>\n\na <title>t</title> <xmp/> <b>\n';
 
-	expect(toHtml(input)).toBe(input.replace('\n\na', '\n<p>a').replace('<b>\n', '<b></p>\n'));
-	expect(toHtml(input, { tagFilter: true })).toBe(
+	expect(markdownToHtml(input)).toBe(input.replace('\n\na', '\n<p>a').replace('<b>\n', '<b></p>\n'));
+	expect(markdownToHtml(input, { tagFilter: true })).toBe(
 		'&lt;script>\nx\n&lt;/script>\n<p>a &lt;title>t&lt;/title> &lt;xmp/> <b></p>\n',
 	);
 });
@@ -87,14 +87,14 @@ test('the tag filter treats `/` and the end of a block as the end of a tag name'
 });
 
 test('literal autolinks drop trailing punctuation and unbalanced parentheses', () => {
-	expect(toHtml('(www.a.com/x_(y)). http://a.b/c?d=e&f=g; www.a.com/&copy; x@y.co.')).toBe(
+	expect(markdownToHtml('(www.a.com/x_(y)). http://a.b/c?d=e&f=g; www.a.com/&copy; x@y.co.')).toBe(
 		'<p>(<a href="http://www.a.com/x_(y)">www.a.com/x_(y)</a>). <a href="http://a.b/c?d=e&amp;f=g">http://a.b/c?d=e&amp;f=g</a>; ' +
 			'<a href="http://www.a.com/">www.a.com/</a>© <a href="mailto:x@y.co">x@y.co</a>.</p>\n',
 	);
 });
 
 test('literal autolinks need a boundary and are not linked inside link text', () => {
-	expect(toHtml('xwww.a.com ahttp://a.com "http://a.com" _www.a.com_ [www.a.com](/u) [x www.a.com]')).toBe(
+	expect(markdownToHtml('xwww.a.com ahttp://a.com "http://a.com" _www.a.com_ [www.a.com](/u) [x www.a.com]')).toBe(
 		'<p>xwww.a.com ahttp://a.com &quot;<a href="http://a.com">http://a.com</a>&quot; ' +
 			'<em><a href="http://www.a.com">www.a.com</a></em> <a href="/u">www.a.com</a> [x www.a.com]</p>\n',
 	);
@@ -117,20 +117,20 @@ test('only email literals link inside brackets, like GitHub', () => {
 });
 
 test('strikethrough needs equal runs of one or two tildes', () => {
-	expect(toHtml('~a~ ~~b~~ ~~~c~~~ ~d~~ e a~~b~~c')).toBe(
+	expect(markdownToHtml('~a~ ~~b~~ ~~~c~~~ ~d~~ e a~~b~~c')).toBe(
 		'<p><del>a</del> <del>b</del> ~~~c~~~ ~d~~ e a<del>b</del>c</p>\n',
 	);
 });
 
 test('tables end at a blank line or another block and fill or drop cells', () => {
-	expect(toHtml('| a | b |\n|:-|-:|\n| 1 |\n| 2 | 3 | 4 |\n> q')).toBe(
+	expect(markdownToHtml('| a | b |\n|:-|-:|\n| 1 |\n| 2 | 3 | 4 |\n> q')).toBe(
 		'<table>\n<thead>\n<tr>\n<th align="left">a</th>\n<th align="right">b</th>\n</tr>\n</thead>\n<tbody>\n' +
 			'<tr>\n<td align="left">1</td>\n<td align="right"></td>\n</tr>\n<tr>\n<td align="left">2</td>\n<td align="right">3</td>\n</tr>\n' +
 			'</tbody>\n</table>\n<blockquote>\n<p>q</p>\n</blockquote>\n',
 	);
 	// The header must match the delimiter row's cell count. Like on GitHub, a header line indented like code still counts.
-	expect(toHtml('a | b\n| - |\n')).toBe('<p>a | b\n| - |</p>\n');
-	expect(toHtml('x\n    | a |\n| - |\n')).toBe(
+	expect(markdownToHtml('a | b\n| - |\n')).toBe('<p>a | b\n| - |</p>\n');
+	expect(markdownToHtml('x\n    | a |\n| - |\n')).toBe(
 		'<p>x</p>\n<table>\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n</table>\n',
 	);
 	// Like remark and markdown-it, a lone `|` is a row with one empty cell.
@@ -140,44 +140,46 @@ test('tables end at a blank line or another block and fill or drop cells', () =>
 });
 
 test('task list markers need content and only start the first paragraph', () => {
-	expect(toHtml('- [ ]\n- [x]foo\n- a [ ] b\n- [X]\n  next')).toBe(
+	expect(markdownToHtml('- [ ]\n- [x]foo\n- a [ ] b\n- [X]\n  next')).toBe(
 		'<ul class="contains-task-list">\n<li>[ ]</li>\n<li>[x]foo</li>\n<li>a [ ] b</li>\n' +
 			'<li class="task-list-item"><input type="checkbox" checked disabled> next</li>\n</ul>\n',
 	);
 });
 
 test('task markers come after link reference definitions', () => {
-	expect(toHtml('- [x] [a]: /url\n\n[a]')).toBe(
+	expect(markdownToHtml('- [x] [a]: /url\n\n[a]')).toBe(
 		'<ul class="contains-task-list">\n' +
 			'<li class="task-list-item"><input type="checkbox" checked disabled> [a]: /url</li>\n</ul>\n<p>[a]</p>\n',
 	);
 });
 
 test('footnote definitions in containers do not affect layout', () => {
-	expect(toHtml('- [^a]: note')).toBe('<ul>\n<li></li>\n</ul>\n');
+	expect(markdownToHtml('- [^a]: note')).toBe('<ul>\n<li></li>\n</ul>\n');
 	// A nested definition doesn't keep back references out of the final paragraph.
-	expect(toHtml('x[^a]\n\n[^a]: text\n    [^b]: hidden')).toContain('<p>text <a href="#user-content-fnref-a"');
+	expect(markdownToHtml('x[^a]\n\n[^a]: text\n    [^b]: hidden')).toContain(
+		'<p>text <a href="#user-content-fnref-a"',
+	);
 });
 
 test('NUL in a footnote label matches U+FFFD, like remark', () => {
-	const html = toHtml('x[^a\0] y[^a\uFFFD]\n\n[^a\0]: n');
+	const html = markdownToHtml('x[^a\0] y[^a\uFFFD]\n\n[^a\0]: n');
 
 	expect(html).toContain('<a href="#user-content-fn-a%EF%BF%BD" id="user-content-fnref-a%EF%BF%BD-2"');
 	expect(html).toContain('<li id="user-content-fn-a%EF%BF%BD">');
 });
 
 test('Unicode whitespace ends literal autolinks', () => {
-	expect(toHtml('www.a.com\u00a0b http://a.com/x\u2003y')).toBe(
+	expect(markdownToHtml('www.a.com\u00a0b http://a.com/x\u2003y')).toBe(
 		'<p><a href="http://www.a.com">www.a.com</a>\u00a0b <a href="http://a.com/x">http://a.com/x</a>\u2003y</p>\n',
 	);
-	expect(toHtml('www.a.com\u2028b www.a.com\ufeffc')).toBe(
+	expect(markdownToHtml('www.a.com\u2028b www.a.com\ufeffc')).toBe(
 		'<p><a href="http://www.a.com">www.a.com</a>\u2028b <a href="http://www.a.com">www.a.com</a>\ufeffc</p>\n',
 	);
 });
 
 test('ASCII whitespace ends literal autolinks', () => {
 	for (const space of ['\t', '\n', '\v', '\f']) {
-		expect(toHtml(`www.a.com${space}b`)).toBe(`<p><a href="http://www.a.com">www.a.com</a>${space}b</p>\n`);
+		expect(markdownToHtml(`www.a.com${space}b`)).toBe(`<p><a href="http://www.a.com">www.a.com</a>${space}b</p>\n`);
 	}
 });
 
@@ -202,7 +204,7 @@ test("footnote reference ids skip numbers that give another footnote's id", () =
 		'href="#user-content-fnref-a-3" data-footnote-backref="" aria-label="Back to reference 1-2"',
 	);
 
-	const hast = JSON.stringify(toHast(markdown));
+	const hast = JSON.stringify(markdownToHast(markdown));
 
 	expect(hast).toContain('"id":"user-content-fnref-a-3"');
 	expect(hast).toContain('"href":"#user-content-fnref-a-3"');
@@ -216,7 +218,7 @@ test('footnotes whose labels give the same id get different ids', () => {
 	expect(new Set(ids).size).toBe(ids.length);
 	expect(html).toContain('<li id="user-content-fn-%25-2">');
 
-	const hast = JSON.stringify(toHast(markdown));
+	const hast = JSON.stringify(markdownToHast(markdown));
 
 	expect(hast).toContain('"id":"user-content-fn-%25-2"');
 	expect(hast).toContain('"href":"#user-content-fn-%25-2"');

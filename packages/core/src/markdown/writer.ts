@@ -224,7 +224,7 @@ class MarkdownWriter {
 
 		const option = frontmatter ? 'frontmatter' : 'gfm';
 
-		throw new Error(`picomark: toMarkdown can't write "${TYPES[kind]}" nodes with \`${option}: false\``);
+		throw new Error(`picomark: can't write "${TYPES[kind]}" nodes with \`${option}: false\``);
 	}
 
 	private handle(n: number, before: string, after: string): string {
@@ -278,7 +278,7 @@ class MarkdownWriter {
 			default:
 				// Emphasis, strong and delete are written by `phrasing`, which `normalize` puts all of them in.
 				throw new Error(
-					`picomark: internal error, toMarkdown can't handle a ${describe(TYPES[kind] ?? kind)} node here.`,
+					`picomark: internal error, the Markdown writer can't handle a ${describe(TYPES[kind] ?? kind)} node here.`,
 				);
 		}
 	}
@@ -291,7 +291,7 @@ class MarkdownWriter {
 		if (!first || scanFrontmatter(value)?.end !== value.length) {
 			const problem = first ? 'its value contains a closing fence line' : "it isn't the first node";
 
-			throw new Error(`picomark: toMarkdown can't write this "${TYPES[kind]}" node, as ${problem}`);
+			throw new Error(`picomark: can't write this "${TYPES[kind]}" node, as ${problem}`);
 		}
 
 		return value;
@@ -483,9 +483,7 @@ class MarkdownWriter {
 
 				// Only plugins can make these, which would read back as text.
 				if (frame.marker === '[^]:') {
-					throw new Error(
-						"picomark: toMarkdown can't write a footnote label that is empty, too long or has spaces",
-					);
+					throw new Error("picomark: can't write a footnote label that is empty, too long or has spaces");
 				}
 
 				frame.prefix = prefix + FOOTNOTE_INDENT;

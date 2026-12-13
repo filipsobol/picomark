@@ -18,18 +18,19 @@ const PREV = 6;
 const START = 7;
 const END = 8;
 const A = 9;
-// Paragraphs, headings and tables of `toHtml`: the block whose content isn't built yet, or 0.
+// Paragraphs, headings and tables of `markdownToHtml`: the block whose content isn't built yet, or 0.
 const PENDING = 10;
 const PASS = 11;
 const STRIDE = 12;
 const INITIAL_NODES = 256;
-// The most nodes whose storage `releaseData` keeps for the next `toHtml`, so one huge document isn't retained.
+// The most nodes whose storage `releaseData` keeps for the next `markdownToHtml`, so one huge document isn't retained.
 const SPARE_NODES = 16384;
 
 const REMOVED = -1;
 
-// Node storage of the last `toHtml` tree, reused by the next one, as its trees never escape. A plugin calling `toHtml`
-// while another runs finds it taken and allocates its own. `make` sets every field, so old contents don't matter.
+// Node storage of the last `markdownToHtml` tree, reused by the next one, as its trees never escape. A plugin calling
+// `markdownToHtml` while another runs finds it taken and allocates its own. `make` sets every field, so old contents
+// don't matter.
 let spare: Int32Array<ArrayBuffer> | undefined;
 
 export function takeData(): Int32Array<ArrayBuffer> | undefined {

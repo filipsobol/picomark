@@ -4,7 +4,7 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { describe, expect, test } from 'vitest';
-import { toHast, toHtml, toMarkdown, toMdast } from '@picomark/node';
+import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import * as arena from '../../core/src/tree/arena.ts';
 import { parse } from '../../core/src/tree/build.ts';
 import { examples, fixtures, noop, plain, renderBoth } from './helpers.ts';
@@ -48,7 +48,8 @@ const REMARK_DIFFERENCES = new Set([
 
 // Inputs whose hast differs from remark-rehype's, though their mdast is the same.
 const REMARK_HAST_DIFFERENCES = new Set([
-	// Spaces at the start of a link after a break stay, as in `toHtml`. remark-rehype removes them. Both render the same.
+	// Spaces at the start of a link after a break stay, as in `markdownToHtml`. remark-rehype removes them. Both render
+	// the same.
 	JSON.stringify(AFTER_BREAKS),
 ]);
 
@@ -61,13 +62,13 @@ const keyOrder = (tree: unknown) =>
 			: value,
 	);
 
-test('toMdast and toHast match remark on fixtures and spec examples, positions included', () => {
+test('markdownToMdast and markdownToHast match remark on fixtures and spec examples, positions included', () => {
 	// remark without remark-frontmatter, which isn't a dev dependency.
 	const options = { frontmatter: false };
 
 	for (const { name, markdown } of inputs) {
 		const mdast = parser.parse(markdown);
-		const tree = toMdast(markdown, options);
+		const tree = markdownToMdast(markdown, options);
 
 		if (REMARK_DIFFERENCES.has(name)) {
 			expect(plain(tree), name + ': listed in REMARK_DIFFERENCES').not.toStrictEqual(plain(mdast));
@@ -77,7 +78,7 @@ test('toMdast and toHast match remark on fixtures and spec examples, positions i
 		expect(plain(tree), name + ': mdast').toStrictEqual(plain(mdast));
 		expect(keyOrder(tree), name + ': key order').toBe(keyOrder(mdast));
 
-		const hast = plain(toHast(markdown, options));
+		const hast = plain(markdownToHast(markdown, options));
 		const remarkHast = plain(toRemarkHast.runSync(mdast));
 
 		if (REMARK_HAST_DIFFERENCES.has(name)) {
@@ -93,15 +94,17 @@ test.each(fixtures)(
 	({ markdown }) => {
 		const crlf = markdown.replaceAll('\n', '\r\n');
 
-		expect(toMdast(crlf, { position: false })).toStrictEqual(toMdast(markdown, { position: false }));
-		expect(toMarkdown(crlf)).toBe(toMarkdown(markdown));
+		expect(markdownToMdast(crlf, { position: false })).toStrictEqual(
+			markdownToMdast(markdown, { position: false }),
+		);
+		expect(markdownToMarkdown(crlf)).toBe(markdownToMarkdown(markdown));
 	},
 );
 
 test('blocks end at their last line with content, and quotes also cover bare `>` lines', () => {
 	// The source of the first node of `type`.
 	const source = (markdown: string, type: string) => {
-		const nodes = [...toMdast(markdown).children];
+		const nodes = [...markdownToMdast(markdown).children];
 
 		for (const node of nodes) {
 			if (node.type === type) {
@@ -145,7 +148,7 @@ test('nodes are inside their parents and after their siblings', () => {
 	const pairs = lines.flatMap((first) => lines.map((second) => first + '\n' + second));
 
 	for (const markdown of pairs.flatMap((pair) => lines.map((line) => pair + '\n' + line))) {
-		const nodes: MdastNode[] = [toMdast(markdown)];
+		const nodes: MdastNode[] = [markdownToMdast(markdown)];
 
 		for (const { position, children = [] } of nodes) {
 			const offsets = [
@@ -160,8 +163,8 @@ test('nodes are inside their parents and after their siblings', () => {
 	}
 });
 
-test('toMdast can leave out positions and GFM', () => {
-	const tree = toMdast('a ~~b~~ www.example.com', { position: false, gfm: false });
+test('markdownToMdast can leave out positions and GFM', () => {
+	const tree = markdownToMdast('a ~~b~~ www.example.com', { position: false, gfm: false });
 
 	expect(plain(tree)).toStrictEqual({
 		type: 'root',
@@ -171,9 +174,9 @@ test('toMdast can leave out positions and GFM', () => {
 
 test('the plugin path renders the same HTML as the direct path', () => {
 	for (const { name, markdown } of inputs) {
-		expect(toHtml(markdown, { plugins: [noop] }), name).toBe(toHtml(markdown));
-		expect(toHtml(markdown, { gfm: false, tagFilter: true, plugins: [noop] }), name).toBe(
-			toHtml(markdown, { gfm: false, tagFilter: true }),
+		expect(markdownToHtml(markdown, { plugins: [noop] }), name).toBe(markdownToHtml(markdown));
+		expect(markdownToHtml(markdown, { gfm: false, tagFilter: true, plugins: [noop] }), name).toBe(
+			markdownToHtml(markdown, { gfm: false, tagFilter: true }),
 		);
 	}
 });
@@ -194,58 +197,60 @@ test("plugins without inline visitors render the same HTML, building inline node
 			}
 		},
 	};
-	// `toHtml` with plugins parses like this: paragraphs start unbuilt.
+	// `markdownToHtml` with plugins parses like this: paragraphs start unbuilt.
 	const { tree } = parse('a *b*', undefined, false, true);
 
 	expect(tree.kind(2)).toBe(arena.PARAGRAPH);
 	expect(tree.pending(2)).not.toBe(0);
 
 	for (const { name, markdown } of inputs) {
-		const html = toHtml(markdown);
+		const html = markdownToHtml(markdown);
 
-		expect(toHtml(markdown, { plugins: [blocks] }), name).toBe(html);
-		expect(toHtml(markdown, { plugins: [some] }), name).toBe(html);
+		expect(markdownToHtml(markdown, { plugins: [blocks] }), name).toBe(html);
+		expect(markdownToHtml(markdown, { plugins: [some] }), name).toBe(html);
 	}
 });
 
 test('unbuilt inline content follows edits to definitions and items, and builds for copies and text content', () => {
 	const markdown = '[a] *b*\n\n[a]: /x\n';
 
-	expect(toHtml(markdown, { plugins: [set('definition', 'url', '/y')] })).toBe(
+	expect(markdownToHtml(markdown, { plugins: [set('definition', 'url', '/y')] })).toBe(
 		'<p><a href="/y">a</a> <em>b</em></p>\n',
 	);
-	expect(toHtml(markdown, { plugins: [edit('definition', (node, ctx) => ctx.remove(node))] })).toBe(
+	expect(markdownToHtml(markdown, { plugins: [edit('definition', (node, ctx) => ctx.remove(node))] })).toBe(
 		'<p>a <em>b</em></p>\n',
 	);
 
 	// A removed footnote definition takes its references with it.
 	const removeNote = edit('footnoteDefinition', (node, ctx) => ctx.remove(node));
 
-	expect(toHtml('x[^1]\n\n[^1]: n\n', { plugins: [removeNote] })).toBe('<p>x</p>\n');
-	expect(JSON.stringify(toHast('x[^1]\n\n[^1]: n\n', { plugins: [removeNote] }))).not.toContain('user-content');
-	expect(toHtml('- b *c*\n', { plugins: [set('listItem', 'checked', true)] })).toBe(
+	expect(markdownToHtml('x[^1]\n\n[^1]: n\n', { plugins: [removeNote] })).toBe('<p>x</p>\n');
+	expect(JSON.stringify(markdownToHast('x[^1]\n\n[^1]: n\n', { plugins: [removeNote] }))).not.toContain(
+		'user-content',
+	);
+	expect(markdownToHtml('- b *c*\n', { plugins: [set('listItem', 'checked', true)] })).toBe(
 		'<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" checked disabled> b <em>c</em></li>\n</ul>\n',
 	);
 
 	const copy = edit('heading', (node, ctx) => ctx.insertAfter(node, ctx.parent(node)!.children[1]));
 
-	expect(toHtml('# a *b*\n\nc `d`\n', { plugins: [copy] })).toBe(
+	expect(markdownToHtml('# a *b*\n\nc `d`\n', { plugins: [copy] })).toBe(
 		'<h1>a <em>b</em></h1>\n<p>c <code>d</code></p>\n<p>c <code>d</code></p>\n',
 	);
 
 	const id = edit('heading', (node, ctx) => ctx.setAttribute(node, 'id', ctx.textContent(node)));
 
-	expect(toHtml('# a *b*\n', { plugins: [id] })).toBe('<h1 id="a b">a <em>b</em></h1>\n');
+	expect(markdownToHtml('# a *b*\n', { plugins: [id] })).toBe('<h1 id="a b">a <em>b</em></h1>\n');
 });
 
-test('a visitor can call toHtml with plugins without affecting its own document', () => {
+test('a visitor can call markdownToHtml with plugins without affecting its own document', () => {
 	const nested = edit('heading', (node, ctx) =>
-		ctx.setAttribute(node, 'title', toHtml('*x* y\n\nz', { plugins: [noop] })),
+		ctx.setAttribute(node, 'title', markdownToHtml('*x* y\n\nz', { plugins: [noop] })),
 	);
 
 	// The first call leaves its node storage for the next one to reuse; the nested call must not take it as well.
 	for (let i = 0; i < 2; i++) {
-		expect(toHtml('# a *b*\n\nc `d`\n', { plugins: [nested] })).toBe(
+		expect(markdownToHtml('# a *b*\n\nc `d`\n', { plugins: [nested] })).toBe(
 			'<h1 title="&lt;p&gt;&lt;em&gt;x&lt;/em&gt; y&lt;/p&gt;\n&lt;p&gt;z&lt;/p&gt;\n">a <em>b</em></h1>\n<p>c <code>d</code></p>\n',
 		);
 	}
@@ -256,25 +261,25 @@ test('a visitor can call the plugin-free functions, also before it throws', () =
 	const html = '<h1>a</h1>\n<ul>\n<li>b</li>\n</ul>\n';
 	let fail = false;
 	const nested = edit('heading', () => {
-		toHtml('> x\n\n```\ny\n```\n');
-		toMdast('1. x\n\n| y |\n| - |\n');
+		markdownToHtml('> x\n\n```\ny\n```\n');
+		markdownToMdast('1. x\n\n| y |\n| - |\n');
 
 		if (fail) {
 			throw new Error('stop');
 		}
 	});
 
-	expect(toHtml(markdown, { plugins: [nested] })).toBe(html);
+	expect(markdownToHtml(markdown, { plugins: [nested] })).toBe(html);
 	fail = true;
-	expect(() => toHtml(markdown, { plugins: [nested] })).toThrow('stop');
-	expect(toHtml(markdown)).toBe(html);
-	expect(toHtml(markdown, { plugins: [edit('heading', () => {})] })).toBe(html);
+	expect(() => markdownToHtml(markdown, { plugins: [nested] })).toThrow('stop');
+	expect(markdownToHtml(markdown)).toBe(html);
+	expect(markdownToHtml(markdown, { plugins: [edit('heading', () => {})] })).toBe(html);
 });
 
 test('the context has only its documented members', () => {
 	let keys: string[] = [];
 
-	toHtml('a', { plugins: [edit('paragraph', (_node, ctx) => (keys = Object.keys(ctx)))] });
+	markdownToHtml('a', { plugins: [edit('paragraph', (_node, ctx) => (keys = Object.keys(ctx)))] });
 	expect(keys.sort()).toStrictEqual(
 		[
 			'append',
@@ -308,7 +313,7 @@ test.each<[string, Type, string, string]>([
 		ctx.prepend(node, { type: 'html', value: 'X' });
 	});
 
-	expect(toHtml(markdown, { plugins: [plugin] })).toBe(html);
+	expect(markdownToHtml(markdown, { plugins: [plugin] })).toBe(html);
 });
 
 test('ctx.append adds rows to a table and visits them in the next pass', () => {
@@ -317,17 +322,17 @@ test('ctx.append adds rows to a table and visits them in the next pass', () => {
 	const append = edit('table', (node, ctx) => ctx.append(node, row));
 	const read = edit('tableCell', (node, ctx) => void cells.push(ctx.textContent(node)));
 
-	expect(toHtml('| a |\n| - |', { plugins: [append] })).toBe(
+	expect(markdownToHtml('| a |\n| - |', { plugins: [append] })).toBe(
 		'<table>\n<thead>\n<tr>\n<th>a</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>b</td>\n</tr>\n</tbody>\n</table>\n',
 	);
-	toHtml('| a |\n| - |', { plugins: [append, read] });
+	markdownToHtml('| a |\n| - |', { plugins: [append, read] });
 	expect(cells).toStrictEqual(['a', 'b']);
 });
 
 test('ctx.append throws for nodes that have no children', () => {
 	const append = edit('image', (node, ctx) => ctx.append(node, 'x'));
 
-	expect(() => toHtml('![a](u)', { plugins: [append] })).toThrow("an image node can't have children");
+	expect(() => markdownToHtml('![a](u)', { plugins: [append] })).toThrow("an image node can't have children");
 });
 
 test.each<[Type, string, string]>([
@@ -338,13 +343,15 @@ test.each<[Type, string, string]>([
 ])('ctx.set changes the element of a %s with hName', (type, markdown, html) => {
 	const plugins = [set(type, 'hName', 'x-y')];
 
-	expect(toHtml(markdown, { plugins })).toBe(html);
-	expect(JSON.stringify(toHast(markdown, { plugins }))).toContain('"tagName":"x-y"');
+	expect(markdownToHtml(markdown, { plugins })).toBe(html);
+	expect(JSON.stringify(markdownToHast(markdown, { plugins }))).toContain('"tagName":"x-y"');
 });
 
 test('ctx.set rejects hName for nodes without an element and for invalid tag names', () => {
-	expect(() => toHtml('a', { plugins: [set('text', 'hName', 'b')] })).toThrow("`hName` can't be set on a text node");
-	expect(() => toHtml('a', { plugins: [set('paragraph', 'hName', 'b onclick=x')] })).toThrow(
+	expect(() => markdownToHtml('a', { plugins: [set('text', 'hName', 'b')] })).toThrow(
+		"`hName` can't be set on a text node",
+	);
+	expect(() => markdownToHtml('a', { plugins: [set('paragraph', 'hName', 'b onclick=x')] })).toThrow(
 		'must be an HTML tag name',
 	);
 });
@@ -366,7 +373,7 @@ test('a view has its current fields and data after each edit', () => {
 		expect(() => Object.assign(node.data!.hProperties!, { id: 'a' })).toThrow(TypeError);
 	});
 
-	toHtml('![a](/u)', { plugins: [plugin] });
+	markdownToHtml('![a](/u)', { plugins: [plugin] });
 	expect(seen).toStrictEqual([
 		['/u', null, 'a', undefined],
 		['/u', 't', 'b', { hProperties: { className: ['x', 'y'] } }],
@@ -384,7 +391,7 @@ test('ctx.getAttribute returns frozen arrays, which ctx.setAttribute takes', () 
 		ctx.setAttribute(node, 'class', [...value, 'c']);
 	});
 
-	expect(toHtml('# h', { plugins: [plugin] })).toBe('<h1 class="a c">h</h1>\n');
+	expect(markdownToHtml('# h', { plugins: [plugin] })).toBe('<h1 class="a c">h</h1>\n');
 });
 
 test('ctx.getAttribute checks its arguments when no node has attributes', () => {
@@ -393,9 +400,9 @@ test('ctx.getAttribute checks its arguments when no node has attributes', () => 
 		ctx.getAttribute(node, 'id');
 	});
 
-	expect(() => toHtml('# h', { plugins: [removed] })).toThrow('was removed or replaced');
+	expect(() => markdownToHtml('# h', { plugins: [removed] })).toThrow('was removed or replaced');
 	expect(() =>
-		toHtml('# h', { plugins: [edit('heading', (node, ctx) => void ctx.getAttribute(node, 'a b'))] }),
+		markdownToHtml('# h', { plugins: [edit('heading', (node, ctx) => void ctx.getAttribute(node, 'a b'))] }),
 	).toThrow('must be valid HTML attribute names');
 });
 
@@ -411,7 +418,7 @@ test('ctx.getAttribute returns what plugins set, by either name', () => {
 		seen.push(read());
 	});
 
-	toHtml('[a](u)', { plugins: [plugin] });
+	markdownToHtml('[a](u)', { plugins: [plugin] });
 	expect(seen).toStrictEqual([
 		[undefined, undefined, undefined],
 		[false, 'true', ['a', 'b']],
@@ -428,7 +435,7 @@ describe('ctx.definition', () => {
 			imageReference: (node, ctx) => void found.push(ctx.definition(node)?.url),
 		};
 
-		toHtml(markdown, { plugins: [find] });
+		markdownToHtml(markdown, { plugins: [find] });
 
 		return found;
 	};
@@ -464,25 +471,25 @@ describe('ctx.definition', () => {
 		};
 		const link = '<p><a href="/2" title="t">a</a></p>\n';
 
-		expect(toHtml('[a]\n\n[a]: /1\n\n[a]', { plugins: [plugin] })).toBe(link + link);
+		expect(markdownToHtml('[a]\n\n[a]: /1\n\n[a]', { plugins: [plugin] })).toBe(link + link);
 	});
 
 	test('throws for other nodes', () => {
 		const plugin = edit('link', (node, ctx) => void ctx.definition(node as never));
 
-		expect(() => toHtml('[a](u)', { plugins: [plugin] })).toThrow('a link node has no definition');
+		expect(() => markdownToHtml('[a](u)', { plugins: [plugin] })).toThrow('a link node has no definition');
 	});
 });
 
 test('a table that no plugin reads renders the same, with what plugins changed', () => {
 	const markdown = '| a | `b` [^1] |\n| :- | - |\n| [x] \\| y |\n| 1 | 2 | 3 |\n\n[x]: /u\n\n[^1]: n';
-	const html = toHtml(markdown);
+	const html = markdownToHtml(markdown);
 
-	expect(toHtml(markdown, { plugins: [edit('code', () => {})] })).toBe(html);
-	expect(toHtml(markdown, { plugins: [edit('table', (node, ctx) => ctx.setAttribute(node, 'id', 't'))] })).toBe(
-		html.replace('<table>', '<table id="t">'),
-	);
-	expect(toHtml(markdown, { plugins: [set('definition', 'url', '/v')] })).toBe(html.replace('/u', '/v'));
+	expect(markdownToHtml(markdown, { plugins: [edit('code', () => {})] })).toBe(html);
+	expect(
+		markdownToHtml(markdown, { plugins: [edit('table', (node, ctx) => ctx.setAttribute(node, 'id', 't'))] }),
+	).toBe(html.replace('<table>', '<table id="t">'));
+	expect(markdownToHtml(markdown, { plugins: [set('definition', 'url', '/v')] })).toBe(html.replace('/u', '/v'));
 });
 
 test('the plugin path keeps multi-line reference labels with any line ending', () => {
@@ -490,12 +497,12 @@ test('the plugin path keeps multi-line reference labels with any line ending', (
 		const markdown = `[x][a${eol}b]${eol}${eol}[a${eol}b]: /url`;
 
 		expect(renderBoth(markdown)).toBe('<p><a href="/url">x</a></p>\n');
-		expect(toMdast(markdown).children[1].identifier).toBe('a b');
+		expect(markdownToMdast(markdown).children[1].identifier).toBe('a b');
 
 		// In a quote, the label drops the next line's `> `. Removing another definition makes the HTML path reindex labels.
 		const quoted = `> [a${eol}> b]: /url${eol}${eol}[x][a b]${eol}${eol}[c]: /c`;
 
-		expect(toMdast(quoted).children[0].children![0]).toMatchObject({ identifier: 'a b', label: 'a\nb' });
+		expect(markdownToMdast(quoted).children[0].children![0]).toMatchObject({ identifier: 'a b', label: 'a\nb' });
 
 		const reindex = edit('definition', (node, ctx) => {
 			if (node.identifier === 'c') {
@@ -503,13 +510,13 @@ test('the plugin path keeps multi-line reference labels with any line ending', (
 			}
 		});
 
-		expect(toHtml(quoted, { plugins: [reindex] })).toBe(
+		expect(markdownToHtml(quoted, { plugins: [reindex] })).toBe(
 			'<blockquote>\n</blockquote>\n<p><a href="/url">x</a></p>\n',
 		);
 	}
 });
 
-test('toHast keeps the place of a link title that a plugin replaces among the properties', () => {
+test('markdownToHast keeps the place of a link title that a plugin replaces among the properties', () => {
 	const plugin: Plugin = {
 		name: 'attributes',
 		link(node, ctx) {
@@ -517,28 +524,29 @@ test('toHast keeps the place of a link title that a plugin replaces among the pr
 			ctx.setAttribute(node, 'title', 'T');
 		},
 	};
-	const link = (toHast('[a](/u "t")', { plugins: [plugin] }).children[0] as { children: HastNode[] }).children[0];
+	const link = (markdownToHast('[a](/u "t")', { plugins: [plugin] }).children[0] as { children: HastNode[] })
+		.children[0];
 
 	expect(link.properties).toStrictEqual({ href: '/u', title: 'T', id: 'i' });
 	expect(Object.keys(link.properties!)).toStrictEqual(['href', 'title', 'id']);
 });
 
-test('toHast handles wide documents', () => {
+test('markdownToHast handles wide documents', () => {
 	const items = Array.from({ length: 200_000 }, () => '*a*').join(' ');
 
-	expect((toHast('- ' + items, { position: false }).children[0] as { type: string }).type).toBe('element');
+	expect((markdownToHast('- ' + items, { position: false }).children[0] as { type: string }).type).toBe('element');
 
 	// Distinct footnotes, as one with 200,000 back-references would make a tree past the size limit.
 	const labels = Array.from({ length: 50_000 }, (_, i) => `[^${i}]`);
 	const references = labels.join(' ') + '\n\n' + labels.map((label) => label + ': note').join('\n\n');
 
-	expect(toHast(references, { position: false }).children.length).toBe(3);
+	expect(markdownToHast(references, { position: false }).children.length).toBe(3);
 }, 60_000);
 
 test('visitors see mdast fields, parents and text content', () => {
 	const seen: string[] = [];
 
-	toHtml('# Title *x*\n\n- [x] [a](/u "t")\n\n```js meta\ncode\n```', {
+	markdownToHtml('# Title *x*\n\n- [x] [a](/u "t")\n\n```js meta\ncode\n```', {
 		plugins: [
 			{
 				name: 'record',
@@ -568,7 +576,7 @@ test('visitors see mdast fields, parents and text content', () => {
 test('descendants yields the nodes under a node in document order, or those of one type', () => {
 	const seen: string[] = [];
 
-	toHtml('# A *b*\n\n> - [c](/u)\n\n![d *f*](/i)\n\n[e]: /v', {
+	markdownToHtml('# A *b*\n\n> - [c](/u)\n\n![d *f*](/i)\n\n[e]: /v', {
 		plugins: [
 			{
 				name: 'walk',
@@ -616,7 +624,7 @@ test('descendants builds inline content to find inline nodes when nothing built 
 			},
 		};
 
-		toHtml('a [b](/u) <i>\n\n<div>', { plugins: [walk] });
+		markdownToHtml('a [b](/u) <i>\n\n<div>', { plugins: [walk] });
 
 		return seen;
 	};
@@ -655,7 +663,7 @@ test('descendants skips nodes removed before their turn and leaves out nodes ins
 		},
 	};
 
-	expect(toHtml('a\n\n> q\n\nb\n\nc\n\n- d\n- e', { plugins: [removeQuote, walk] })).toBe(
+	expect(markdownToHtml('a\n\n> q\n\nb\n\nc\n\n- d\n- e', { plugins: [removeQuote, walk] })).toBe(
 		'<p>a</p>\n<p>a2</p>\n<p>c</p>\n<p>c2</p>\n',
 	);
 	// `b` was removed by `a`, and `d` and `e` with their list by `c`.
@@ -663,11 +671,11 @@ test('descendants skips nodes removed before their turn and leaves out nodes ins
 });
 
 test('code info strings are decoded before they are split into lang and meta, like GitHub', () => {
-	const code = (markdown: string) => toMdast(markdown, { position: false }).children[0];
+	const code = (markdown: string) => markdownToMdast(markdown, { position: false }).children[0];
 
 	expect(code('```a&#x20;b m\nx\n```')).toStrictEqual({ type: 'code', lang: 'a', meta: 'b m', value: 'x' });
-	expect(toHtml('```a&#x20;b m\nx\n```')).toBe('<pre><code class="language-a">x\n</code></pre>\n');
-	expect(toHast('```a&#x20;b m\nx\n```', { position: false }).children[0].children![0].data).toStrictEqual({
+	expect(markdownToHtml('```a&#x20;b m\nx\n```')).toBe('<pre><code class="language-a">x\n</code></pre>\n');
+	expect(markdownToHast('```a&#x20;b m\nx\n```', { position: false }).children[0].children![0].data).toStrictEqual({
 		meta: 'b m',
 	});
 	// As in remark, the meta keeps trailing whitespace and is decoded.
@@ -680,15 +688,15 @@ test('code info strings are decoded before they are split into lang and meta, li
 	expect(code('```  js  m\\* &amp; \nx\n```')).toStrictEqual({ type: 'code', lang: 'js', meta: 'm* & ', value: 'x' });
 	// Like GitHub, decoded whitespace at the start is skipped.
 	expect(code('``` &#32;a b\nx\n```')).toStrictEqual({ type: 'code', lang: 'a', meta: 'b', value: 'x' });
-	expect(toHtml('``` &#32;a b\nx\n```')).toBe('<pre><code class="language-a">x\n</code></pre>\n');
+	expect(markdownToHtml('``` &#32;a b\nx\n```')).toBe('<pre><code class="language-a">x\n</code></pre>\n');
 
 	// Like remark-rehype, any whitespace ends the class (GitHub ends it only at ASCII whitespace).
 	const nbsp = '```a\u00a0b\nx\n```';
 	const lang = edit('code', (node, ctx) => ctx.set(node, 'lang', 'a\u2003b'));
 
-	expect(toHtml(nbsp)).toBe('<pre><code class="language-a">x\n</code></pre>\n');
-	expect(toHtml('```\nx\n```', { plugins: [lang] })).toBe('<pre><code class="language-a">x\n</code></pre>\n');
-	expect(toHast(nbsp).children[0].children![0].properties).toStrictEqual({ className: ['language-a'] });
+	expect(markdownToHtml(nbsp)).toBe('<pre><code class="language-a">x\n</code></pre>\n');
+	expect(markdownToHtml('```\nx\n```', { plugins: [lang] })).toBe('<pre><code class="language-a">x\n</code></pre>\n');
+	expect(markdownToHast(nbsp).children[0].children![0].properties).toStrictEqual({ className: ['language-a'] });
 });
 
 test('plugins set the language and meta of code', () => {
@@ -700,8 +708,10 @@ test('plugins set the language and meta of code', () => {
 		},
 	};
 
-	expect(toHtml('```js x\na\n```', { plugins: [plugin] })).toBe('<pre><code class="language-ts">a\n</code></pre>\n');
-	expect(toMdast('```js x\na\n```', { plugins: [plugin], position: false }).children[0]).toStrictEqual({
+	expect(markdownToHtml('```js x\na\n```', { plugins: [plugin] })).toBe(
+		'<pre><code class="language-ts">a\n</code></pre>\n',
+	);
+	expect(markdownToMdast('```js x\na\n```', { plugins: [plugin], position: false }).children[0]).toStrictEqual({
 		type: 'code',
 		lang: 'ts',
 		meta: null,
@@ -727,7 +737,7 @@ test("views show fields set earlier, and an align array that plugins can't chang
 		{ name: 'read', code: (node) => void seen.push(node.lang) },
 	];
 
-	toHtml('```js\na long code value\n```\n\n| a |\n| - |', { plugins });
+	markdownToHtml('```js\na long code value\n```\n\n| a |\n| - |', { plugins });
 	expect(seen).toStrictEqual(['js', 'a long code value', 'ts', 'a long code value', 'ts', [null]]);
 });
 
@@ -765,7 +775,7 @@ test("views show their children after each edit, and arrays read before it don't
 		}
 	};
 
-	toHtml('a *b*\n\n- x\n- y', { plugins: [{ name: 'edit', before }] });
+	markdownToHtml('a *b*\n\n- x\n- y', { plugins: [{ name: 'edit', before }] });
 });
 
 test('plugins replace, remove and insert nodes, set fields and attributes', () => {
@@ -789,7 +799,7 @@ test('plugins replace, remove and insert nodes, set fields and attributes', () =
 		},
 	};
 
-	expect(toHtml('# Hello\n\n*a* `b` [c](/d)\n\n***', { plugins: [plugin] })).toBe(
+	expect(markdownToHtml('# Hello\n\n*a* `b` [c](/d)\n\n***', { plugins: [plugin] })).toBe(
 		'<h1 id="hello">Hello</h1>\n<p><strong>a</strong>  <a href="https://example.com/d">c</a> (external)</p>\n<p>end</p>\n<hr />\n',
 	);
 });
@@ -808,12 +818,12 @@ test('setAttribute and hProperties use HTML names and can remove built-in attrib
 		},
 	};
 
-	expect(toHtml('[a](/old "t")', { plugins: [plugin] })).toBe(
+	expect(markdownToHtml('[a](/old "t")', { plugins: [plugin] })).toBe(
 		'<p><a href="/new">a</a><em class="x y" data-foo-bar="1" hidden>e</em></p>\n',
 	);
-	expect(toHtml('[a](/u "t")', { plugins: [edit('link', (node, ctx) => ctx.setAttribute(node, 'id', 'x'))] })).toBe(
-		'<p><a href="/u" title="t" id="x">a</a></p>\n',
-	);
+	expect(
+		markdownToHtml('[a](/u "t")', { plugins: [edit('link', (node, ctx) => ctx.setAttribute(node, 'id', 'x'))] }),
+	).toBe('<p><a href="/u" title="t" id="x">a</a></p>\n');
 });
 
 test('hProperties of inserted links and images replace their URL and title instead of repeating them', () => {
@@ -831,7 +841,7 @@ test('hProperties of inserted links and images replace their URL and title inste
 		}
 	});
 
-	expect(toHtml('p', { plugins: [plugin] })).toBe(
+	expect(markdownToHtml('p', { plugins: [plugin] })).toBe(
 		'<p><a href="/b" title="u">x</a><img alt="i" src="/d" title="u" /></p>\n',
 	);
 });
@@ -871,7 +881,7 @@ test("setAttribute keeps hast names that don't follow from the HTML name as give
 		},
 	};
 
-	expect(toHtml('a', { plugins: [names] })).toBe(
+	expect(markdownToHtml('a', { plugins: [names] })).toBe(
 		'<p constructor="x" aria-describedby="y" data-foo-bar="z" for="f" tabindex="2" aria-labelledby="l" aria-hidden="h" xlink:href="/x">a</p>\n',
 	);
 });
@@ -883,7 +893,7 @@ test('setAttribute gives HTML names their hast property name', () => {
 		ctx.setAttribute(node, 'http-equiv', 'h');
 	});
 
-	expect(plain(toHast('a', { plugins: [names], position: false }).children[0])).toStrictEqual({
+	expect(plain(markdownToHast('a', { plugins: [names], position: false }).children[0])).toStrictEqual({
 		type: 'element',
 		tagName: 'p',
 		properties: { className: ['x', 'y'], htmlFor: 'f', httpEquiv: 'h' },
@@ -896,11 +906,13 @@ test('a built-in class (the code language) can be replaced or removed, in HTML a
 		edit('code', (node, ctx) => ctx.setAttribute(node, 'className', value));
 	const code = '```js\nx\n```';
 	const codeProperties = (value: string[] | false) =>
-		toHast(code, { plugins: [className(value)] }).children[0].children![0].properties;
+		markdownToHast(code, { plugins: [className(value)] }).children[0].children![0].properties;
 
-	expect(toHtml(code, { plugins: [className(['a', 'b'])] })).toBe('<pre><code class="a b">x\n</code></pre>\n');
+	expect(markdownToHtml(code, { plugins: [className(['a', 'b'])] })).toBe(
+		'<pre><code class="a b">x\n</code></pre>\n',
+	);
 	expect(codeProperties(['a', 'b'])).toStrictEqual({ className: ['a', 'b'] });
-	expect(toHtml(code, { plugins: [className(false)] })).toBe('<pre><code>x\n</code></pre>\n');
+	expect(markdownToHtml(code, { plugins: [className(false)] })).toBe('<pre><code>x\n</code></pre>\n');
 	expect(codeProperties(false)).toStrictEqual({ className: false });
 });
 
@@ -912,13 +924,13 @@ test.each<[Type, string, string, string, string]>([
 	['tableCell', 'align', '| a |\n| :- |', '<th align="x">', '<th>'],
 ])('the built-in %s attribute %s can be replaced or removed', (type, name, markdown, replaced, removed) => {
 	const render = (value: string | false) =>
-		toHtml(markdown, { plugins: [edit(type, (node, ctx) => ctx.setAttribute(node, name, value))] });
+		markdownToHtml(markdown, { plugins: [edit(type, (node, ctx) => ctx.setAttribute(node, name, value))] });
 
 	expect(render('x')).toContain(replaced);
 	expect(render(false)).toContain(removed);
 });
 
-test('plugins change toMdast and toHast output too', () => {
+test('plugins change markdownToMdast and markdownToHast output too', () => {
 	const plugin: Plugin = {
 		name: 'upper',
 		text(node, ctx) {
@@ -926,7 +938,7 @@ test('plugins change toMdast and toHast output too', () => {
 		},
 	};
 
-	expect(plain(toMdast('a *b*', { plugins: [plugin], position: false }))).toStrictEqual({
+	expect(plain(markdownToMdast('a *b*', { plugins: [plugin], position: false }))).toStrictEqual({
 		type: 'root',
 		children: [
 			{
@@ -941,7 +953,7 @@ test('plugins change toMdast and toHast output too', () => {
 
 	const id = edit('heading', (node, ctx) => ctx.setAttribute(node, 'id', 'x'));
 
-	expect(plain(toHast('# a', { plugins: [id], position: false })).children[0]).toStrictEqual({
+	expect(plain(markdownToHast('# a', { plugins: [id], position: false })).children[0]).toStrictEqual({
 		type: 'element',
 		tagName: 'h1',
 		properties: { id: 'x' },
@@ -958,26 +970,28 @@ test('an inserted ordered list without start keeps start: null and renders from 
 	const list = { type: 'list', ordered: true, start: null, spread: false, children: [item] } as Content;
 	const insert = edit('heading', (node, ctx) => ctx.insertAfter(node, list));
 
-	expect(toMdast('# a', { plugins: [insert] }).children[1]).toMatchObject({ ordered: true, start: null });
-	expect(toHtml('# a', { plugins: [insert] })).toBe('<h1>a</h1>\n<ol>\n<li>x</li>\n</ol>\n');
+	expect(markdownToMdast('# a', { plugins: [insert] }).children[1]).toMatchObject({ ordered: true, start: null });
+	expect(markdownToHtml('# a', { plugins: [insert] })).toBe('<h1>a</h1>\n<ol>\n<li>x</li>\n</ol>\n');
 
 	// In a tight item, a list starting at 1 follows a paragraph without a blank line.
 	const nest = edit('paragraph', (node, ctx) => ctx.textContent(node) === 'a' && ctx.insertAfter(node, list));
 
-	expect(toMarkdown('- a\n', { plugins: [nest] })).toBe('* a\n  1. x\n');
+	expect(markdownToMarkdown('- a\n', { plugins: [nest] })).toBe('* a\n  1. x\n');
 });
 
 test("setting an ordered list's start to null reads back as null and renders from 1", () => {
-	expect(toMdast('3. a', { plugins: [set('list', 'start', null)] }).children[0]).toMatchObject({ start: null });
-	expect(toHtml('3. a', { plugins: [set('list', 'start', null)] })).toBe('<ol>\n<li>a</li>\n</ol>\n');
+	expect(markdownToMdast('3. a', { plugins: [set('list', 'start', null)] }).children[0]).toMatchObject({
+		start: null,
+	});
+	expect(markdownToHtml('3. a', { plugins: [set('list', 'start', null)] })).toBe('<ol>\n<li>a</li>\n</ol>\n');
 });
 
 test("setting an ordered list's start to a negative number writes 1 in Markdown, which can interrupt a paragraph", () => {
-	expect(toMarkdown('1. a', { plugins: [set('list', 'start', -1)] })).toBe('1. a\n');
+	expect(markdownToMarkdown('1. a', { plugins: [set('list', 'start', -1)] })).toBe('1. a\n');
 
 	const negative: Plugin = { name: 'negative', list: (node, ctx) => node.ordered && ctx.set(node, 'start', -1) };
 
-	expect(toMarkdown('- a\n  1. b', { plugins: [negative] })).toBe('* a\n  1. b\n');
+	expect(markdownToMarkdown('- a\n  1. b', { plugins: [negative] })).toBe('* a\n  1. b\n');
 });
 
 test('inserted references match definitions by identifier and keep their label as given', () => {
@@ -997,8 +1011,8 @@ test('inserted references match definitions by identifier and keep their label a
 	// The identifier and label of the definition `[a\*b]`.
 	const plugins = [reference('a\\*b', 'a*b')];
 
-	expect(toHtml('[a\\*b]: /u\n\np', { plugins })).toBe('<p><a href="/u">t</a></p>\n');
-	expect(plain(toHast('[a\\*b]: /u\n\np', { plugins, position: false }).children[0])).toStrictEqual({
+	expect(markdownToHtml('[a\\*b]: /u\n\np', { plugins })).toBe('<p><a href="/u">t</a></p>\n');
+	expect(plain(markdownToHast('[a\\*b]: /u\n\np', { plugins, position: false }).children[0])).toStrictEqual({
 		type: 'element',
 		tagName: 'p',
 		properties: {},
@@ -1007,7 +1021,7 @@ test('inserted references match definitions by identifier and keep their label a
 		],
 	});
 	expect(
-		toMdast('p', { plugins: [reference('x', '&#42;')], position: false }).children[0].children![0],
+		markdownToMdast('p', { plugins: [reference('x', '&#42;')], position: false }).children[0].children![0],
 	).toStrictEqual({
 		type: 'linkReference',
 		children: [{ type: 'text', value: 't' }],
@@ -1015,26 +1029,28 @@ test('inserted references match definitions by identifier and keep their label a
 		identifier: 'x',
 		referenceType: 'full',
 	});
-	expect(toMdast('p', { plugins: [reference('x')], position: false }).children[0].children![0]).toStrictEqual({
-		type: 'linkReference',
-		children: [{ type: 'text', value: 't' }],
-		identifier: 'x',
-		referenceType: 'full',
-	});
+	expect(markdownToMdast('p', { plugins: [reference('x')], position: false }).children[0].children![0]).toStrictEqual(
+		{
+			type: 'linkReference',
+			children: [{ type: 'text', value: 't' }],
+			identifier: 'x',
+			referenceType: 'full',
+		},
+	);
 });
 
-test('toHtml works out list looseness from the final items, like remark-rehype', () => {
+test('markdownToHtml works out list looseness from the final items, like remark-rehype', () => {
 	// Removing the only spread item makes the list tight.
 	const remove = edit('listItem', (node, ctx) => ctx.textContent(node).startsWith('b') && ctx.remove(node));
 
-	expect(toHtml('- a\n- b\n\n  c\n', { plugins: [remove] })).toBe('<ul>\n<li>a</li>\n</ul>\n');
+	expect(markdownToHtml('- a\n- b\n\n  c\n', { plugins: [remove] })).toBe('<ul>\n<li>a</li>\n</ul>\n');
 });
 
-// Edits after which `toHtml` differs from remark-rehype: it marks a list as a task list by its items' `checked`, not by
-// their element and class.
+// Edits after which `markdownToHtml` differs from remark-rehype: it marks a list as a task list by its items'
+// `checked`, not by their element and class.
 const TO_HTML_DIFFERENCES = new Set(['hName on a task item', 'task class removed', 'task class as an array']);
 
-test('plugin edits render in toHtml and toHast as remark-rehype renders the edited mdast', () => {
+test('plugin edits render in markdownToHtml and markdownToHast as remark-rehype renders the edited mdast', () => {
 	const text = (value: string) => ({ type: 'text', value });
 	const paragraph = (...children: unknown[]) => ({ type: 'paragraph', children });
 	const item = (checked: boolean | null, children: unknown[], spread?: boolean) => ({
@@ -1153,7 +1169,7 @@ test('plugin edits render in toHtml and toHast as remark-rehype renders the edit
 		{ type: 'root', children: structuredClone([content].flat()) },
 	]);
 
-	// Edits of parsed Markdown, compared with remark-rehype on toMdast's output.
+	// Edits of parsed Markdown, compared with remark-rehype on markdownToMdast's output.
 	cases.push(
 		[
 			'inserted spread item',
@@ -1183,11 +1199,11 @@ test('plugin edits render in toHtml and toHast as remark-rehype renders the edit
 
 	for (const [name, markdown, plugin, mdast] of cases) {
 		const plugins = [plugin];
-		const hast = toRemarkHast.runSync((mdast ?? toMdast(markdown, { plugins, position: false })) as never);
+		const hast = toRemarkHast.runSync((mdast ?? markdownToMdast(markdown, { plugins, position: false })) as never);
 
-		expect(plain(toHast(markdown, { plugins, position: false })), name).toStrictEqual(plain(hast));
+		expect(plain(markdownToHast(markdown, { plugins, position: false })), name).toStrictEqual(plain(hast));
 
-		const html = toHtml(markdown, { plugins }).replaceAll(' />', '>').trimEnd();
+		const html = markdownToHtml(markdown, { plugins }).replaceAll(' />', '>').trimEnd();
 
 		if (TO_HTML_DIFFERENCES.has(name)) {
 			expect(html, name + ': listed in TO_HTML_DIFFERENCES').not.toBe(stringify.stringify(hast as never));
@@ -1197,7 +1213,7 @@ test('plugin edits render in toHtml and toHast as remark-rehype renders the edit
 	}
 });
 
-test('toHast converts table cells outside rows and other nodes in rows like remark-rehype', () => {
+test('markdownToHast converts table cells outside rows and other nodes in rows like remark-rehype', () => {
 	const content = [
 		{ type: 'tableCell', children: [{ type: 'text', value: 'c' }] },
 		{ type: 'table', children: [{ type: 'tableRow', children: [{ type: 'text', value: 't' }] }] },
@@ -1205,9 +1221,9 @@ test('toHast converts table cells outside rows and other nodes in rows like rema
 	];
 	const hast = toRemarkHast.runSync({ type: 'root', children: structuredClone(content) } as never);
 
-	expect(plain(toHast('p', { plugins: [insert(content)], position: false }))).toStrictEqual(plain(hast));
+	expect(plain(markdownToHast('p', { plugins: [insert(content)], position: false }))).toStrictEqual(plain(hast));
 
-	// A first child that isn't a row still closes the head in toHtml.
+	// A first child that isn't a row still closes the head in markdownToHtml.
 	const texts = [
 		{
 			type: 'table',
@@ -1218,28 +1234,32 @@ test('toHast converts table cells outside rows and other nodes in rows like rema
 		},
 	];
 
-	expect(toHtml('p', { plugins: [insert(texts)] })).toContain('<thead>\nx</thead>\n<tbody>\ny</tbody>\n</table>');
+	expect(markdownToHtml('p', { plugins: [insert(texts)] })).toContain(
+		'<thead>\nx</thead>\n<tbody>\ny</tbody>\n</table>',
+	);
 });
 
-test('toHast leaves the position out of a table body that a plugin added a row to', () => {
+test('markdownToHast leaves the position out of a table body that a plugin added a row to', () => {
 	const row = { type: 'tableRow', children: [{ type: 'tableCell', children: ['c'] }] } as Content;
 	const plugin = edit('tableRow', (node, ctx) => {
 		if (ctx.textContent(node) === 'b') {
 			ctx.insertAfter(node, row);
 		}
 	});
-	const table = toHast('| a |\n|---|\n| b |', { plugins: [plugin] }).children[0] as HastNode;
+	const table = markdownToHast('| a |\n|---|\n| b |', { plugins: [plugin] }).children[0] as HastNode;
 
 	expect(table.children!.find((node) => node.tagName === 'tbody')!.position).toBeUndefined();
 });
 
-test('toHast drops spaces and tabs around line endings in text from plugins, like remark-rehype', () => {
+test('markdownToHast drops spaces and tabs around line endings in text from plugins, like remark-rehype', () => {
 	const value = 'a \n b\t\r\n\tc \r d';
 	const paragraph = { type: 'paragraph', children: [{ type: 'text', value }] };
 	const hast = toRemarkHast.runSync({ type: 'root', children: [paragraph] } as never);
 
 	expect(plain(hast)).toMatchObject({ children: [{ children: [{ value: 'a\nb\r\nc\rd' }] }] });
-	expect(plain(toHast('p', { plugins: [set('text', 'value', value)], position: false }))).toStrictEqual(plain(hast));
+	expect(plain(markdownToHast('p', { plugins: [set('text', 'value', value)], position: false }))).toStrictEqual(
+		plain(hast),
+	);
 
 	// Parsed text keeps the CRs and spaces from character references.
 	for (const [markdown, text] of [
@@ -1247,22 +1267,24 @@ test('toHast drops spaces and tabs around line endings in text from plugins, lik
 		['a&#32;&#13;b', 'a\rb'],
 		['a\n&#13; b', 'a\n\rb'],
 	]) {
-		expect(toHast(markdown, { position: false }).children[0], markdown).toMatchObject({
+		expect(markdownToHast(markdown, { position: false }).children[0], markdown).toMatchObject({
 			children: [{ value: text }],
 		});
 	}
 });
 
 test('plugin values keep NUL', () => {
-	expect(toMdast('p', { plugins: [insert({ type: 'code', value: 'a\0b' })] }).children[0].value).toBe('a\0b');
-	expect(toMdast('`x`', { plugins: [set('inlineCode', 'value', 'a\0b')] }).children[0].children![0].value).toBe(
-		'a\0b',
+	expect(markdownToMdast('p', { plugins: [insert({ type: 'code', value: 'a\0b' })] }).children[0].value).toBe('a\0b');
+	expect(
+		markdownToMdast('`x`', { plugins: [set('inlineCode', 'value', 'a\0b')] }).children[0].children![0].value,
+	).toBe('a\0b');
+	expect(markdownToHtml('`x`', { plugins: [set('inlineCode', 'value', 'a\r\nb\rc')] })).toBe(
+		'<p><code>a b c</code></p>\n',
 	);
-	expect(toHtml('`x`', { plugins: [set('inlineCode', 'value', 'a\r\nb\rc')] })).toBe('<p><code>a b c</code></p>\n');
 
 	// Parsed `\r` comes only from character references, which stay.
 	for (const markdown of ['![a&#13;b](/u)', '[a](/u "a&#13;b")', "[a]\n\n[a]: /u 'a&#13;b'"]) {
-		expect(toHtml(markdown, { plugins: [noop] }), markdown).toBe(toHtml(markdown));
+		expect(markdownToHtml(markdown, { plugins: [noop] }), markdown).toBe(markdownToHtml(markdown));
 	}
 });
 
@@ -1272,8 +1294,8 @@ test('references whose definition a plugin removed render as their text', () => 
 		position: false,
 	};
 
-	expect(toHtml('[a] [t][a] ![i][a] ![`<`][]\n\n[a]: /u\n[`<`]: /v', options)).toBe('<p>a t i &lt;</p>\n');
-	expect(plain(toHast('![i][a] [*b*][a]\n\n[a]: /u', options)).children[0].children).toStrictEqual([
+	expect(markdownToHtml('[a] [t][a] ![i][a] ![`<`][]\n\n[a]: /u\n[`<`]: /v', options)).toBe('<p>a t i &lt;</p>\n');
+	expect(plain(markdownToHast('![i][a] [*b*][a]\n\n[a]: /u', options)).children[0].children).toStrictEqual([
 		{ type: 'text', value: 'i' },
 		{ type: 'text', value: ' ' },
 		{ type: 'element', tagName: 'em', properties: {}, children: [{ type: 'text', value: 'b' }] },
@@ -1284,14 +1306,14 @@ test('references whose definition a plugin removed render as their text', () => 
 		ctx.replace(node, { type: 'imageReference', identifier: 'd' } as Content),
 	);
 
-	expect(plain(toHast('p', { plugins: [image], position: false })).children[0]).toMatchObject({
+	expect(plain(markdownToHast('p', { plugins: [image], position: false })).children[0]).toMatchObject({
 		children: [{ type: 'text', value: '' }],
 	});
 });
 
 test('copied views keep their positions, like nodes that remark plugins move', () => {
 	const unwrap = edit('emphasis', (node, ctx) => ctx.replace(node, node.children as NodeView[]));
-	const tree = toMdast('x *a `b`*', { plugins: [unwrap] });
+	const tree = markdownToMdast('x *a `b`*', { plugins: [unwrap] });
 
 	expect(tree.children[0].children!.map((node) => node.position?.start.offset)).toStrictEqual([0, 3, 5]);
 });
@@ -1303,7 +1325,7 @@ test('inserted nodes keep data.hName, and data.hChildren throws', () => {
 		children: [],
 	};
 
-	expect(toMdast('p', { plugins: [insert(content)], position: false }).children[0]).toStrictEqual(content);
+	expect(markdownToMdast('p', { plugins: [insert(content)], position: false }).children[0]).toStrictEqual(content);
 
 	const copy = edit('blockquote', (node, ctx) => {
 		if (ctx.parent(node)!.children.length === 1) {
@@ -1311,20 +1333,20 @@ test('inserted nodes keep data.hName, and data.hChildren throws', () => {
 		}
 	});
 
-	expect(toMdast('p', { plugins: [insert(content), copy], position: false }).children).toStrictEqual([
+	expect(markdownToMdast('p', { plugins: [insert(content), copy], position: false }).children).toStrictEqual([
 		content,
 		content,
 	]);
 	expect(() =>
-		toHtml('p', { plugins: [insert({ type: 'blockquote', data: { hChildren: [] }, children: [] })] }),
+		markdownToHtml('p', { plugins: [insert({ type: 'blockquote', data: { hChildren: [] }, children: [] })] }),
 	).toThrow("picomark: `data.hChildren` isn't supported");
-	expect(() => toHtml('p', { plugins: [insert({ type: 'blockquote', children: [null] } as never)] })).toThrow(
+	expect(() => markdownToHtml('p', { plugins: [insert({ type: 'blockquote', children: [null] } as never)] })).toThrow(
 		'picomark: content must be mdast nodes, node views or strings, got null',
 	);
 	// Like remark-rehype, a null `hChildren` is ignored.
-	expect(toHtml('p', { plugins: [insert({ type: 'blockquote', data: { hChildren: null }, children: [] })] })).toBe(
-		'<blockquote>\n</blockquote>\n',
-	);
+	expect(
+		markdownToHtml('p', { plugins: [insert({ type: 'blockquote', data: { hChildren: null }, children: [] })] }),
+	).toBe('<blockquote>\n</blockquote>\n');
 });
 
 test('inserted nodes are visited in the next pass, and plugins run in order with before and after hooks', () => {
@@ -1345,7 +1367,7 @@ test('inserted nodes are visited in the next pass, and plugins run in order with
 		{ name: 'second', text: (node) => order.push('second ' + node.value) },
 	];
 
-	expect(toHtml('a', { plugins })).toBe('<p>ab</p>\n');
+	expect(markdownToHtml('a', { plugins })).toBe('<p>ab</p>\n');
 	expect(order).toStrictEqual(['first before', 'first a', 'second a', 'first b', 'second b', 'first after']);
 });
 
@@ -1362,13 +1384,18 @@ test.each<[Type, string, unknown, string, string]>([
 	['html', 'value', '<i>', 'a <b> c', '<p>a <i> c</p>'],
 	['list', 'start', 0, '3. a', '<ol start="0">\n<li>a</li>\n</ol>'],
 	['list', 'start', -1, '3. a', '<ol start="-1">\n<li>a</li>\n</ol>'],
-])('ctx.set on %s sets %s to %j in toHtml, toHast and toMdast', (type, field, value, markdown, html) => {
-	const plugins = [set(type, field, value)];
+])(
+	'ctx.set on %s sets %s to %j in markdownToHtml, markdownToHast and markdownToMdast',
+	(type, field, value, markdown, html) => {
+		const plugins = [set(type, field, value)];
 
-	expect(toHtml(markdown, { plugins }).replaceAll(' />', '>').trimEnd()).toBe(html);
-	expect(stringify.stringify(toHast(markdown, { plugins }) as never)).toBe(html);
-	expect(stringify.stringify(toRemarkHast.runSync(toMdast(markdown, { plugins }) as never) as never)).toBe(html);
-});
+		expect(markdownToHtml(markdown, { plugins }).replaceAll(' />', '>').trimEnd()).toBe(html);
+		expect(stringify.stringify(markdownToHast(markdown, { plugins }) as never)).toBe(html);
+		expect(
+			stringify.stringify(toRemarkHast.runSync(markdownToMdast(markdown, { plugins }) as never) as never),
+		).toBe(html);
+	},
+);
 
 test('the root has no parent, and image descriptions have no child nodes to visit', () => {
 	const seen: string[] = [];
@@ -1379,7 +1406,7 @@ test('the root has no parent, and image descriptions have no child nodes to visi
 		emphasis: () => seen.push('emphasis'),
 	};
 
-	toHtml('![a *b*]\n\n[a *b*]: /c', { plugins: [plugin] });
+	markdownToHtml('![a *b*]\n\n[a *b*]: /c', { plugins: [plugin] });
 	expect(seen).toStrictEqual(['null', 'paragraph', 'imageReference', 'definition', 'children 0']);
 });
 
@@ -1396,7 +1423,9 @@ test('nodes inserted into content inserted in the same pass are visited once, wi
 		thematicBreak: () => void breaks++,
 	};
 
-	expect(toHtml('p', { plugins: [plugin] })).toBe('<p>p</p>\n<blockquote>\n<hr />\n<p>q</p>\n</blockquote>\n');
+	expect(markdownToHtml('p', { plugins: [plugin] })).toBe(
+		'<p>p</p>\n<blockquote>\n<hr />\n<p>q</p>\n</blockquote>\n',
+	);
 	expect(breaks).toBe(1);
 });
 
@@ -1404,8 +1433,8 @@ test('inserting into headings and items keeps how they render', () => {
 	const prepend = (type: Type, content: Content | Content[]) =>
 		edit(type, (node, ctx) => ctx.insertBefore(node.children[0], content));
 
-	expect(toHtml('## a', { plugins: [prepend('heading', 'x')] })).toBe('<h2>xa</h2>\n');
-	expect(toHtml('- a\n\n- b', { plugins: [prepend('listItem', [])] })).toBe(
+	expect(markdownToHtml('## a', { plugins: [prepend('heading', 'x')] })).toBe('<h2>xa</h2>\n');
+	expect(markdownToHtml('- a\n\n- b', { plugins: [prepend('listItem', [])] })).toBe(
 		'<ul>\n<li>\n<p>a</p>\n</li>\n<li>\n<p>b</p>\n</li>\n</ul>\n',
 	);
 });
@@ -1418,8 +1447,8 @@ test('plugins can insert and read a node for each paragraph of a long document',
 	};
 	const read = edit('paragraph', (node, ctx) => void [ctx.parent(node)!.children, ctx.textContent(node)]);
 
-	expect(toHtml('a\n\n'.repeat(200_000), { plugins: [insert] })).toContain('<h1>h</h1>');
-	expect(toHtml('a\n\n'.repeat(600_000), { plugins: [read] })).toContain('<p>a</p>');
+	expect(markdownToHtml('a\n\n'.repeat(200_000), { plugins: [insert] })).toContain('<h1>h</h1>');
+	expect(markdownToHtml('a\n\n'.repeat(600_000), { plugins: [read] })).toContain('<p>a</p>');
 }, 60_000);
 
 test('plugins can be class instances', () => {
@@ -1430,7 +1459,7 @@ test('plugins can be class instances', () => {
 		}
 	}
 
-	expect(toHtml('a', { plugins: [new Upper() as Plugin] })).toBe('<p>A</p>\n');
+	expect(markdownToHtml('a', { plugins: [new Upper() as Plugin] })).toBe('<p>A</p>\n');
 });
 
 const insert = (content: unknown) => edit('paragraph', (node, ctx) => ctx.replace(node, content as Content));
@@ -1612,7 +1641,7 @@ test.each<[string, string, Plugin | Plugin[], string | RegExp]>([
 		/last inserted by inserter\./,
 	],
 ])('%s throws', (_, markdown, plugins, error) => {
-	expect(() => toHtml(markdown, { plugins: [plugins].flat() })).toThrow(error);
+	expect(() => markdownToHtml(markdown, { plugins: [plugins].flat() })).toThrow(error);
 });
 
 test("views throw outside their own document's plugin run", () => {
@@ -1620,7 +1649,7 @@ test("views throw outside their own document's plugin run", () => {
 	let keptContext: Context;
 	let descendants: Iterable<NodeView>;
 
-	toHtml('a', {
+	markdownToHtml('a', {
 		plugins: [
 			edit('text', (node, ctx) => {
 				kept = node;
@@ -1632,7 +1661,7 @@ test("views throw outside their own document's plugin run", () => {
 	expect(() => kept.type).toThrow(/only be used while plugins run/);
 	expect(() => [...descendants]).toThrow(/only be used while plugins run/);
 	expect(() => keptContext.descendants(kept)).toThrow(/only be used while plugins run/);
-	expect(() => toHtml('b', { plugins: [edit('text', (_, ctx) => ctx.textContent(kept))] })).toThrow(
+	expect(() => markdownToHtml('b', { plugins: [edit('text', (_, ctx) => ctx.textContent(kept))] })).toThrow(
 		/on their own document/,
 	);
 });
@@ -1651,7 +1680,7 @@ test('deep nesting builds trees and renders through plugins without recursion', 
 
 	renderBoth(emphasis);
 
-	let node: MdastNode = toMdast(quotes, { position: false });
+	let node: MdastNode = markdownToMdast(quotes, { position: false });
 
 	for (let i = 0; i <= depth; i++) {
 		node = node.children![0];
@@ -1659,7 +1688,7 @@ test('deep nesting builds trees and renders through plugins without recursion', 
 
 	expect(node.type).toBe('paragraph');
 
-	let element = toHast(quotes, { position: false }) as { children?: unknown[] };
+	let element = markdownToHast(quotes, { position: false }) as { children?: unknown[] };
 
 	for (let i = 0; i < depth; i++) {
 		element = element.children!.find((child) => (child as { type: string }).type === 'element') as typeof element;
@@ -1675,8 +1704,8 @@ test('deep nesting builds trees and renders through plugins without recursion', 
 		},
 	};
 
-	toHtml('>'.repeat(depth) + ' # a', { plugins: [walk] });
-	toHtml(emphasis, { plugins: [walk] });
+	markdownToHtml('>'.repeat(depth) + ' # a', { plugins: [walk] });
+	markdownToHtml(emphasis, { plugins: [walk] });
 	expect(counts).toStrictEqual([depth + 2, 1, depth / 2 + 2, 0]);
 });
 
@@ -1717,7 +1746,7 @@ test('node kinds are the indices of their types', () => {
 	expect(kinds.map((name) => arena[name])).toStrictEqual(arena.TYPES.map((_, kind) => kind));
 });
 
-test("position: false leaves positions out of toMdast's result and the plugins' view", () => {
+test("position: false leaves positions out of markdownToMdast's result and the plugins' view", () => {
 	const seen: unknown[] = [];
 	const plugin: Plugin = {
 		name: 'seen',
@@ -1727,11 +1756,11 @@ test("position: false leaves positions out of toMdast's result and the plugins' 
 			seen.push(node.position, 'position' in json, 'position' in json.children[0]);
 		},
 	};
-	const tree = toMdast('# a', { plugins: [plugin], position: false });
+	const tree = markdownToMdast('# a', { plugins: [plugin], position: false });
 
 	expect(seen).toStrictEqual([undefined, false, false]);
 	expect('position' in tree.children[0]).toBe(false);
-	toMdast('# a', { plugins: [plugin] });
+	markdownToMdast('# a', { plugins: [plugin] });
 	expect(seen.slice(3)).toStrictEqual([
 		{ start: { line: 1, column: 1, offset: 0 }, end: { line: 1, column: 4, offset: 3 } },
 		true,
@@ -1771,10 +1800,10 @@ test.each([
 		`<p>[a]: ${'('.repeat(33) + ')'.repeat(33)}</p>\n<p>[a]</p>\n`,
 	],
 	['the rule of three', '*a***b*', '<p><em>a</em>*<em>b</em></p>\n'],
-])('toHtml differs from remark on %s', (_, markdown, html) => {
-	expect(toHtml(markdown)).toBe(html);
+])('markdownToHtml differs from remark on %s', (_, markdown, html) => {
+	expect(markdownToHtml(markdown)).toBe(html);
 
 	const remark = stringify.stringify(toRemarkHast.runSync(parser.parse(markdown)) as never);
 
-	expect(stringify.stringify(toHast(markdown) as never)).not.toBe(remark);
+	expect(stringify.stringify(markdownToHast(markdown) as never)).not.toBe(remark);
 });

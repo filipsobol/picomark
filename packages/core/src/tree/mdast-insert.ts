@@ -315,7 +315,7 @@ function referenceType(node: MdastNode): number {
 }
 
 function setData(tree: Tree, n: number, data: MdastNode['data']): void {
-	// `toMdast` gives math the children of its element.
+	// `markdownToMdast` gives math the children of its element.
 	if (data?.hChildren != null && !syntaxKind(tree.kind(n))) {
 		throw new TypeError(
 			"picomark: `data.hChildren` isn't supported; insert mdast children or an `html` node instead",
@@ -344,8 +344,8 @@ export function checkedFlag(checked: unknown): number {
 	return checked === false ? UNCHECKED : 0;
 }
 
-// toMdast and toHast keep a hast property name as given, such as `tabIndex`, which can't be derived from the lowercase
-// HTML name. Returns the characters it added.
+// markdownToMdast and markdownToHast keep a hast property name as given, such as `tabIndex`, which can't be derived
+// from the lowercase HTML name. Returns the characters it added.
 export function setAttribute(tree: Tree, n: number, name: string, value: unknown): number {
 	const html = attributeName(name);
 	const property = /^[a-z]+[A-Z]/.test(name) && propertyName(html) !== name ? name : undefined;

@@ -9,8 +9,8 @@ The ones you're most likely to notice:
 - GFM and frontmatter are on by default, and so is raw HTML. [Sanitize](security.md) the output of untrusted Markdown.
 - remark and rehype plugins need [`@picomark/node/compat`](migrating.md#step-1-replace-the-parser) or the plain trees.
 - You can't add your own Markdown syntax, and MDX isn't supported.
-- `toHtml` writes `<br />` and `&amp;`, where `rehype-stringify` writes `<br>` and `&#x26;`.
-- `toMarkdown` escapes more characters, joins nested emphasis and writes line breaks in table cells as `<br>`.
+- `markdownToHtml` writes `<br />` and `&amp;`, where `rehype-stringify` writes `<br>` and `&#x26;`.
+- `markdownToMarkdown` escapes more characters, joins nested emphasis and writes line breaks in table cells as `<br>`.
 - `htmlToMarkdown` leaves out HTML comments and links without content or a label, and writes form fields as plain text.
 - Output that gets far too big, and HTML nested too deeply, [throw a `RangeError`](security.md#limits). unified has no such limits.
 
@@ -25,11 +25,11 @@ unified is a general-purpose content compilation ecosystem, and picomark is fast
 
 ## API
 
-- **One function per job, no processor.** `toHtml(markdown, options)` replaces `unified().use(...).processSync()`, and likewise `toMdast`, `toHast`, `toMarkdown`, `htmlToMarkdown`, and `htmlToMdast`. Functions accept a string (or a DOM node in `@picomark/browser/html`); none accepts an mdast or hast tree directly. There is no `VFile` and no message log.
+- **One function per job, no processor.** `markdownToHtml(markdown, options)` replaces `unified().use(...).processSync()`, and likewise `markdownToMdast`, `markdownToHast`, `markdownToMarkdown`, `htmlToMarkdown`, and `htmlToMdast`. Functions accept a string (or a DOM node in `@picomark/browser/html`); none accepts an mdast or hast tree directly. There is no `VFile` and no message log.
 - **Synchronous only.** All functions and plugins run synchronously.
 - **picomark plugins vs. unified plugins.** picomark plugins receive read-only node views and edit the mdast tree via a context object (see [writing-plugins.md](writing-plugins.md)). Visitors of all plugins interleave per node rather than running one plugin over the whole tree at a time. There is no separate hast plugin stage; plugins can set `data.hName` and `data.hProperties` as in `remark-rehype`, while `hChildren` throws and other `data` fields are dropped. To run existing remark or rehype plugins:
   - use `@picomark/node/compat` as the parser in a unified pipeline, or
-  - run them on the plain trees returned by `toMdast()` and `toHast()`, and serialize with `remark-stringify` or `rehype-stringify` (pass `allowDangerousHtml: true` to `rehype-stringify`, since `toHast()` preserves raw HTML as `raw` nodes).
+  - run them on the plain trees returned by `markdownToMdast()` and `markdownToHast()`, and serialize with `remark-stringify` or `rehype-stringify` (pass `allowDangerousHtml: true` to `rehype-stringify`, since `markdownToHast()` preserves raw HTML as `raw` nodes).
 - **GFM and frontmatter are on by default.** remark requires `remark-gfm` and `remark-frontmatter`; picomark enables both by default and uses `{ gfm: false }` or `{ frontmatter: false }` to disable them. Without `remark-frontmatter`, remark treats a leading `---` block as a thematic break and Markdown.
 - **Options.** Serializer options keep their names and defaults, but `remark-stringify`'s `fences` (code blocks are always fenced), `ruleRepetition`, `ruleSpaces`, `handlers`, `join`, `unsafe`, and `extensions`, and all options of `rehype-remark` and `rehype-parse` are not supported (transform the tree with a plugin, or the HTML before converting it). Unknown options are silently ignored. Invalid marker choices (such as a bad `bullet` or `emphasis`) throw immediately before parsing, even if the document doesn't use them.
 - **Trees.** Positions and `spread` differ in rare cases, mostly in block quotes, footnotes and lists.
@@ -37,16 +37,16 @@ unified is a general-purpose content compilation ecosystem, and picomark is fast
 
 ## HTML output
 
-- **Raw HTML is kept by default.** `remark-rehype` drops raw HTML unless `allowDangerousHtml: true` is passed. Use `{ tagFilter: true }` in `toHtml` for the GFM tag filter (equivalent to `rehype-raw`'s `tagfilter: true`), and [sanitize](security.md#sanitizing) untrusted output.
+- **Raw HTML is kept by default.** `remark-rehype` drops raw HTML unless `allowDangerousHtml: true` is passed. Use `{ tagFilter: true }` in `markdownToHtml` for the GFM tag filter (equivalent to `rehype-raw`'s `tagfilter: true`), and [sanitize](security.md#sanitizing) untrusted output.
 - **Serialization follows cmark.** Non-empty output ends with `\n`, and picomark writes `&amp;`, `&lt;`, `&quot;` and `<br />`, `<hr />`, `<img … />`, whereas `rehype-stringify` writes `&#x26;`, `&#x3C;`, and `<br>`. Browsers parse both identically.
 - **Footnote, table, and task list HTML match remark**, not GitHub.
-- **`toHtml` follows GitHub in a few rare cases where `toHast` follows `remark-rehype`,** mostly in image descriptions.
+- **`markdownToHtml` follows GitHub in a few rare cases where `markdownToHast` follows `remark-rehype`,** mostly in image descriptions.
 
 ## Parsing
 
 picomark parses like remark, with rare exceptions: where remark doesn't follow the CommonMark or GFM spec, and where the specs are silent but most other parsers, or GitHub for GFM syntax, do something else. Most exceptions are about autolinks, emphasis, strikethrough, unclosed frontmatter, and blocks in unusual places inside lists, footnotes and tables.
 
-## Markdown output (`toMarkdown`)
+## Markdown output (`markdownToMarkdown`)
 
 - **More escapes,** so that the output reads back as the same content. With `gfm: false`, GFM syntax isn't escaped, so only read that Markdown with a parser without GFM.
 - **Nested or adjacent emphasis is joined:** `*a _b_ c*` becomes `*a b c*`. The same goes for strong and strikethrough.
@@ -67,7 +67,7 @@ The differences in Markdown output apply here too. Also:
 - **`<base href>` resolution:** link and image URLs resolve against the first `<base href>` only when it is an absolute `http:` or `https:` URL. `javascript:` bases are ignored, and relative bases like `/docs/` do not throw (unlike `rehype-remark`).
 - **HTML comments are left out,** WordPress's `<!--more-->` included, so text around them stays together. An editor that loads Markdown as HTML and saves it back loses comments such as `<!-- toc -->`.
 - **Lists are tighter.** A nested list alone doesn't add blank lines between items. A list directly inside another list goes into the item before it.
-- **URLs are percent-encoded** as `toHtml` writes them (`/a b` becomes `/a%20b`), so they don't change on the next round trip.
+- **URLs are percent-encoded** as `markdownToHtml` writes them (`/a b` becomes `/a%20b`), so they don't change on the next round trip.
 - **Elements with `hidden` or an inline `display: none` are left out,** and `<a>` without `href` becomes its content instead of a link.
 - **Links without visible content** get their `aria-label` or `title` as text, or are left out. Those that point to the same page (`#…`) are always left out.
 - **Form fields become their visible value as plain text.** Passwords, placeholders and hidden inputs are left out.

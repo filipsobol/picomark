@@ -1,6 +1,6 @@
 # Plugins and syntax trees
 
-picomark uses unified's mdast data model. Plugins visit the nodes of the parsed document and change them through `ctx`. Without plugins, `toHtml()` builds no tree at all.
+picomark uses unified's mdast data model. Plugins visit the nodes of the parsed document and change them through `ctx`. Without plugins, `markdownToHtml()` builds no tree at all.
 
 For ready-made plugins, see [plugins](plugins.md).
 
@@ -11,7 +11,7 @@ Plugins work on the parsed document, so they can't add new syntax to the parser.
 A plugin is a plain object with a `name`, optional `before` / `after` lifecycle hooks, and visitor methods named after mdast node types (`heading`, `link`, `code`, `text`, `yaml`, `toml`, etc.):
 
 ```ts
-import { type Plugin, toHtml } from '@picomark/node';
+import { type Plugin, markdownToHtml } from '@picomark/node';
 
 const headingIds: Plugin = {
 	name: 'heading-ids',
@@ -27,7 +27,7 @@ const headingIds: Plugin = {
 	},
 };
 
-toHtml('# Hello world', { plugins: [headingIds] });
+markdownToHtml('# Hello world', { plugins: [headingIds] });
 // '<h1 id="hello-world">Hello world</h1>\n'
 ```
 
@@ -51,7 +51,7 @@ Nodes passed to visitors are read-only `NodeView` objects with standard mdast fi
 | `ctx.definition(reference)` | The `definition` that a `linkReference` or `imageReference` refers to, or `null`. |
 | `ctx.descendants(node, type?)` | Iterates over the descendants of `node` in document order, or only those of `type`, such as `'heading'`. |
 | `ctx.set(node, field, value)` | Updates a field: `value`, `url`, `title`, `alt`, `lang`, `meta`, `depth`, `checked`, or `start`, and `name` or `attributes` of a directive. `hName` sets the HTML element that the node renders as. |
-| `ctx.setAttribute(node, name, value)` | Sets an HTML attribute on the rendered element (equivalent to `data.hProperties[name] = value`). Affects `toHtml` and `toHast`; ignored by `toMarkdown`. |
+| `ctx.setAttribute(node, name, value)` | Sets an HTML attribute on the rendered element (equivalent to `data.hProperties[name] = value`). Affects `markdownToHtml` and `markdownToHast`; ignored by `markdownToMarkdown`. |
 | `ctx.getAttribute(node, name)` | An attribute that a plugin set, `false` if one removed it, or `undefined`. Leaves out those picomark renders itself, such as `href`. |
 | `ctx.replace(node, content)` | Replaces `node` with new content. |
 | `ctx.remove(node)` | Removes `node` from the tree. |
@@ -69,7 +69,7 @@ Nodes passed to visitors are read-only `NodeView` objects with standard mdast fi
 
 On inserted mdast nodes, `data.hName` and `data.hProperties` render just as in `remark-rehype`. `data.hChildren` is not supported, and other `data` fields are dropped, except `directiveLabel`.
 
-The `value` of an `html` node is written as given, so it must be complete HTML, not half a tag or comment. `toMarkdown` leaves out an unclosed block such as `<!--` or `<pre>` with content after it.
+The `value` of an `html` node is written as given, so it must be complete HTML, not half a tag or comment. `markdownToMarkdown` leaves out an unclosed block such as `<!--` or `<pre>` with content after it.
 
 With [syntax plugins](plugins.md#syntax-plugins) turned on, your plugins can also visit, change and insert the nodes they add: `inlineMath` and `math` (with a `value`), and `containerDirective` (with a `name` and `attributes`). The label of a directive is its first paragraph, with `data.directiveLabel` set to `true`.
 
@@ -80,7 +80,7 @@ With [syntax plugins](plugins.md#syntax-plugins) turned on, your plugins can als
 [`@picomark/plugin-external-links`](plugins.md) does this with more options. As a recipe:
 
 ```ts
-import { type Plugin, toHtml } from '@picomark/node';
+import { type Plugin, markdownToHtml } from '@picomark/node';
 
 const externalLinks: Plugin = {
 	name: 'external-links',
@@ -92,7 +92,7 @@ const externalLinks: Plugin = {
 	},
 };
 
-toHtml('[Example](https://example.com)', { plugins: [externalLinks] });
+markdownToHtml('[Example](https://example.com)', { plugins: [externalLinks] });
 // '<p><a href="https://example.com" target="_blank" rel="noopener noreferrer">Example</a></p>\n'
 ```
 
@@ -101,7 +101,7 @@ toHtml('[Example](https://example.com)', { plugins: [externalLinks] });
 [`@picomark/plugin-toc`](plugins.md) does this with GitHub-style slugs and can also insert the list into the document. As a recipe:
 
 ```ts
-import { type Plugin, toHtml } from '@picomark/node';
+import { type Plugin, markdownToHtml } from '@picomark/node';
 
 interface TocEntry {
 	depth: number;
@@ -126,7 +126,7 @@ function createToc(entries: TocEntry[]): Plugin {
 }
 
 const toc: TocEntry[] = [];
-const html = toHtml('# Intro\n\n## Usage', { plugins: [createToc(toc)] });
+const html = markdownToHtml('# Intro\n\n## Usage', { plugins: [createToc(toc)] });
 ```
 
 ### Rewrite links during HTML → Markdown
@@ -154,7 +154,7 @@ htmlToMarkdown('<p><a href="http://example.com">Docs</a></p>', {
 In trees, frontmatter is a `yaml` or `toml` node with a raw `value` string:
 
 ```ts
-import { type Plugin, toMarkdown } from '@picomark/node';
+import { type Plugin, markdownToMarkdown } from '@picomark/node';
 
 const stampFrontmatter: Plugin = {
 	name: 'stamp-frontmatter',
@@ -163,22 +163,22 @@ const stampFrontmatter: Plugin = {
 	},
 };
 
-toMarkdown('---\ntitle: Hello\n---\n\nBody', { plugins: [stampFrontmatter] });
+markdownToMarkdown('---\ntitle: Hello\n---\n\nBody', { plugins: [stampFrontmatter] });
 ```
 
-## Plain trees (`toMdast` and `toHast`)
+## Plain trees (`markdownToMdast` and `markdownToHast`)
 
-Use `toMdast()` or `toHast()` when you need plain mdast or hast objects, for example to inspect them, render them yourself or pass them to remark and rehype utilities:
+Use `markdownToMdast()` or `markdownToHast()` when you need plain mdast or hast objects, for example to inspect them, render them yourself or pass them to remark and rehype utilities:
 
 ```ts
-import { toHast, toMdast } from '@picomark/node';
+import { markdownToHast, markdownToMdast } from '@picomark/node';
 
-const mdast = toMdast('# Hello', { position: false });
-const hast = toHast('# Hello');
+const mdast = markdownToMdast('# Hello', { position: false });
+const hast = markdownToHast('# Hello');
 ```
 
-- `toMdast(markdown, { gfm, frontmatter, syntax, plugins, position })` returns the mdast tree that `remark-parse` + `remark-gfm` + `remark-frontmatter` (`['yaml', 'toml']`) produces, apart from a few [differences](compatibility.md#api). Pass `position: false` to omit `position` objects (both in the returned tree and in plugin views) for faster parsing.
-- `toHast(markdown, options)` returns the hast tree that `remark-rehype` builds with `allowDangerousHtml: true`.
+- `markdownToMdast(markdown, { gfm, frontmatter, syntax, plugins, position })` returns the mdast tree that `remark-parse` + `remark-gfm` + `remark-frontmatter` (`['yaml', 'toml']`) produces, apart from a few [differences](compatibility.md#api). Pass `position: false` to omit `position` objects (both in the returned tree and in plugin views) for faster parsing.
+- `markdownToHast(markdown, options)` returns the hast tree that `remark-rehype` builds with `allowDangerousHtml: true`.
 
 ## Existing remark and rehype plugins
 

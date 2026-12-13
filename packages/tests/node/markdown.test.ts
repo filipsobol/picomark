@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { toHtml, toMarkdown, toMdast } from '@picomark/node';
+import { markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { examples, fixtures, readJson } from './helpers.ts';
-import type { Context, MarkdownOptions, NodeView, Plugin } from '@picomark/node';
+import type { Context, MarkdownToMarkdownOptions, NodeView, Plugin } from '@picomark/node';
 
 // remark-stringify output, written by `pnpm --filter @picomark/tests generate`: spec.json with plain remark, the rest
 // with remark-gfm and remark-frontmatter.
@@ -42,7 +42,7 @@ const FLATTENED = new Set(
 	),
 );
 
-// HTML from toHtml with nested and adjacent spans of one kind as one.
+// HTML from markdownToHtml with nested and adjacent spans of one kind as one.
 function flattenSpans(html: string): string {
 	const depth: Record<string, number> = { em: 0, strong: 0 };
 
@@ -53,16 +53,16 @@ function flattenSpans(html: string): string {
 		.replace(/<\/(em|strong)><\1>/g, '');
 }
 
-test('toMarkdown matches remark-stringify on the spec examples', () => {
+test('markdownToMarkdown matches remark-stringify on the spec examples', () => {
 	for (const file of ['spec.json', 'gfm-spec.json', 'footnotes.json']) {
 		const options = file === 'spec.json' ? { gfm: false, frontmatter: false } : {};
 
 		for (const [i, { name, markdown }] of examples(file).entries()) {
-			const output = toMarkdown(markdown, options);
+			const output = markdownToMarkdown(markdown, options);
 
 			if (FLATTENED.has(name)) {
 				expect(output, name).not.toBe(expected[file][i]);
-				expect(toHtml(output, options), name).toBe(flattenSpans(toHtml(markdown, options)));
+				expect(markdownToHtml(output, options), name).toBe(flattenSpans(markdownToHtml(markdown, options)));
 			} else if (REMARK_DIFFERENCES.has(name)) {
 				expect(output, name + ': listed in REMARK_DIFFERENCES').not.toBe(expected[file][i]);
 			} else {
@@ -72,8 +72,8 @@ test('toMarkdown matches remark-stringify on the spec examples', () => {
 	}
 });
 
-test.each(fixtures)('toMarkdown matches remark-stringify on the $name fixture', ({ name, markdown }) => {
-	const output = toMarkdown(markdown);
+test.each(fixtures)('markdownToMarkdown matches remark-stringify on the $name fixture', ({ name, markdown }) => {
+	const output = markdownToMarkdown(markdown);
 
 	if (name !== 'medium') {
 		return expect(output).toBe(expected.fixtures[name]);
@@ -82,7 +82,7 @@ test.each(fixtures)('toMarkdown matches remark-stringify on the $name fixture', 
 	// Markdown output: its code spans that continue on the next line are written on one line.
 	expect(output).not.toBe(expected.fixtures[name]);
 	expect(output.replace(/\s+/g, ' ')).toBe(expected.fixtures[name].replace(/\s+/g, ' '));
-	expect(toHtml(output)).toBe(toHtml(markdown));
+	expect(markdownToHtml(output)).toBe(markdownToHtml(markdown));
 });
 
 const setText = (map: Record<string, string>): Plugin => ({
@@ -200,19 +200,19 @@ test('edited content is escaped for its context, like remark-stringify', () => {
 	];
 
 	for (const [markdown, plugins, output] of cases) {
-		expect(toMarkdown(markdown, { plugins }), JSON.stringify(markdown)).toBe(output);
+		expect(markdownToMarkdown(markdown, { plugins }), JSON.stringify(markdown)).toBe(output);
 	}
 });
 
-test('toMarkdown options turn off GFM and frontmatter', () => {
-	expect(toMarkdown('~~a~~ b|c')).toBe('~~a~~ b|c\n');
-	expect(toMarkdown('~~a~~ b|c', { gfm: false })).toBe('\\~~a~~ b|c\n');
-	expect(toMarkdown('+++\na\n+++')).toBe('+++\na\n+++\n');
-	expect(toMarkdown('---\na\n---', { frontmatter: false })).toBe('***\n\n## a\n');
-	expect(toMarkdown('')).toBe('');
+test('markdownToMarkdown options turn off GFM and frontmatter', () => {
+	expect(markdownToMarkdown('~~a~~ b|c')).toBe('~~a~~ b|c\n');
+	expect(markdownToMarkdown('~~a~~ b|c', { gfm: false })).toBe('\\~~a~~ b|c\n');
+	expect(markdownToMarkdown('+++\na\n+++')).toBe('+++\na\n+++\n');
+	expect(markdownToMarkdown('---\na\n---', { frontmatter: false })).toBe('***\n\n## a\n');
+	expect(markdownToMarkdown('')).toBe('');
 });
 
-test.each<[string, string, MarkdownOptions?]>([
+test.each<[string, string, MarkdownToMarkdownOptions?]>([
 	['**A **B** C**', '**A B C**'],
 	['*a _b_ c*', '*a b c*'],
 	['*a*_b_', '*ab*'],
@@ -225,13 +225,13 @@ test.each<[string, string, MarkdownOptions?]>([
 	['*a***b**', '*a*__b__'],
 	['*a***b**', '_a_**b**', { emphasis: '_' }],
 	['*a***b**', '_a_**b**', { emphasis: '_', strong: '_' }],
-])('toMarkdown writes %j as one span per kind, with markers that read back', (markdown, output, options) => {
-	expect(toMarkdown(markdown, options)).toBe(output + '\n');
-	expect(toMarkdown(output, options)).toBe(output + '\n');
-	expect(toHtml(output).replace(/<[^>]*>/g, '')).toBe(toHtml(markdown).replace(/<[^>]*>/g, ''));
+])('markdownToMarkdown writes %j as one span per kind, with markers that read back', (markdown, output, options) => {
+	expect(markdownToMarkdown(markdown, options)).toBe(output + '\n');
+	expect(markdownToMarkdown(output, options)).toBe(output + '\n');
+	expect(markdownToHtml(output).replace(/<[^>]*>/g, '')).toBe(markdownToHtml(markdown).replace(/<[^>]*>/g, ''));
 });
 
-test('toMarkdown classifies whole code points next to markers and underscores', () => {
+test('markdownToMarkdown classifies whole code points next to markers and underscores', () => {
 	const strong = (value: string) => ({ type: 'strong', children: [{ type: 'text', value }] });
 
 	for (const [children, output, html] of [
@@ -255,25 +255,27 @@ test('toMarkdown classifies whole code points next to markers and underscores', 
 			'<strong>.</strong>\uFFFD_b c_\uFFFD<strong>.</strong>',
 		],
 	] as const) {
-		expect(toMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children })] })).toBe(output + '\n');
-		expect(toHtml(output)).toBe(`<p>${html}</p>\n`);
+		expect(markdownToMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children })] })).toBe(
+			output + '\n',
+		);
+		expect(markdownToHtml(output)).toBe(`<p>${html}</p>\n`);
 	}
 
 	const letters = replaceWith({ type: 'paragraph', children: [strong('.'), 'a_b c_d', strong('.')] });
 
-	expect(toMarkdown('p', { emphasis: '_', strong: '_', plugins: [letters] })).toBe(
+	expect(markdownToMarkdown('p', { emphasis: '_', strong: '_', plugins: [letters] })).toBe(
 		'__.__&#x61;\\_b c\\_&#x64;__.__\n',
 	);
 
 	const deleted = { type: 'delete', children: ['.'] };
-	const output = toMarkdown('p', {
+	const output = markdownToMarkdown('p', {
 		plugins: [replaceWith({ type: 'paragraph', children: [deleted, 'a_b c_d', deleted] })],
 	});
 
-	expect(toHtml(output)).toBe('<p><del>.</del>a_b c_d<del>.</del></p>\n');
+	expect(markdownToHtml(output)).toBe('<p><del>.</del>a_b c_d<del>.</del></p>\n');
 });
 
-test('toMarkdown puts stray content of a table from plugins in rows and cells', () => {
+test('markdownToMarkdown puts stray content of a table from plugins in rows and cells', () => {
 	const paragraph = (value: string) => ({ type: 'paragraph', children: [value] });
 	const list = {
 		type: 'list',
@@ -287,11 +289,11 @@ test('toMarkdown puts stray content of a table from plugins in rows and cells', 
 		[[row(cell), paragraph('x'), cell], '| h |   |\n| - | - |\n| x | h |\n'],
 		[[row(row(cell), cell)], '| h | h |\n| - | - |\n'],
 	] as const) {
-		expect(toMarkdown('p', { plugins: [replaceWith({ type: 'table', children })] })).toBe(output);
+		expect(markdownToMarkdown('p', { plugins: [replaceWith({ type: 'table', children })] })).toBe(output);
 	}
 });
 
-test("toMarkdown unwraps a delete at the edge of a delete behind empty leaves, so the tildes don't open a fence", () => {
+test("markdownToMarkdown unwraps a delete at the edge of a delete behind empty leaves, so the tildes don't open a fence", () => {
 	const one = { type: 'delete', children: [{ type: 'text', value: 'one' }] };
 
 	for (const empty of [
@@ -301,18 +303,20 @@ test("toMarkdown unwraps a delete at the edge of a delete behind empty leaves, s
 	]) {
 		const children = [{ type: 'delete', children: [empty, one, { type: 'text', value: ' two' }] }];
 
-		expect(toMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children })] })).toBe('~~one two~~\n');
+		expect(markdownToMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children })] })).toBe(
+			'~~one two~~\n',
+		);
 	}
 });
 
-test('toMarkdown puts a blank line before a nested list that remark would read as text, making the item loose', () => {
+test('markdownToMarkdown puts a blank line before a nested list that remark would read as text, making the item loose', () => {
 	// Unlike CommonMark, remark reads a list that starts a container right after a paragraph line as text when it starts
 	// at a number other than 1 or with an empty item (see compat.test.ts), so the item gets a blank line instead.
-	expect(toMarkdown('- a\n  - 7. b')).toBe('* a\n\n  * 7. b\n');
-	expect(toMarkdown('- a\n  - 1. +')).toBe('* a\n\n  * 1. -\n');
+	expect(markdownToMarkdown('- a\n  - 7. b')).toBe('* a\n\n  * 7. b\n');
+	expect(markdownToMarkdown('- a\n  - 1. +')).toBe('* a\n\n  * 1. -\n');
 });
 
-test('toMarkdown writes a table right after a paragraph in a tight item, like remark-stringify', () => {
+test('markdownToMarkdown writes a table right after a paragraph in a tight item, like remark-stringify', () => {
 	const table = {
 		type: 'table',
 		align: [null],
@@ -327,11 +331,11 @@ test('toMarkdown writes a table right after a paragraph in a tight item, like re
 		},
 	};
 
-	expect(toMarkdown('- a\n- b', { plugins: [plugin] })).toBe('* a\n  | h |\n  | - |\n* b\n');
+	expect(markdownToMarkdown('- a\n- b', { plugins: [plugin] })).toBe('* a\n  | h |\n  | - |\n* b\n');
 	// Unless its header row would read as a delimiter row, which would take the paragraph as its header.
-	expect(toMarkdown('- a\n  | \\- |\n  | - |\n')).toBe('* a\n\n  | - |\n  | - |\n');
+	expect(markdownToMarkdown('- a\n  | \\- |\n  | - |\n')).toBe('* a\n\n  | - |\n  | - |\n');
 	// Only then: a header that would interrupt a paragraph otherwise keeps the list tight.
-	expect(toMarkdown('- a\n  | # h |\n  | - |\n- b')).toBe('* a\n  | # h |\n  | --- |\n* b\n');
+	expect(markdownToMarkdown('- a\n  | # h |\n  | - |\n- b')).toBe('* a\n  | # h |\n  | --- |\n* b\n');
 
 	// Nor a header padded with an empty cell.
 	const padded = {
@@ -348,7 +352,7 @@ test('toMarkdown writes a table right after a paragraph in a tight item, like re
 		},
 	};
 
-	expect(toMarkdown('- a\n- b', { plugins: [insertPadded] })).toBe('* a\n  | - |   |\n  | - | - |\n* b\n');
+	expect(markdownToMarkdown('- a\n- b', { plugins: [insertPadded] })).toBe('* a\n  | - |   |\n  | - | - |\n* b\n');
 
 	// Without `align`, the header is padded to the widest row, so the list stays tight too.
 	padded.align = [];
@@ -359,12 +363,12 @@ test('toMarkdown writes a table right after a paragraph in a tight item, like re
 			{ type: 'tableCell', children: ['2'] },
 		],
 	});
-	expect(toMarkdown('- a\n- b', { plugins: [insertPadded] })).toBe(
+	expect(markdownToMarkdown('- a\n- b', { plugins: [insertPadded] })).toBe(
 		'* a\n  | - |   |\n  | - | - |\n  | 1 | 2 |\n* b\n',
 	);
 });
 
-test('toMarkdown throws on inserted GFM and frontmatter nodes when they are off, like remark-stringify', () => {
+test('markdownToMarkdown throws on inserted GFM and frontmatter nodes when they are off, like remark-stringify', () => {
 	const paragraph = (...children: unknown[]) => ({ type: 'paragraph', children });
 	const gfmNodes = [
 		{ type: 'table', children: [] },
@@ -374,21 +378,23 @@ test('toMarkdown throws on inserted GFM and frontmatter nodes when they are off,
 	];
 
 	for (const node of gfmNodes) {
-		expect(() => toMarkdown('p', { gfm: false, plugins: [replaceWith(node)] })).toThrow(/with `gfm: false`/);
-		expect(() => toMarkdown('p', { plugins: [replaceWith(node)] })).not.toThrow();
+		expect(() => markdownToMarkdown('p', { gfm: false, plugins: [replaceWith(node)] })).toThrow(
+			/with `gfm: false`/,
+		);
+		expect(() => markdownToMarkdown('p', { plugins: [replaceWith(node)] })).not.toThrow();
 	}
 
-	expect(() => toMarkdown('p', { gfm: false, plugins: [replaceWith(gfmNodes[0])] })).toThrow(
-		'picomark: toMarkdown can\'t write "table" nodes with `gfm: false`',
+	expect(() => markdownToMarkdown('p', { gfm: false, plugins: [replaceWith(gfmNodes[0])] })).toThrow(
+		'picomark: can\'t write "table" nodes with `gfm: false`',
 	);
 
 	// remark-stringify without remark-gfm drops the checkbox instead.
 	const task = { type: 'list', children: [{ type: 'listItem', checked: true, children: [paragraph('a')] }] };
 
-	expect(toMarkdown('p', { gfm: false, plugins: [replaceWith(task)] })).toBe('* a\n');
+	expect(markdownToMarkdown('p', { gfm: false, plugins: [replaceWith(task)] })).toBe('* a\n');
 	expect(() =>
-		toMarkdown('p', { frontmatter: false, plugins: [replaceWith({ type: 'yaml', value: 'a: 1' })] }),
-	).toThrow('picomark: toMarkdown can\'t write "yaml" nodes with `frontmatter: false`');
+		markdownToMarkdown('p', { frontmatter: false, plugins: [replaceWith({ type: 'yaml', value: 'a: 1' })] }),
+	).toThrow('picomark: can\'t write "yaml" nodes with `frontmatter: false`');
 });
 
 // Replaces the first paragraph with `node`.
@@ -419,9 +425,9 @@ test('inserted lists and items without a boolean spread are spread only by an it
 		children: [item('x', itemSpread), item('y', itemSpread)],
 	});
 
-	expect(toMarkdown('p', { plugins: [replaceWith(list())] })).toBe('* x\n* y\n');
-	expect(toMarkdown('p', { plugins: [replaceWith(list(true))] })).toBe('* x\n\n* y\n');
-	expect(toHtml('p', { plugins: [replaceWith(list())] })).toBe('<ul>\n<li>x</li>\n<li>y</li>\n</ul>\n');
+	expect(markdownToMarkdown('p', { plugins: [replaceWith(list())] })).toBe('* x\n* y\n');
+	expect(markdownToMarkdown('p', { plugins: [replaceWith(list(true))] })).toBe('* x\n\n* y\n');
+	expect(markdownToHtml('p', { plugins: [replaceWith(list())] })).toBe('<ul>\n<li>x</li>\n<li>y</li>\n</ul>\n');
 
 	const twoParagraphs = {
 		type: 'listItem',
@@ -433,12 +439,12 @@ test('inserted lists and items without a boolean spread are spread only by an it
 
 	const loose = () => ({ plugins: [replaceWith({ type: 'list', children: [twoParagraphs, item('y')] })] });
 
-	expect(toMarkdown('p', loose())).toBe('* x\n\n  z\n* y\n');
-	expect(toHtml(toMarkdown('p', loose()))).toBe(toHtml('p', loose()));
-	expect(toHtml('p', loose())).toBe('<ul>\n<li>\n<p>x</p>\n<p>z</p>\n</li>\n<li>\n<p>y</p>\n</li>\n</ul>\n');
+	expect(markdownToMarkdown('p', loose())).toBe('* x\n\n  z\n* y\n');
+	expect(markdownToHtml(markdownToMarkdown('p', loose()))).toBe(markdownToHtml('p', loose()));
+	expect(markdownToHtml('p', loose())).toBe('<ul>\n<li>\n<p>x</p>\n<p>z</p>\n</li>\n<li>\n<p>y</p>\n</li>\n</ul>\n');
 });
 
-test('toMarkdown escapes a reference without a definition as text, so nothing in it links', () => {
+test('markdownToMarkdown escapes a reference without a definition as text, so nothing in it links', () => {
 	const reference = (children: unknown[], type = 'linkReference') =>
 		replaceWith({
 			type: 'paragraph',
@@ -452,22 +458,22 @@ test('toMarkdown escapes a reference without a definition as text, so nothing in
 		[reference(['see http://a.com x']), '\\[see http\\://a.com x]\\[zz]\n'],
 		[reference([], 'imageReference'), '!\\[see www\\.a.com x]\\[zz]\n'],
 	] as const) {
-		const markdown = toMarkdown('p', { plugins: [plugin] });
+		const markdown = markdownToMarkdown('p', { plugins: [plugin] });
 
 		expect(markdown).toBe(output);
-		expect(toHtml(markdown)).not.toContain('<a');
+		expect(markdownToHtml(markdown)).not.toContain('<a');
 	}
 
 	// Inside a link's text, its brackets are escaped, so the link keeps its text.
 	const image = { type: 'imageReference', identifier: 'zz', label: 'zz', referenceType: 'full', alt: 'b' };
-	const markdown = toMarkdown('p', {
+	const markdown = markdownToMarkdown('p', {
 		plugins: [
 			replaceWith({ type: 'paragraph', children: [{ type: 'link', url: '/u', children: ['a ', image, ' c'] }] }),
 		],
 	});
 
 	expect(markdown).toBe('[a !\\[b\\]\\[zz\\] c](/u)\n');
-	expect(toHtml(markdown)).toBe('<p><a href="/u">a ![b][zz] c</a></p>\n');
+	expect(markdownToHtml(markdown)).toBe('<p><a href="/u">a ![b][zz] c</a></p>\n');
 });
 
 test('inserted references write their label if it matches their identifier', () => {
@@ -481,23 +487,25 @@ test('inserted references write their label if it matches their identifier', () 
 		children: [reference(label), { type: 'definition', identifier: 'x', label, url: '/u' }],
 	});
 
-	expect(toMarkdown('p', { plugins: [replaceWith(quote('X'))] })).toBe('> [x][X]\n>\n> [X]: /u\n');
-	expect(toMarkdown('p', { plugins: [replaceWith(quote('&#42;'))] })).toBe('> [x][x]\n>\n> [x]: /u\n');
+	expect(markdownToMarkdown('p', { plugins: [replaceWith(quote('X'))] })).toBe('> [x][X]\n>\n> [X]: /u\n');
+	expect(markdownToMarkdown('p', { plugins: [replaceWith(quote('&#42;'))] })).toBe('> [x][x]\n>\n> [x]: /u\n');
 	// Without a definition of its label, a reference reads back as text, so it's escaped as text.
-	expect(toMarkdown('p', { plugins: [replaceWith(reference('a'))] })).toBe('\\[x]\\[a]\n');
-	expect(toMarkdown('p\n\n[x]: /u', { plugins: [replaceWith(reference('<b>'))] })).toBe('[x][x]\n\n[x]: /u\n');
+	expect(markdownToMarkdown('p', { plugins: [replaceWith(reference('a'))] })).toBe('\\[x]\\[a]\n');
+	expect(markdownToMarkdown('p\n\n[x]: /u', { plugins: [replaceWith(reference('<b>'))] })).toBe(
+		'[x][x]\n\n[x]: /u\n',
+	);
 });
 
 test('tables without rows are written like remark-stringify, and code in a heading as inline code', () => {
-	expect(toMarkdown('p', { plugins: [replaceWith({ type: 'table', children: [] })] })).toBe('|  |\n');
+	expect(markdownToMarkdown('p', { plugins: [replaceWith({ type: 'table', children: [] })] })).toBe('|  |\n');
 
 	// remark-stringify writes a fence, which ends the heading.
 	const heading = { type: 'heading', depth: 1, children: [{ type: 'code', value: 'a\nb' }] };
 
-	expect(toMarkdown('p', { plugins: [replaceWith(heading)] })).toBe('# `a b`\n');
+	expect(markdownToMarkdown('p', { plugins: [replaceWith(heading)] })).toBe('# `a b`\n');
 });
 
-test.each<[string, MarkdownOptions, string]>([
+test.each<[string, MarkdownToMarkdownOptions, string]>([
 	// Code spans go on one line, so their line endings don't make the heading setext, nor do HTML line endings before
 	// a line that would start a block quote.
 	['`a\nb`\n---', {}, '## `a b`\n'],
@@ -522,9 +530,9 @@ test.each<[string, MarkdownOptions, string]>([
 	['[x]: /u "a&#10;&#x20;b"\n\n[x]', {}, '[x]: /u "a\n&#x20;b"\n\n[x]\n'],
 	['- [x]: /u\n  # b\n  c', { setext: true }, '* [x]: /u\n  b\n  =\n  c\n'],
 	['- - [x]: /u\n  # b\n  c', { setext: true }, '* * [x]: /u\n  # b\n  c\n'],
-])('toMarkdown writes %j the same on a second pass', (markdown, options, output) => {
-	expect(toMarkdown(markdown, options)).toBe(output);
-	expect(toMarkdown(output, options)).toBe(output);
+])('markdownToMarkdown writes %j the same on a second pass', (markdown, options, output) => {
+	expect(markdownToMarkdown(markdown, options)).toBe(output);
+	expect(markdownToMarkdown(output, options)).toBe(output);
 });
 
 test('inserted tables with fewer align entries than columns are written like remark-stringify', () => {
@@ -538,24 +546,24 @@ test('inserted tables with fewer align entries than columns are written like rem
 		],
 	};
 
-	expect(toMarkdown('p', { plugins: [replaceWith(table)] })).toBe('| a  |\n| :- |\n| 1  | 2 | 3 |\n');
+	expect(markdownToMarkdown('p', { plugins: [replaceWith(table)] })).toBe('| a  |\n| :- |\n| 1  | 2 | 3 |\n');
 	// HTML and mdast keep `align` as given: like remark-rehype, rows render one cell per entry.
-	expect(toHtml('p', { plugins: [replaceWith(table)] })).toBe(
+	expect(markdownToHtml('p', { plugins: [replaceWith(table)] })).toBe(
 		'<table>\n<thead>\n<tr>\n<th align="left">a</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td align="left">1</td>\n</tr>\n</tbody>\n</table>\n',
 	);
-	expect(toMdast('p', { plugins: [replaceWith(table)] }).children[0].align).toStrictEqual(['left']);
+	expect(markdownToMdast('p', { plugins: [replaceWith(table)] }).children[0].align).toStrictEqual(['left']);
 });
 
-test("toMarkdown aligns a table unless the output budget can't pay for the padding", () => {
+test("markdownToMarkdown aligns a table unless the output budget can't pay for the padding", () => {
 	const table = (rows: number) => '| a |\n| - |\n| ' + 'x'.repeat(1000) + ' |\n' + '| b |\n'.repeat(rows);
 
-	expect(toMarkdown(table(500))).toContain('| b' + ' '.repeat(999) + ' |');
+	expect(markdownToMarkdown(table(500))).toContain('| b' + ' '.repeat(999) + ' |');
 	// About 2 MB of padding for 13 KB.
-	expect(toMarkdown(table(2000))).toBe(table(2000));
+	expect(markdownToMarkdown(table(2000))).toBe(table(2000));
 
 	// Many tables that each pad a little are aligned, whether parsed or built by a plugin.
 	const wide = '| ' + 'a'.repeat(1000) + ' |\n| - |\n| b |\n\n';
-	const aligned = toMarkdown(wide.repeat(1200));
+	const aligned = markdownToMarkdown(wide.repeat(1200));
 
 	expect(aligned.split('| b' + ' '.repeat(999) + ' |')).toHaveLength(1201);
 
@@ -564,17 +572,17 @@ test("toMarkdown aligns a table unless the output budget can't pay for the paddi
 	const built = { type: 'table', align: [null], children: [row('a'.repeat(1000)), row('b')] };
 	const plugin: Plugin = { name: 'tables', paragraph: (node, ctx) => ctx.replace(node, built as never) };
 
-	expect(toMarkdown('p\n\n'.repeat(1200), { plugins: [plugin] })).toBe(aligned);
+	expect(markdownToMarkdown('p\n\n'.repeat(1200), { plugins: [plugin] })).toBe(aligned);
 	// Delimiter dashes count too.
-	expect(toMarkdown('| a |\n| - |\n| b |', { stringLength: () => 1e7 })).toBe('| a |\n| - |\n| b |\n');
+	expect(markdownToMarkdown('| a |\n| - |\n| b |', { stringLength: () => 1e7 })).toBe('| a |\n| - |\n| b |\n');
 
 	// A column only the body has gets no delimiter, so its width adds nothing.
 	const stringLength = (value: string) => (value === 'c' ? 1e9 : value.length);
 
-	expect(toMarkdown('| a |\n| - |\n| b | c |', { stringLength })).toBe('| a |\n| - |\n| b | c |\n');
+	expect(markdownToMarkdown('| a |\n| - |\n| b | c |', { stringLength })).toBe('| a |\n| - |\n| b | c |\n');
 });
 
-test("toMarkdown rejects a stringLength that isn't a finite, non-negative number", () => {
+test("markdownToMarkdown rejects a stringLength that isn't a finite, non-negative number", () => {
 	for (const [size, got] of [
 		[Number.NaN, 'NaN'],
 		[-1, '-1'],
@@ -582,14 +590,14 @@ test("toMarkdown rejects a stringLength that isn't a finite, non-negative number
 		[null, 'null'],
 		['1', '"1"'],
 	]) {
-		expect(() => toMarkdown('| a |\n| - |', { stringLength: () => size as number })).toThrow(
+		expect(() => markdownToMarkdown('| a |\n| - |', { stringLength: () => size as number })).toThrow(
 			`picomark: \`stringLength\` must return a finite, non-negative number, got ${got}`,
 		);
 	}
 });
 
-test("toMarkdown takes remark-stringify's options and remark-gfm's table options", () => {
-	const cases: [MarkdownOptions, string, string][] = [
+test("markdownToMarkdown takes remark-stringify's options and remark-gfm's table options", () => {
+	const cases: [MarkdownToMarkdownOptions, string, string][] = [
 		[{ bullet: '-' }, '* a', '- a\n'],
 		[{ bulletOther: '+' }, '* a\n\n- b', '* a\n\n+ b\n'],
 		[{ bulletOrdered: ')' }, '1. a', '1) a\n'],
@@ -617,11 +625,11 @@ test("toMarkdown takes remark-stringify's options and remark-gfm's table options
 	];
 
 	for (const [options, input, output] of cases) {
-		expect(toMarkdown(input, options), JSON.stringify(options)).toBe(output);
+		expect(markdownToMarkdown(input, options), JSON.stringify(options)).toBe(output);
 	}
 });
 
-test.each<[MarkdownOptions, string]>([
+test.each<[MarkdownToMarkdownOptions, string]>([
 	[{ bullet: 'x' as never }, 'picomark: `bullet` must be one of `*`, `+`, `-`, got "x"'],
 	[{ bullet: '-', bulletOther: '-' }, 'picomark: `bullet` and `bulletOther` must differ, both are `-`'],
 	[{ bulletOrdered: 'x' as never }, 'picomark: `bulletOrdered` must be one of `.`, `)`, got "x"'],
@@ -631,7 +639,7 @@ test.each<[MarkdownOptions, string]>([
 	[{ quote: 'x' as never }, 'picomark: `quote` must be one of `"`, `\'`, got "x"'],
 	[{ rule: 'x' as never }, 'picomark: `rule` must be one of `*`, `-`, `_`, got "x"'],
 	[{ strong: 'x' as never }, 'picomark: `strong` must be one of `*`, `_`, got "x"'],
-])('toMarkdown rejects %j before parsing, like remark-stringify', (options, error) => {
+])('markdownToMarkdown rejects %j before parsing, like remark-stringify', (options, error) => {
 	const plugin: Plugin = {
 		name: 'never',
 		root() {
@@ -639,78 +647,78 @@ test.each<[MarkdownOptions, string]>([
 		},
 	};
 
-	expect(() => toMarkdown('a', { ...options, plugins: [plugin] })).toThrow(error);
+	expect(() => markdownToMarkdown('a', { ...options, plugins: [plugin] })).toThrow(error);
 });
 
-test('toMarkdown drops `mailto:` only for labels that parse back as an email autolink', () => {
+test('markdownToMarkdown drops `mailto:` only for labels that parse back as an email autolink', () => {
 	// remark-stringify writes `<script>`, which starts an HTML block.
-	expect(toMarkdown('[script](mailto:script)\n\nalert(1) [a@b.co](mailto:a@b.co)')).toBe(
+	expect(markdownToMarkdown('[script](mailto:script)\n\nalert(1) [a@b.co](mailto:a@b.co)')).toBe(
 		'[script](mailto:script)\n\nalert(1) <a@b.co>\n',
 	);
 });
 
-test('toMarkdown escapes footnote references like their definitions, so they still match', () => {
-	const markdown = toMarkdown('[^a&b]\n\n[^a&b]: note');
+test('markdownToMarkdown escapes footnote references like their definitions, so they still match', () => {
+	const markdown = markdownToMarkdown('[^a&b]\n\n[^a&b]: note');
 
 	expect(markdown).toBe('[^a&b]\n\n[^a&b]: note\n');
-	expect(toHtml(markdown)).toContain('<li id="user-content-fn-a&amp;b">');
+	expect(markdownToHtml(markdown)).toContain('<li id="user-content-fn-a&amp;b">');
 });
 
-test('toMarkdown keeps ordered list numbers within 9 digits', () => {
-	expect(toMarkdown('999999999. a\n999999999. b')).toBe('999999999. a\n999999999. b\n');
+test('markdownToMarkdown keeps ordered list numbers within 9 digits', () => {
+	expect(markdownToMarkdown('999999999. a\n999999999. b')).toBe('999999999. a\n999999999. b\n');
 });
 
-test('toMarkdown keeps a paragraph that starts with HTML out of an HTML block', () => {
+test('markdownToMarkdown keeps a paragraph that starts with HTML out of an HTML block', () => {
 	// A line of only an inline tag starts an HTML block, so it gets an encoded space.
-	expect(toMarkdown('<b>&#10;&lt;img src=x&gt;')).toBe('&#x20;<b>\n\\<img src=x>\n');
-	expect(toMarkdown('<a id="x"></a>\n<a id="y"></a>')).toBe('<a id="x"></a>\n<a id="y"></a>\n');
-	expect(toHtml(toMarkdown('<b>&#10;&lt;img src=x&gt;'))).toBe('<p> <b>\n&lt;img src=x&gt;</p>\n');
+	expect(markdownToMarkdown('<b>&#10;&lt;img src=x&gt;')).toBe('&#x20;<b>\n\\<img src=x>\n');
+	expect(markdownToMarkdown('<a id="x"></a>\n<a id="y"></a>')).toBe('<a id="x"></a>\n<a id="y"></a>\n');
+	expect(markdownToHtml(markdownToMarkdown('<b>&#10;&lt;img src=x&gt;'))).toBe('<p> <b>\n&lt;img src=x&gt;</p>\n');
 });
 
-test('toMarkdown encodes the start of a line only before HTML that the parser reads as an HTML block', () => {
+test('markdownToMarkdown encodes the start of a line only before HTML that the parser reads as an HTML block', () => {
 	const html = (value: string): Plugin => ({ name: 'html', html: (node, ctx) => ctx.set(node, 'value', value) });
 
-	expect(toMarkdown('<b>x', { plugins: [html('<div>')] })).toBe('&#x20;<div>x\n');
-	expect(toMarkdown('<b>x', { plugins: [html('<!-x')] })).toBe('<!-xx\n');
+	expect(markdownToMarkdown('<b>x', { plugins: [html('<div>')] })).toBe('&#x20;<div>x\n');
+	expect(markdownToMarkdown('<b>x', { plugins: [html('<!-x')] })).toBe('<!-xx\n');
 	// HTML that starts a block only together with the text after it.
-	expect(toMarkdown('<b>- x\n\nlater', { plugins: [html('<!-')] })).toBe('&#x20;<!-- x\n\nlater\n');
-	expect(toMarkdown('<b>v>\n\nlater', { plugins: [html('<di')] })).toBe('&#x20;<div>\n\nlater\n');
-	expect(toMarkdown('a\\\n<b>v>', { plugins: [html('<di')] })).toBe('a\\\n&#x20;<div>\n');
+	expect(markdownToMarkdown('<b>- x\n\nlater', { plugins: [html('<!-')] })).toBe('&#x20;<!-- x\n\nlater\n');
+	expect(markdownToMarkdown('<b>v>\n\nlater', { plugins: [html('<di')] })).toBe('&#x20;<div>\n\nlater\n');
+	expect(markdownToMarkdown('a\\\n<b>v>', { plugins: [html('<di')] })).toBe('a\\\n&#x20;<div>\n');
 	// A complete tag starts a block only at the start of a paragraph.
-	expect(toMarkdown('<b>r>', { plugins: [html('<b')] })).toBe('&#x20;<br>\n');
-	expect(toMarkdown('a\\\n<b>r>', { plugins: [html('<b')] })).toBe('a\\\n<br>\n');
+	expect(markdownToMarkdown('<b>r>', { plugins: [html('<b')] })).toBe('&#x20;<br>\n');
+	expect(markdownToMarkdown('a\\\n<b>r>', { plugins: [html('<b')] })).toBe('a\\\n<br>\n');
 });
 
-test("toMarkdown doesn't start a line with raw HTML whose block no blank line ends", () => {
-	const markdown = toMarkdown('# <script>&#10;<a@b.co>[x]\n\nlater');
+test("markdownToMarkdown doesn't start a line with raw HTML whose block no blank line ends", () => {
+	const markdown = markdownToMarkdown('# <script>&#10;<a@b.co>[x]\n\nlater');
 
 	expect(markdown).toBe('&#x20;<script>\n<a@b.co>\\[x]\n============\n\nlater\n');
-	expect(toHtml(markdown)).toContain('<p>later</p>');
+	expect(markdownToHtml(markdown)).toContain('<p>later</p>');
 });
 
-test('toMarkdown escapes a footnote reference without a definition as text', () => {
+test('markdownToMarkdown escapes a footnote reference without a definition as text', () => {
 	const reference = { type: 'footnoteReference', identifier: '<script>', label: '<script>' };
-	const markdown = toMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children: [reference] })] });
+	const markdown = markdownToMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children: [reference] })] });
 
 	expect(markdown).toBe('\\[^\\<script>]\n');
-	expect(toHtml(markdown)).toBe('<p>[^&lt;script&gt;]</p>\n');
+	expect(markdownToHtml(markdown)).toBe('<p>[^&lt;script&gt;]</p>\n');
 });
 
-test('toMarkdown keeps blank lines out of titles', () => {
+test('markdownToMarkdown keeps blank lines out of titles', () => {
 	const definition = { type: 'definition', identifier: 'a', label: 'a', url: 'u', title: 'x\n\n<img src=x>' };
-	const markdown = toMarkdown('p', { plugins: [replaceWith(definition)] });
+	const markdown = markdownToMarkdown('p', { plugins: [replaceWith(definition)] });
 
 	expect(markdown).toBe('[a]: u "x&#xA;\n\\<img src=x>"\n');
-	expect(toHtml(markdown + '\n[a]')).toBe('<p><a href="u" title="x\n\n&lt;img src=x&gt;">a</a></p>\n');
+	expect(markdownToHtml(markdown + '\n[a]')).toBe('<p><a href="u" title="x\n\n&lt;img src=x&gt;">a</a></p>\n');
 });
 
-test('toMarkdown keeps a hard break at the start of a paragraph', () => {
-	expect(toMarkdown('\\\na')).toBe('\\\na\n');
-	expect(toMarkdown('*\\\na*')).toBe('\\\n*a*\n');
+test('markdownToMarkdown keeps a hard break at the start of a paragraph', () => {
+	expect(markdownToMarkdown('\\\na')).toBe('\\\na\n');
+	expect(markdownToMarkdown('*\\\na*')).toBe('\\\n*a*\n');
 });
 
 test.each(['\u2028', '\u2029', '\uFEFF'])(
-	'toMarkdown keeps emphasis next to %j, which is not whitespace in CommonMark',
+	'markdownToMarkdown keeps emphasis next to %j, which is not whitespace in CommonMark',
 	(text) => {
 		const emphasis: Plugin = {
 			name: 'emphasis',
@@ -719,18 +727,18 @@ test.each(['\u2028', '\u2029', '\uFEFF'])(
 		};
 
 		for (const markdown of ['a' + text + '`(x)`' + text + 'b', 'a`' + text + 'x' + text + '`b']) {
-			expect(toHtml(toMarkdown(markdown, { plugins: [emphasis] }))).toBe(
-				toHtml(markdown, { plugins: [emphasis] }),
+			expect(markdownToHtml(markdownToMarkdown(markdown, { plugins: [emphasis] }))).toBe(
+				markdownToHtml(markdown, { plugins: [emphasis] }),
 			);
 		}
 	},
 );
 
-test('toMarkdown keeps a backslash before a blank line in a title', () => {
+test('markdownToMarkdown keeps a backslash before a blank line in a title', () => {
 	const markdown = '[a]: b "x\\\\&#10;&#10;y"\n\n[a]';
 
-	expect(toMarkdown(markdown)).toBe('[a]: b "x\\\\&#xA;\ny"\n\n[a]\n');
-	expect(toHtml(toMarkdown(markdown))).toBe(toHtml(markdown));
+	expect(markdownToMarkdown(markdown)).toBe('[a]: b "x\\\\&#xA;\ny"\n\n[a]\n');
+	expect(markdownToHtml(markdownToMarkdown(markdown))).toBe(markdownToHtml(markdown));
 });
 
 test.each([
@@ -743,55 +751,57 @@ test.each([
 	['```\n  ```', '<!-- c -->\r<span>x</span>', '\n\n'],
 	['> ```\n  > ```', '<div>\r\n\r\n<span>x</span>', '\n  >\n'],
 ])(
-	'toMarkdown keeps a definition out of the paragraph that HTML from a plugin ends %j with: %j',
+	'markdownToMarkdown keeps a definition out of the paragraph that HTML from a plugin ends %j with: %j',
 	(block, value, separator) => {
 		const math: Plugin = {
 			name: 'math',
 			code: (node, ctx) => ctx.replace(node, { type: 'html', value }),
 		};
-		const markdown = toMarkdown('- ' + block + '\n  [a]: <img src=x onerror=alert(1)>', { plugins: [math] });
+		const markdown = markdownToMarkdown('- ' + block + '\n  [a]: <img src=x onerror=alert(1)>', {
+			plugins: [math],
+		});
 
 		// A quote ends with a line of only `>` instead of a blank line, which would make the item loose.
 		expect(markdown).toContain('<span>x</span>' + separator + '  [a]: <img');
-		expect(toHtml(markdown)).not.toContain('<img');
+		expect(markdownToHtml(markdown)).not.toContain('<img');
 	},
 );
 
-test('toMarkdown escapes an `@` next to a `_` marker or an escaped underscore', () => {
+test('markdownToMarkdown escapes an `@` next to a `_` marker or an escaped underscore', () => {
 	// GitHub would link `a@\\_b.co`.
-	expect(toMarkdown('a@\\_b.co')).toBe('a\\@\\_b.co\n');
+	expect(markdownToMarkdown('a@\\_b.co')).toBe('a\\@\\_b.co\n');
 
 	const strong = { type: 'strong', children: [{ type: 'text', value: 'b.co@' }] };
 	const emphasis = { type: 'emphasis', children: [{ type: 'text', value: 'a@' }, strong] };
-	const markdown = toMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children: [emphasis] })] });
+	const markdown = markdownToMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children: [emphasis] })] });
 
 	expect(markdown).toBe('*a\\@__b.co\\@__*\n');
-	expect(toHtml(markdown)).not.toContain('<a ');
+	expect(markdownToHtml(markdown)).not.toContain('<a ');
 });
 
-test('toMarkdown writes a byte order mark at the start as a character reference', () => {
-	const markdown = toMarkdown('&#xFEFF;+++\n\nsecret\n\n```\n+++\n<img src=x>\n```');
+test('markdownToMarkdown writes a byte order mark at the start as a character reference', () => {
+	const markdown = markdownToMarkdown('&#xFEFF;+++\n\nsecret\n\n```\n+++\n<img src=x>\n```');
 
 	expect(markdown).toBe('&#xFEFF;+++\n\nsecret\n\n```\n+++\n<img src=x>\n```\n');
-	expect(toHtml(markdown)).toContain('<p>secret</p>');
+	expect(markdownToHtml(markdown)).toContain('<p>secret</p>');
 });
 
-test("toMarkdown keeps HTML after a task item's checkbox in the paragraph", () => {
+test("markdownToMarkdown keeps HTML after a task item's checkbox in the paragraph", () => {
 	for (const markdown of ['- [ ] <!-- todo --> Fix *bug*\n- next', '- [ ] <div>a', '- [ ] <script>x']) {
-		expect(toHtml(toMarkdown(markdown)), markdown).toBe(toHtml(markdown));
+		expect(markdownToHtml(markdownToMarkdown(markdown)), markdown).toBe(markdownToHtml(markdown));
 	}
 
-	expect(toMarkdown('- [ ] <!-- todo --> Fix *bug*\n- next')).toBe('* [ ] <!-- todo --> Fix *bug*\n* next\n');
+	expect(markdownToMarkdown('- [ ] <!-- todo --> Fix *bug*\n- next')).toBe('* [ ] <!-- todo --> Fix *bug*\n* next\n');
 });
 
-test('toMarkdown keeps CRLF in titles in order', () => {
+test('markdownToMarkdown keeps CRLF in titles in order', () => {
 	const markdown = "![i](u 'x&#13;&#10;&#13;&#10;<b>')";
 
-	expect(toMarkdown(markdown)).toBe('![i](u "x&#xD;&#xA;&#xD;&#xA;\\<b>")\n');
-	expect(toHtml(toMarkdown(markdown))).toBe(toHtml(markdown));
+	expect(markdownToMarkdown(markdown)).toBe('![i](u "x&#xD;&#xA;&#xD;&#xA;\\<b>")\n');
+	expect(markdownToHtml(markdownToMarkdown(markdown))).toBe(markdownToHtml(markdown));
 });
 
-test('toMarkdown escapes every line of a run of block markers, in titles and text', () => {
+test('markdownToMarkdown escapes every line of a run of block markers, in titles and text', () => {
 	const cases = [
 		["[r]\n\n[r]: u 'a&#10;+&#10;+ <b>'", '[r]\n\n[r]: u "a\n\\+\n\\+ \\<b>"\n'],
 		['[x](u "a&#10;-&#10;-&#10;- <b>")', '[x](u "a\n\\-\n\\-\n\\- \\<b>")\n'],
@@ -800,24 +810,24 @@ test('toMarkdown escapes every line of a run of block markers, in titles and tex
 	];
 
 	for (const [markdown, output] of cases) {
-		expect(toMarkdown(markdown), markdown).toBe(output);
-		expect(toHtml(output), markdown).toBe(toHtml(markdown));
+		expect(markdownToMarkdown(markdown), markdown).toBe(output);
+		expect(markdownToHtml(output), markdown).toBe(markdownToHtml(markdown));
 	}
 });
 
-test('toMarkdown writes inline code on one line', () => {
+test('markdownToMarkdown writes inline code on one line', () => {
 	const code = { type: 'inlineCode', value: 'a\n|\n:-:\n|<img src=x>' };
-	const markdown = toMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children: [code] })] });
+	const markdown = markdownToMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children: [code] })] });
 
 	expect(markdown).toBe('`a | :-: |<img src=x>`\n');
-	expect(toHtml(markdown)).toBe('<p><code>a | :-: |&lt;img src=x&gt;</code></p>\n');
+	expect(markdownToHtml(markdown)).toBe('<p><code>a | :-: |&lt;img src=x&gt;</code></p>\n');
 
 	const parsed = '`a\n|\n:-:\n|<img src=x>`';
 
-	expect(toHtml(toMarkdown(parsed))).toBe(toHtml(parsed));
+	expect(markdownToHtml(markdownToMarkdown(parsed))).toBe(markdownToHtml(parsed));
 });
 
-test('toMarkdown keeps line endings in inline HTML', () => {
+test('markdownToMarkdown keeps line endings in inline HTML', () => {
 	for (const markdown of [
 		'a <b\nhref="a\nb"> c\n',
 		'a <!-- x\n2. y\n#z\n-->\n',
@@ -831,19 +841,19 @@ test('toMarkdown keeps line endings in inline HTML', () => {
 		'a <b title="\n####### c">\n',
 		'a <b title="\n0000000001. c">\n',
 	]) {
-		expect(toMarkdown(markdown), markdown).toBe(markdown);
+		expect(markdownToMarkdown(markdown), markdown).toBe(markdown);
 	}
 
 	// Without GFM, footnote definitions and table delimiter rows don't start blocks.
 	for (const markdown of ['a <b title="\n[^n]: c">\n', 'a <b title="\n|-|\n">\n']) {
-		expect(toMarkdown(markdown, { gfm: false }), markdown).toBe(markdown);
-		expect(toMarkdown(markdown), markdown).not.toBe(markdown);
+		expect(markdownToMarkdown(markdown, { gfm: false }), markdown).toBe(markdown);
+		expect(markdownToMarkdown(markdown), markdown).not.toBe(markdown);
 	}
 
 	// A line of only `>` would start a block quote.
 	const html: Plugin = { name: 'html', html: (node, ctx) => ctx.set(node, 'value', '<b\n>') };
 
-	expect(toMarkdown('a <b>', { plugins: [html] })).toBe('a <b >\n');
+	expect(markdownToMarkdown('a <b>', { plugins: [html] })).toBe('a <b >\n');
 });
 
 // Lines that end a paragraph or turn it into something else, and can only be part of inline HTML that a plugin
@@ -876,49 +886,53 @@ test.each([
 			const plugins = [{ name: 'html', html: (node, ctx) => ctx.set(node, 'value', value) } satisfies Plugin];
 
 			for (const options of [{}, { listItemIndent: 'tab' }] as const) {
-				const output = toMarkdown(markdown, { ...options, plugins });
+				const output = markdownToMarkdown(markdown, { ...options, plugins });
 
-				expect(collapse(toHtml(output)), JSON.stringify(output)).toBe(collapse(toHtml(markdown, { plugins })));
+				expect(collapse(markdownToHtml(output)), JSON.stringify(output)).toBe(
+					collapse(markdownToHtml(markdown, { plugins })),
+				);
 			}
 		}
 	}
 });
 
-test("toMarkdown writes inline HTML on one line when it doesn't start with < and end with >, or starts with a whole tag", () => {
+test("markdownToMarkdown writes inline HTML on one line when it doesn't start with < and end with >, or starts with a whole tag", () => {
 	const html = (value: string): Plugin => ({ name: 'html', html: (node, ctx) => ctx.set(node, 'value', value) });
 
 	// The last line would start a list item with the text after it, the first lines would be a whole HTML block.
-	expect(toMarkdown('a <b>. x', { plugins: [html('<b\n1')] })).toBe('a <b 1. x\n');
-	expect(toMarkdown('<b>x', { plugins: [html('\n<b>')] })).toBe('&#x20;<b>x\n');
+	expect(markdownToMarkdown('a <b>. x', { plugins: [html('<b\n1')] })).toBe('a <b 1. x\n');
+	expect(markdownToMarkdown('<b>x', { plugins: [html('\n<b>')] })).toBe('&#x20;<b>x\n');
 	// Whitespace before HTML at the start of a paragraph is encoded, as for text: in a list item it would widen the
 	// item's content, and four spaces or a tab would make indented code.
-	expect(toMarkdown('- <b>x\n\n  y', { plugins: [html(' <b>')] })).toBe('* &#x20;<b>x\n\n  y\n');
-	expect(toMarkdown('<b>x', { plugins: [html('\t<b>')] })).toBe('&#x9;<b>x\n');
+	expect(markdownToMarkdown('- <b>x\n\n  y', { plugins: [html(' <b>')] })).toBe('* &#x20;<b>x\n\n  y\n');
+	expect(markdownToMarkdown('<b>x', { plugins: [html('\t<b>')] })).toBe('&#x9;<b>x\n');
 
-	const blank = toMarkdown('p', {
+	const blank = markdownToMarkdown('p', {
 		plugins: [replaceWith({ type: 'paragraph', children: [{ type: 'html', value: '   ' }, '\na'] })],
 	});
 
 	expect(blank).toBe('&#x20; &#x20;\na\n');
-	expect(toHtml(blank)).not.toContain('<br');
+	expect(markdownToHtml(blank)).not.toContain('<br');
 	// Blank HTML between line endings doesn't end the paragraph, after which the link would read as a definition.
-	expect(toMarkdown('a&#10;<b>&#10;[`]:`t](u)', { plugins: [html('  ')] })).toBe('a\n&#x20;&#x20;\n[`]:`t](u)\n');
-	expect(toMarkdown('> <b>x', { plugins: [html('    <b>')] })).toBe('> &#x20;   <b>x\n');
-	expect(toMarkdown('<b> &lt;img src=x&gt;', { plugins: [html('<b>\nx</b>')] })).toBe(
+	expect(markdownToMarkdown('a&#10;<b>&#10;[`]:`t](u)', { plugins: [html('  ')] })).toBe(
+		'a\n&#x20;&#x20;\n[`]:`t](u)\n',
+	);
+	expect(markdownToMarkdown('> <b>x', { plugins: [html('    <b>')] })).toBe('> &#x20;   <b>x\n');
+	expect(markdownToMarkdown('<b> &lt;img src=x&gt;', { plugins: [html('<b>\nx</b>')] })).toBe(
 		'&#x20;<b>\nx</b> \\<img src=x>\n',
 	);
 });
 
-test('toMarkdown writes whitespace in footnote labels as character references', () => {
+test('markdownToMarkdown writes whitespace in footnote labels as character references', () => {
 	const markdown = '[^&#x20;<b>]: x\n\nSee [^&#x20;<b>] and [^a&#9;c]\n\n[^a&#9;c]: y';
-	const output = toMarkdown(markdown);
+	const output = markdownToMarkdown(markdown);
 
 	expect(output).toBe('[^&#x20;<b>]: x\n\nSee [^&#x20;<b>] and [^a&#9;c]\n\n[^a&#9;c]: y\n');
-	expect(toHtml(output)).not.toContain('<b>');
-	expect(toHtml(output).match(/data-footnote-ref/g)).toHaveLength(2);
+	expect(markdownToHtml(output)).not.toContain('<b>');
+	expect(markdownToHtml(output).match(/data-footnote-ref/g)).toHaveLength(2);
 });
 
-test('toMarkdown escapes a colon after a reference at the start of a line', () => {
+test('markdownToMarkdown escapes a colon after a reference at the start of a line', () => {
 	const long = '[^' + 'a'.repeat(999) + ']';
 
 	for (const markdown of [
@@ -929,27 +943,27 @@ test('toMarkdown escapes a colon after a reference at the start of a line', () =
 		// The longest footnote label, which is too long for other labels.
 		...['', 'x\n', '> x\n> '].map((start) => start + long + '\\: hidden text\n\n' + long + ': good'),
 	]) {
-		const output = toMarkdown(markdown);
+		const output = markdownToMarkdown(markdown);
 
 		expect(output, markdown).toContain(']\\:');
-		expect(toHtml(output), markdown).toBe(toHtml(markdown));
+		expect(markdownToHtml(output), markdown).toBe(markdownToHtml(markdown));
 	}
 
 	// Elsewhere in a line, or after a full or collapsed reference, it can't form a definition.
-	expect(toMarkdown('see [a]: x\n\n[a]: /u')).toBe('see [a]: x\n\n[a]: /u\n');
-	expect(toMarkdown('[a][a]: x [a][]: y\n\n[a]: /u')).toBe('[a][a]: x [a][]: y\n\n[a]: /u\n');
-	expect(toMarkdown('[a][]: y\n\n[a]: /u')).toBe('[a][]: y\n\n[a]: /u\n');
+	expect(markdownToMarkdown('see [a]: x\n\n[a]: /u')).toBe('see [a]: x\n\n[a]: /u\n');
+	expect(markdownToMarkdown('[a][a]: x [a][]: y\n\n[a]: /u')).toBe('[a][a]: x [a][]: y\n\n[a]: /u\n');
+	expect(markdownToMarkdown('[a][]: y\n\n[a]: /u')).toBe('[a][]: y\n\n[a]: /u\n');
 });
 
-test('toMarkdown throws a RangeError when deep nesting would repeat its prefixes on too many lines', () => {
-	expect(() => toMarkdown('> '.repeat(5000) + 'a\n' + 'b\n'.repeat(20_000))).toThrow(
+test('markdownToMarkdown throws a RangeError when deep nesting would repeat its prefixes on too many lines', () => {
+	expect(() => markdownToMarkdown('> '.repeat(5000) + 'a\n' + 'b\n'.repeat(20_000))).toThrow(
 		new RangeError('picomark: the output would be too large'),
 	);
 	// Real documents nest far less.
-	expect(toMarkdown('> '.repeat(20) + 'a\n' + 'b\n'.repeat(3200))).toHaveLength(3201 * 42);
+	expect(markdownToMarkdown('> '.repeat(20) + 'a\n' + 'b\n'.repeat(3200))).toHaveLength(3201 * 42);
 });
 
-test('toMarkdown writes deep nesting without overflowing the stack', () => {
+test('markdownToMarkdown writes deep nesting without overflowing the stack', () => {
 	for (const markdown of [
 		'- '.repeat(5000) + 'a',
 		'1. '.repeat(5000) + 'a',
@@ -957,40 +971,40 @@ test('toMarkdown writes deep nesting without overflowing the stack', () => {
 		'> - '.repeat(2500) + 'a',
 		'[^1]: '.repeat(5000) + 'a',
 	]) {
-		expect(toHtml(toMarkdown(markdown))).toBe(toHtml(markdown));
+		expect(markdownToHtml(markdownToMarkdown(markdown))).toBe(markdownToHtml(markdown));
 	}
 
-	expect(toMarkdown('*'.repeat(10_000) + 'a' + '*'.repeat(10_000))).toBe('**a**\n');
-	expect(toMarkdown('~~x ' + '*a **b '.repeat(3000) + 'c** d* '.repeat(3000) + 'y~~')).toMatch(
+	expect(markdownToMarkdown('*'.repeat(10_000) + 'a' + '*'.repeat(10_000))).toBe('**a**\n');
+	expect(markdownToMarkdown('~~x ' + '*a **b '.repeat(3000) + 'c** d* '.repeat(3000) + 'y~~')).toMatch(
 		/^~~x \*a \*\*b (?:a b )+c(?: d c)+\*\* d\* y~~\n$/,
 	);
 });
 
-test('toMarkdown escapes a less-than sign that would start an email autolink', () => {
-	expect(toMarkdown('&lt;$@b.c>')).toBe('\\<$@b.c>\n');
-	expect(toMarkdown('&lt;+@b>', { gfm: false })).toBe('\\<+@b>\n');
-	expect(toMarkdown('\\\\&lt;$@b.c>')).toBe('\\\\\\<$@b.c>\n');
-	expect(toMarkdown('a &lt;3 &lt;33>')).toBe('a <3 <33>\n');
+test('markdownToMarkdown escapes a less-than sign that would start an email autolink', () => {
+	expect(markdownToMarkdown('&lt;$@b.c>')).toBe('\\<$@b.c>\n');
+	expect(markdownToMarkdown('&lt;+@b>', { gfm: false })).toBe('\\<+@b>\n');
+	expect(markdownToMarkdown('\\\\&lt;$@b.c>')).toBe('\\\\\\<$@b.c>\n');
+	expect(markdownToMarkdown('a &lt;3 &lt;33>')).toBe('a <3 <33>\n');
 
 	// Also when the address goes on past the text, or a table cell reads `\|` as `|`.
 	for (const markdown of ['\\<$*x*@b.c>', '\\<*x*@b.c>', '\\<$`x`@b.c>', '\\<$~~x~~@b.c>', '\\<1*x*@b.c>']) {
-		expect(toHtml(toMarkdown(markdown)), markdown).toBe(toHtml(markdown));
+		expect(markdownToHtml(markdownToMarkdown(markdown)), markdown).toBe(markdownToHtml(markdown));
 	}
 
 	const table = '| a |\n| - |\n| &lt;$\\|@b.c> |';
 
-	expect(toHtml(toMarkdown(table))).toBe(toHtml(table));
-	expect(toHtml(toMarkdown(table))).not.toContain('mailto');
+	expect(markdownToHtml(markdownToMarkdown(table))).toBe(markdownToHtml(table));
+	expect(markdownToHtml(markdownToMarkdown(table))).not.toContain('mailto');
 });
 
-test("toMarkdown doesn't start a document with a rule that opens frontmatter", () => {
-	const output = toMarkdown('***\n\nsecret\n\n***\n\nvisible', { rule: '-' });
+test("markdownToMarkdown doesn't start a document with a rule that opens frontmatter", () => {
+	const output = markdownToMarkdown('***\n\nsecret\n\n***\n\nvisible', { rule: '-' });
 
 	expect(output).toBe('***\n\nsecret\n\n---\n\nvisible\n');
-	expect(toHtml(output)).toContain('<p>secret</p>');
+	expect(markdownToHtml(output)).toContain('<p>secret</p>');
 });
 
-test('toMarkdown keeps headings that start with HTML out of an HTML block', () => {
+test('markdownToMarkdown keeps headings that start with HTML out of an HTML block', () => {
 	for (const [markdown, output] of [
 		['# <!-- a --> b', '&#x20;<!-- a --> b\n==================\n'],
 		['# <div> \\<img src=x>', '&#x20;<div> \\<img src=x>\n========================\n'],
@@ -998,14 +1012,14 @@ test('toMarkdown keeps headings that start with HTML out of an HTML block', () =
 		["<i\nclass='x'>a\\\nb\n===", "<i\nclass='x'>a\\\nb\n=\n"],
 		['<b>\\\nz\n===', '<b>\\\nz\n=\n'],
 	]) {
-		expect(toMarkdown(markdown, { setext: true })).toBe(output);
-		expect(toHtml(output).replace('<h1> ', '<h1>')).toBe(toHtml(markdown));
+		expect(markdownToMarkdown(markdown, { setext: true })).toBe(output);
+		expect(markdownToHtml(output).replace('<h1> ', '<h1>')).toBe(markdownToHtml(markdown));
 	}
 
 	// Also when plugin HTML has spaces before it, which still start an HTML block, in headings and paragraphs.
 	const img = { type: 'text', value: ' <img src=x onerror=alert(1)>' };
 	const replace = (type: string, children: object[]) =>
-		toMarkdown('p', {
+		markdownToMarkdown('p', {
 			setext: true,
 			plugins: [replaceWith(type === 'heading' ? { type, depth: 1, children } : { type, children })],
 		});
@@ -1015,21 +1029,21 @@ test('toMarkdown keeps headings that start with HTML out of an HTML block', () =
 		[{ type: 'text', value: 'a\n' }, { type: 'html', value: '  <div>' }, img],
 	]) {
 		for (const type of ['heading', 'paragraph']) {
-			expect(toHtml(replace(type, children))).toContain('&lt;img');
+			expect(markdownToHtml(replace(type, children))).toContain('&lt;img');
 		}
 	}
 
-	const item = toMarkdown('- x', {
+	const item = markdownToMarkdown('- x', {
 		setext: true,
 		plugins: [replaceWith({ type: 'heading', depth: 1, children: [{ type: 'html', value: ' <b>' }, 'a'] })],
 	});
 
-	expect(toHtml(item)).toContain('<h1>');
+	expect(markdownToHtml(item)).toContain('<h1>');
 });
 
-test('toMarkdown leaves out plugin HTML that reads back as an autolink, but keeps text that only ends like one', () => {
+test('markdownToMarkdown leaves out plugin HTML that reads back as an autolink, but keeps text that only ends like one', () => {
 	const write = (...children: object[]) =>
-		toMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children: ['a ', ...children] })] });
+		markdownToMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children: ['a ', ...children] })] });
 	const html = (value: string) => ({ type: 'html', value });
 
 	expect(write(html('<http://x.y>'))).toBe('a&#x20;\n');
@@ -1042,7 +1056,7 @@ test('toMarkdown leaves out plugin HTML that reads back as an autolink, but keep
 	expect(write({ type: 'text', value: '<' }, html('\\|1@b.co>'))).toBe('a \\<\\|1@b.co>\n');
 
 	const cell = (...children: object[]) =>
-		toMarkdown('p', {
+		markdownToMarkdown('p', {
 			plugins: [
 				replaceWith({
 					type: 'table',
@@ -1054,17 +1068,17 @@ test('toMarkdown leaves out plugin HTML that reads back as an autolink, but keep
 	expect(cell({ type: 'text', value: '<' }, { type: 'text', value: '|$@b.co>' })).toContain('| \\<\\|$@b.co> |');
 });
 
-test('toMarkdown keeps a footnote label with an escaped character reference apart', () => {
-	const output = toMarkdown('[^&#38;#x20;]: one\n\n[^&#x20;]: two\n\n[^&#38;#x20;] [^&#x20;]');
+test('markdownToMarkdown keeps a footnote label with an escaped character reference apart', () => {
+	const output = markdownToMarkdown('[^&#38;#x20;]: one\n\n[^&#x20;]: two\n\n[^&#38;#x20;] [^&#x20;]');
 
 	expect(output).toBe('[^&#38;#x20;]: one\n\n[^&#x20;]: two\n\n[^&#38;#x20;] [^&#x20;]\n');
-	expect(toHtml(output).match(/<li id=/g)).toHaveLength(2);
+	expect(markdownToHtml(output).match(/<li id=/g)).toHaveLength(2);
 });
 
-test("toMarkdown doesn't let link text at the start of a paragraph read as a definition label", () => {
+test("markdownToMarkdown doesn't let link text at the start of a paragraph read as a definition label", () => {
 	const code = { type: 'inlineCode', value: ']:' };
 	const write = (node: object) =>
-		toMarkdown('p\n\n[r]: /r', { plugins: [replaceWith({ type: 'paragraph', children: [node] })] });
+		markdownToMarkdown('p\n\n[r]: /r', { plugins: [replaceWith({ type: 'paragraph', children: [node] })] });
 
 	// remark-stringify's empty title can't always stop it, so a leading encoded space does.
 	expect(write({ type: 'link', url: '<x>', title: null, children: [code, { type: 'text', value: 't' }] })).toBe(
@@ -1086,59 +1100,59 @@ test("toMarkdown doesn't let link text at the start of a paragraph read as a def
 	const quoted = write({ type: 'paragraph', children: [link(']:x', " 'y"), " z'"] });
 
 	expect(quoted).toBe("&#x20;[`]:x` 'y](u) z'\n\n[r]: /r\n");
-	expect(toHtml(quoted)).toContain('<a href="u"><code>]:x</code> \'y</a> z\'');
+	expect(markdownToHtml(quoted)).toContain('<a href="u"><code>]:x</code> \'y</a> z\'');
 
 	const enclosed = write({ type: 'paragraph', children: [link(']:<'), ' a>'] });
 
 	expect(enclosed).toBe('&#x20;[`]:<`](u) a>\n\n[r]: /r\n');
-	expect(toHtml(enclosed)).toContain('<a href="u"><code>]:&lt;</code></a> a&gt;');
+	expect(markdownToHtml(enclosed)).toContain('<a href="u"><code>]:&lt;</code></a> a&gt;');
 });
 
-test('toMarkdown keeps raw HTML in an empty nested item stable with tab indents', () => {
+test('markdownToMarkdown keeps raw HTML in an empty nested item stable with tab indents', () => {
 	const markdown = '- + *\n\n  <pre>\n   x\n  </pre>\n';
 
 	for (const listItemIndent of ['tab', 'mixed'] as const) {
-		const output = toMarkdown(markdown, { listItemIndent });
+		const output = markdownToMarkdown(markdown, { listItemIndent });
 
-		expect(toHtml(output), listItemIndent).toBe(toHtml(markdown));
-		expect(toMarkdown(output, { listItemIndent }), listItemIndent).toBe(output);
+		expect(markdownToHtml(output), listItemIndent).toBe(markdownToHtml(markdown));
+		expect(markdownToMarkdown(output, { listItemIndent }), listItemIndent).toBe(output);
 	}
 });
 
-test("toMarkdown starts an item's content on the next line when its first line would read as a thematic break", () => {
+test("markdownToMarkdown starts an item's content on the next line when its first line would read as a thematic break", () => {
 	for (const [markdown, options, output] of [
 		['+ a\n\n- ***\n\n  b\n', { bullet: '+' }, '+ a\n\n*\n  ***\n\n  b\n'],
 		['* a\n\n- ***\n', { rule: '-' }, '* a\n\n-\n  ---\n'],
 		['+ a\n\n* - +\n\n  b\n', {}, '* a\n\n-\n  - -\n\n  b\n'],
 	] as const) {
-		expect(toMarkdown(markdown, options), markdown).toBe(output);
-		expect(toHtml(output), markdown).toBe(toHtml(markdown));
+		expect(markdownToMarkdown(markdown, options), markdown).toBe(output);
+		expect(markdownToHtml(output), markdown).toBe(markdownToHtml(markdown));
 	}
 });
 
-test('toMarkdown writes a label of only whitespace with character references', () => {
+test('markdownToMarkdown writes a label of only whitespace with character references', () => {
 	for (const markdown of ['[&#10;]:~~~<$@b.c>', '[&#x20;]:http://a.co\n\n[x][&#x20;]']) {
-		const output = toMarkdown(markdown);
+		const output = markdownToMarkdown(markdown);
 
 		expect(output, markdown).toContain('&#');
-		expect(toHtml(output), markdown).toBe(toHtml(markdown));
+		expect(markdownToHtml(output), markdown).toBe(markdownToHtml(markdown));
 	}
 });
 
-test('toMarkdown writes a source label with a line ending on one line', () => {
+test('markdownToMarkdown writes a source label with a line ending on one line', () => {
 	for (const markdown of [
 		'[k][a\n<img src=x>]\n---\n\n[a <img src=x>]: /u',
 		'[k][a\n<http://evil.example>]\n---\n\n[a <http://evil.example>]: /u',
 		'[k][&#97;\n\tb]\n---\n\n[&#97; b]: /u\n\n[a b]: /v',
 	]) {
-		const output = toMarkdown(markdown);
+		const output = markdownToMarkdown(markdown);
 
 		expect(output.split('\n')[0], markdown).toMatch(/^## \[k\]\[[^\n]*\]$/);
-		expect(toHtml(output), markdown).toBe(toHtml(markdown));
+		expect(markdownToHtml(output), markdown).toBe(markdownToHtml(markdown));
 	}
 });
 
-test('toMarkdown collapses a shortcut reference before a bracket', () => {
+test('markdownToMarkdown collapses a shortcut reference before a bracket', () => {
 	const references = [
 		{ type: 'imageReference', identifier: 'x', label: 'x', referenceType: 'shortcut', alt: 'x' },
 		{
@@ -1149,19 +1163,19 @@ test('toMarkdown collapses a shortcut reference before a bracket', () => {
 			children: [{ type: 'text', value: 'y' }],
 		},
 	];
-	const output = toMarkdown('p\n\n[x]: /x\n[y]: /y', {
+	const output = markdownToMarkdown('p\n\n[x]: /x\n[y]: /y', {
 		plugins: [replaceWith({ type: 'paragraph', children: references })],
 	});
 
 	expect(output).toBe('![x][][y]\n\n[x]: /x\n\n[y]: /y\n');
 });
 
-test('toMarkdown keeps a definition whose label starts with ^ from reading as a footnote', () => {
+test('markdownToMarkdown keeps a definition whose label starts with ^ from reading as a footnote', () => {
 	for (const markdown of ['[a]: /u\r    [^a]: n', '[a]: /u\n    [^a]: n\n\n[x][^a] [^a][]\n\n[^a]: foot']) {
-		const output = toMarkdown(markdown);
+		const output = markdownToMarkdown(markdown);
 
 		expect(output, markdown).toContain('[ ^a]: n');
-		expect(toHtml(output), markdown).toBe(toHtml(markdown));
+		expect(markdownToHtml(output), markdown).toBe(markdownToHtml(markdown));
 	}
 });
 
@@ -1203,14 +1217,14 @@ test.each([
 		{},
 		'| a         | b |\n| --------- | - |\n| [x][p\\|q] | c |\n\n[p|q]: /u\n\n[x]: /other\n',
 	],
-])('toMarkdown keeps the structure: %s', (_, markdown, options, output) => {
-	expect(toMarkdown(markdown, options)).toBe(output);
-	expect(toHtml(output)).not.toContain('<img');
+])('markdownToMarkdown keeps the structure: %s', (_, markdown, options, output) => {
+	expect(markdownToMarkdown(markdown, options)).toBe(output);
+	expect(markdownToHtml(output)).not.toContain('<img');
 });
 
-test('toMarkdown writes no spaces or tabs before an HTML block', () => {
-	expect(toMarkdown('> a\n>\n>    <div>\n> b')).toBe('> a\n>\n> <div>\n> b\n');
-	expect(toMarkdown('a\n\n  <!-- x -->')).toBe('a\n\n<!-- x -->\n');
+test('markdownToMarkdown writes no spaces or tabs before an HTML block', () => {
+	expect(markdownToMarkdown('> a\n>\n>    <div>\n> b')).toBe('> a\n>\n> <div>\n> b\n');
+	expect(markdownToMarkdown('a\n\n  <!-- x -->')).toBe('a\n\n<!-- x -->\n');
 
 	// From plugins: spaces or a tab could make code, and after a list item's or footnote's marker they would move the
 	// lines after the first out of it. Blank HTML in between is left out, so the block still follows the list.
@@ -1243,18 +1257,18 @@ test('toMarkdown writes no spaces or tabs before an HTML block', () => {
 		['- a\n\nb', 'b', [html('\r\n'), html('  <!-- hi -->')], '* a\n\n<!-- hi -->\n'],
 		['- a\n\nb', 'b', [html('\r'), html('  <!-- hi -->')], '* a\n\n<!-- hi -->\n'],
 	] as const) {
-		const written = toMarkdown(markdown, { plugins: [replaceText(text, [...nodes])] });
+		const written = markdownToMarkdown(markdown, { plugins: [replaceText(text, [...nodes])] });
 
 		expect(written, JSON.stringify(nodes)).toBe(output);
 
 		// The block stays where the plugin put it.
 		if (markdown === '- a\n\nb') {
-			expect(toMdast(written).children.at(-1)?.type, JSON.stringify(nodes)).toBe('html');
+			expect(markdownToMdast(written).children.at(-1)?.type, JSON.stringify(nodes)).toBe('html');
 		}
 	}
 });
 
-test('toMarkdown leaves out blank HTML and empty paragraphs from plugins, which would end a list item after its bullet', () => {
+test('markdownToMarkdown leaves out blank HTML and empty paragraphs from plugins, which would end a list item after its bullet', () => {
 	const html = (value: string) => ({ type: 'html', value });
 	const paragraph = (value: string) => ({ type: 'paragraph', children: [{ type: 'text', value }] });
 	const item = (...children: object[]) => ({ type: 'listItem', spread: false, children });
@@ -1325,14 +1339,14 @@ test('toMarkdown leaves out blank HTML and empty paragraphs from plugins, which 
 				] as const,
 		),
 	] as const) {
-		const written = toMarkdown('p', { ...options, plugins: [replaceWith(node)] });
+		const written = markdownToMarkdown('p', { ...options, plugins: [replaceWith(node)] });
 
 		expect(written).toBe(output);
-		expect(toHtml(written)).toBe(rendered);
+		expect(markdownToHtml(written)).toBe(rendered);
 	}
 });
 
-test('toMarkdown keeps escaped text after plugin HTML from turning into HTML', () => {
+test('markdownToMarkdown keeps escaped text after plugin HTML from turning into HTML', () => {
 	const text = (value: string) => ({ type: 'text', value });
 	const html = (value: string) => ({ type: 'html', value });
 	const paragraph = (...children: object[]) => ({ type: 'paragraph', children });
@@ -1362,31 +1376,33 @@ test('toMarkdown keeps escaped text after plugin HTML from turning into HTML', (
 				] as const,
 		),
 	] as const) {
-		const written = toMarkdown('p', { plugins: [replaceWith(node)] });
+		const written = markdownToMarkdown('p', { plugins: [replaceWith(node)] });
 
 		expect(written).toBe(output);
-		expect(toHtml(written)).not.toContain('<img');
+		expect(markdownToHtml(written)).not.toContain('<img');
 	}
 });
 
-test('toMarkdown keeps a CR at the end of frontmatter', () => {
+test('markdownToMarkdown keeps a CR at the end of frontmatter', () => {
 	for (const markdown of ['---\n\r\r---\nx', '---\na\r\r---\nx']) {
-		const output = toMarkdown(markdown);
+		const output = markdownToMarkdown(markdown);
 
-		expect(toMdast(output).children[0], markdown).toMatchObject({ value: toMdast(markdown).children[0].value });
+		expect(markdownToMdast(output).children[0], markdown).toMatchObject({
+			value: markdownToMdast(markdown).children[0].value,
+		});
 	}
 });
 
-test.each<[string, MarkdownOptions]>([
+test.each<[string, MarkdownToMarkdownOptions]>([
 	['[\\^b c]: /u\n\n[^b c]: /v\n\n[\\^b c] [^b c]', {}],
 	['[\\^b]: /u\n\n[\\^b] [^b]\n\n[^b]: n', { gfm: false }],
 	['[\\^b]: /u\n[&#x5E;b]: /w\n\n[\\^b] [^b] [&#x5E;b]\n\n[^b]: n', { gfm: false }],
 	['[a]: /u\n    [^b]: /v\n\n[x][^b] [\\^b]\n\n[\\^b]: /w', {}],
-])('toMarkdown keeps labels starting with ^ apart: %j', (markdown, options) => {
-	const output = toMarkdown(markdown, options);
+])('markdownToMarkdown keeps labels starting with ^ apart: %j', (markdown, options) => {
+	const output = markdownToMarkdown(markdown, options);
 
-	expect(toHtml(output, options)).toBe(toHtml(markdown, options));
-	expect(toHtml(output)).toBe(toHtml(markdown, options));
+	expect(markdownToHtml(output, options)).toBe(markdownToHtml(markdown, options));
+	expect(markdownToHtml(output)).toBe(markdownToHtml(markdown, options));
 });
 
 test.each([
@@ -1399,24 +1415,24 @@ test.each([
 		'| &#x20;\\ |\n|-|',
 		'| &#x20;\\\\ |\n| -------- |\n',
 	],
-])('toMarkdown writes Markdown that a second pass keeps: %s', (_, markdown, output) => {
-	expect(toMarkdown(markdown)).toBe(output);
-	expect(toMarkdown(output)).toBe(output);
+])('markdownToMarkdown writes Markdown that a second pass keeps: %s', (_, markdown, output) => {
+	expect(markdownToMarkdown(markdown)).toBe(output);
+	expect(markdownToMarkdown(output)).toBe(output);
 });
 
-test('toMarkdown keeps labels with | and backslashes in table cells', () => {
+test('markdownToMarkdown keeps labels with | and backslashes in table cells', () => {
 	const markdown = '| [x][a\\\\\\|b] [x][a\\|b] |\n| - |\n\n[a|b]: /u\n\n[a\\\\|b]: /w';
 
-	expect(toHtml(toMarkdown(markdown))).toBe(toHtml(markdown));
-	expect(toHtml(markdown)).toContain('<a href="/w">x</a> <a href="/u">x</a>');
+	expect(markdownToHtml(markdownToMarkdown(markdown))).toBe(markdownToHtml(markdown));
+	expect(markdownToHtml(markdown)).toContain('<a href="/w">x</a> <a href="/u">x</a>');
 });
 
-test('toMarkdown writes a link with | in a table cell as a resource link, not an autolink', () => {
+test('markdownToMarkdown writes a link with | in a table cell as a resource link, not an autolink', () => {
 	const markdown = '| a |\n| - |\n| <http://x.co/a\\|b> |';
-	const output = toMarkdown(markdown);
+	const output = markdownToMarkdown(markdown);
 
 	expect(output).toContain('| [http://x.co/a\\|b](http://x.co/a\\|b) |');
-	expect(toHtml(output)).toBe(toHtml(markdown));
+	expect(markdownToHtml(output)).toBe(markdownToHtml(markdown));
 });
 
 const IMG = '<img src=x>';
@@ -1426,57 +1442,57 @@ test.each([
 	['an email address like an instruction', `[?@b.c](mailto:?@b.c)\`${IMG}\``, '&#x20;<?@b.c>'],
 	['image text like a footnote call', `[^a]: x\n\n![\\^a](/u "${IMG}")`, '![\\^a](/u'],
 	['image reference text like a footnote call', `[^a]: x\n\n[b${IMG}]: /u\n\n![\\^a][b${IMG}]`, '![\\^a][b'],
-])('toMarkdown keeps safe content from reading back as HTML: %s', (_, markdown, written) => {
-	const output = toMarkdown(markdown);
+])('markdownToMarkdown keeps safe content from reading back as HTML: %s', (_, markdown, written) => {
+	const output = markdownToMarkdown(markdown);
 
 	expect(output).toContain(written);
-	expect(toHtml(output).replace(' <a', '<a')).toBe(toHtml(markdown));
+	expect(markdownToHtml(output).replace(' <a', '<a')).toBe(markdownToHtml(markdown));
 });
 
-test('toMarkdown writes `<!---->` for definitions whose label gets too long with a space, and their references as text', () => {
+test('markdownToMarkdown writes `<!---->` for definitions whose label gets too long with a space, and their references as text', () => {
 	const label = '^' + '<img/src=x>'.padEnd(998, 'a');
-	const output = toMarkdown(`[${label}]: /u\n\n[x][${label}]`, { gfm: false });
+	const output = markdownToMarkdown(`[${label}]: /u\n\n[x][${label}]`, { gfm: false });
 
 	expect(output).toBe(`<!---->\n\n\\[x]\\[${label.replace('<', '\\<')}]\n`);
-	expect(toHtml(output, { gfm: false })).not.toContain('<img');
-	expect(toMarkdown(`[x]: /1\n    [${label}]: /2`)).toBe('[x]: /1\n\n<!---->\n');
+	expect(markdownToHtml(output, { gfm: false })).not.toContain('<img');
+	expect(markdownToMarkdown(`[x]: /1\n    [${label}]: /2`)).toBe('[x]: /1\n\n<!---->\n');
 });
 
-test('toMarkdown writes no definitions from plugins that read back as text', () => {
+test('markdownToMarkdown writes no definitions from plugins that read back as text', () => {
 	for (const identifier of ['', 'a]' + IMG, 'a\\', IMG.padEnd(1000, 'a')]) {
 		const definition = { type: 'definition', identifier, url: '/u', title: IMG };
 
-		expect(toMarkdown('p', { plugins: [replaceWith(definition)] })).toBe('<!---->\n');
+		expect(markdownToMarkdown('p', { plugins: [replaceWith(definition)] })).toBe('<!---->\n');
 	}
 
 	for (const identifier of ['', 'a ' + IMG, IMG.padEnd(1000, 'a')]) {
 		const note = { type: 'footnoteDefinition', identifier, children: [{ type: 'paragraph', children: ['n'] }] };
 
-		expect(() => toMarkdown('p', { plugins: [replaceWith(note)] })).toThrow(
-			"picomark: toMarkdown can't write a footnote label that is empty, too long or has spaces",
+		expect(() => markdownToMarkdown('p', { plugins: [replaceWith(note)] })).toThrow(
+			"picomark: can't write a footnote label that is empty, too long or has spaces",
 		);
 	}
 });
 
-test('toMarkdown throws on frontmatter that plugins leave anywhere but first', () => {
+test('markdownToMarkdown throws on frontmatter that plugins leave anywhere but first', () => {
 	const insert = (position: 'insertBefore' | 'insertAfter'): Plugin => ({
 		name: 'insert',
 		heading: (node, ctx) => ctx[position](node, { type: 'yaml', value: IMG }),
 	});
 	const remove: Plugin = { name: 'remove', heading: (node, ctx) => ctx.remove(node) };
 
-	expect(toMarkdown('# a', { plugins: [insert('insertBefore')] })).toBe(`---\n${IMG}\n---\n\n# a\n`);
+	expect(markdownToMarkdown('# a', { plugins: [insert('insertBefore')] })).toBe(`---\n${IMG}\n---\n\n# a\n`);
 	// The position counts after all plugins have run.
-	expect(toMarkdown('# a', { plugins: [insert('insertAfter'), remove] })).toBe(`---\n${IMG}\n---\n`);
+	expect(markdownToMarkdown('# a', { plugins: [insert('insertAfter'), remove] })).toBe(`---\n${IMG}\n---\n`);
 
 	for (const markdown of ['a\n\n# b', '> # a']) {
-		expect(() => toMarkdown(markdown, { plugins: [insert('insertBefore')] })).toThrow(
-			`picomark: toMarkdown can't write this "yaml" node, as it isn't the first node`,
+		expect(() => markdownToMarkdown(markdown, { plugins: [insert('insertBefore')] })).toThrow(
+			`picomark: can't write this "yaml" node, as it isn't the first node`,
 		);
 	}
 });
 
-test('toMarkdown encodes the start of a paragraph before plugin HTML that other nodes can complete to a tag', () => {
+test('markdownToMarkdown encodes the start of a paragraph before plugin HTML that other nodes can complete to a tag', () => {
 	const html = (value: string) => ({ type: 'html', value });
 	const code = { type: 'inlineCode', value: 'x' };
 
@@ -1489,28 +1505,28 @@ test('toMarkdown encodes the start of a paragraph before plugin HTML that other 
 		[[html('<kbd title="a>b">x</kbd>'), code, '\n'], '<kbd title="a>b">x</kbd>`x`\n'],
 	] as const) {
 		const paragraph = { type: 'paragraph', children: [...children, { type: 'inlineCode', value: IMG }] };
-		const output = toMarkdown('p', { plugins: [replaceWith(paragraph)] });
+		const output = markdownToMarkdown('p', { plugins: [replaceWith(paragraph)] });
 
 		expect(output).toBe(`${start}\`${IMG}\`\n`);
-		expect(toHtml(output)).not.toContain('<img');
+		expect(markdownToHtml(output)).not.toContain('<img');
 	}
 });
 
-test('toMarkdown keeps the text in attributes of inline HTML that a plugin unwraps', () => {
+test('markdownToMarkdown keeps the text in attributes of inline HTML that a plugin unwraps', () => {
 	const unwrap: Plugin = { name: 'unwrap', paragraph: (node, ctx) => ctx.replace(node, [...node.children]) };
 
 	for (const markdown of ["> <b c='\n===\n<img src=x>'>y", "<b c='\n    > <script>'>"]) {
-		const output = toMarkdown(markdown, { plugins: [unwrap] });
+		const output = markdownToMarkdown(markdown, { plugins: [unwrap] });
 
-		expect(toHtml(output), markdown).toMatch(/<p> ?<b c='[^']*'>/);
+		expect(markdownToHtml(output), markdown).toMatch(/<p> ?<b c='[^']*'>/);
 	}
 });
 
-test('toMarkdown writes no CR between other characters of text, and escapes email autolinks in descriptions', () => {
-	expect(toMarkdown('a&#13;b')).toBe('a&#xD;b\n');
-	expect(toMarkdown('**a&#13;**')).toBe('**a**\n');
-	expect(toMarkdown('[a]: b "x&#13;&#13;y"\n\n[a]')).toBe('[a]: b "x&#xD;&#xD;y"\n\n[a]\n');
-	expect(toMarkdown('![&lt;1@b.c&gt;](x) ![*&#32;a*](u)')).toBe('![\\<1@b.c>](x) ![ a](u)\n');
+test('markdownToMarkdown writes no CR between other characters of text, and escapes email autolinks in descriptions', () => {
+	expect(markdownToMarkdown('a&#13;b')).toBe('a&#xD;b\n');
+	expect(markdownToMarkdown('**a&#13;**')).toBe('**a**\n');
+	expect(markdownToMarkdown('[a]: b "x&#13;&#13;y"\n\n[a]')).toBe('[a]: b "x&#xD;&#xD;y"\n\n[a]\n');
+	expect(markdownToMarkdown('![&lt;1@b.c&gt;](x) ![*&#32;a*](u)')).toBe('![\\<1@b.c>](x) ![ a](u)\n');
 });
 
 test.each([
@@ -1518,12 +1534,12 @@ test.each([
 	['# a&#13;', 'a&#xD;\n======\n'],
 	['* a&#13;', '* a&#xD;\n'],
 	['a&#13;\nb', 'a&#xD;\nb\n'],
-])('toMarkdown encodes a CR at the end of a block or before a soft break: %j', (markdown, output) => {
-	expect(toMarkdown(markdown)).toBe(output);
-	expect(toMarkdown(output)).toBe(output);
+])('markdownToMarkdown encodes a CR at the end of a block or before a soft break: %j', (markdown, output) => {
+	expect(markdownToMarkdown(markdown)).toBe(output);
+	expect(markdownToMarkdown(output)).toBe(output);
 });
 
-test('toMarkdown keeps content from reading back as other markup next to what comes before it', () => {
+test('markdownToMarkdown keeps content from reading back as other markup next to what comes before it', () => {
 	const unwrap = (node: NodeView, ctx: Context) => ctx.replace(node, [...node.children]);
 	const remove = (node: NodeView, ctx: Context) => ctx.remove(node);
 	const plugin = (visitors: Omit<Plugin, 'name'>) => ({ plugins: [{ name: 'plugin', ...visitors }] });
@@ -1577,35 +1593,35 @@ test('toMarkdown keeps content from reading back as other markup next to what co
 		['![\\<$@b.c>][x]\n\n[x]: /u', plugin({ definition: remove }), '!\\[\\<$@b.c>]\\[x]\n'],
 		['[^<$@b.c>]\n\n[^<$@b.c>]: n', plugin({ footnoteDefinition: remove }), '\\[^\\<$@b.c>]\n'],
 	] as const) {
-		expect(toMarkdown(markdown, options), markdown).toBe(output);
+		expect(markdownToMarkdown(markdown, options), markdown).toBe(output);
 	}
 });
 
-test('toMarkdown writes no autolinks with a scheme over 32 characters', () => {
+test('markdownToMarkdown writes no autolinks with a scheme over 32 characters', () => {
 	const url = 'a'.repeat(32) + ':x';
 
-	expect(toMarkdown(`[${url}](${url})`)).toBe(`<${url}>\n`);
-	expect(toMarkdown(`[a${url}](a${url})`)).toBe(`[a${url}](a${url})\n`);
+	expect(markdownToMarkdown(`[${url}](${url})`)).toBe(`<${url}>\n`);
+	expect(markdownToMarkdown(`[a${url}](a${url})`)).toBe(`[a${url}](a${url})\n`);
 });
 
-test('toMarkdown throws on frontmatter from plugins that holds its closing fence', () => {
+test('markdownToMarkdown throws on frontmatter from plugins that holds its closing fence', () => {
 	const set = (value: string): Plugin => ({ name: 'set', yaml: (node, ctx) => ctx.set(node, 'value', value) });
 
 	for (const value of ['---', 'a\n---\nb', 'a\r--- \t\rb']) {
-		expect(() => toMarkdown('---\na\n---', { plugins: [set(value)] })).toThrow(
+		expect(() => markdownToMarkdown('---\na\n---', { plugins: [set(value)] })).toThrow(
 			'"yaml" node, as its value contains a closing fence line',
 		);
 		expect(() =>
-			toMarkdown('p', { plugins: [replaceWith({ type: 'toml', value: value.replace('---', '+++') })] }),
+			markdownToMarkdown('p', { plugins: [replaceWith({ type: 'toml', value: value.replace('---', '+++') })] }),
 		).toThrow('"toml" node, as its value contains a closing fence line');
 	}
 
 	const inside = 'a ---\n ---\n----\n--- b\n+++';
 
-	expect(toMarkdown('---\na\n---', { plugins: [set(inside)] })).toBe(`---\n${inside}\n---\n`);
+	expect(markdownToMarkdown('---\na\n---', { plugins: [set(inside)] })).toBe(`---\n${inside}\n---\n`);
 });
 
-test('toMarkdown writes stray and edge-case inserted content safely', () => {
+test('markdownToMarkdown writes stray and edge-case inserted content safely', () => {
 	const html = (value: string) => ({ type: 'html', value });
 	const p = (...children: unknown[]) => ({ type: 'paragraph', children });
 	const em = (...children: unknown[]) => ({ type: 'emphasis', children });
@@ -1664,13 +1680,13 @@ test('toMarkdown writes stray and edge-case inserted content safely', () => {
 		[p(ref(em('a '))), '[*a* ][r]'],
 		[p('a', em('b '), code(' c')), 'a*b* ` c`'],
 	] as const) {
-		const written = toMarkdown('p\n\n[r]: /u', { plugins: [replaceWith(node)] });
+		const written = markdownToMarkdown('p\n\n[r]: /u', { plugins: [replaceWith(node)] });
 
 		expect(written, JSON.stringify(node)).toBe(output + '\n\n[r]: /u\n');
 	}
 });
 
-test.each<[string, MarkdownOptions, string]>([
+test.each<[string, MarkdownToMarkdownOptions, string]>([
 	['- a\n  ***', {}, '* a\n  ***\n'],
 	['- a\n  <div>', {}, '* a\n  <div>\n'],
 	['- a\n  - b', { rule: '-' }, '* a\n  * b\n'],
@@ -1692,11 +1708,11 @@ test.each<[string, MarkdownOptions, string]>([
 	['| a&#32; |\n| - |', {}, '| a&#x20; |\n| ------- |\n'],
 	['| *a* |\n| - |', { tableCellPadding: true }, '| *a* |\n| --- |\n'],
 	['---\n---\n', {}, '---\n---\n'],
-])('toMarkdown writes %j so that it reads back the same', (markdown, options, output) => {
-	expect(toMarkdown(markdown, options)).toBe(output);
-	expect(toHtml(output, { gfm: options.gfm })).toBe(toHtml(markdown, { gfm: options.gfm }));
+])('markdownToMarkdown writes %j so that it reads back the same', (markdown, options, output) => {
+	expect(markdownToMarkdown(markdown, options)).toBe(output);
+	expect(markdownToHtml(output, { gfm: options.gfm })).toBe(markdownToHtml(markdown, { gfm: options.gfm }));
 });
 
-test('toMarkdown escapes text after a definition in a list item', () => {
-	expect(toMarkdown('- [a]: /u\n  b\\\\*\n- c')).toBe('* [a]: /u\n  b\\\\\\*\n* c\n');
+test('markdownToMarkdown escapes text after a definition in a list item', () => {
+	expect(markdownToMarkdown('- [a]: /u\n  b\\\\*\n- c')).toBe('* [a]: /u\n  b\\\\\\*\n* c\n');
 });

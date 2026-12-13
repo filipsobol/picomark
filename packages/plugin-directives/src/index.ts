@@ -61,7 +61,7 @@ const BRACKET = /\\[[\]\\]|[[\]]/g;
  * ```ts
  * const syntax = [directives({ html: ({ name }) => (name === 'note' ? { hName: 'aside' } : undefined) })];
  *
- * toHtml(':::note\nHello\n:::', { syntax });
+ * markdownToHtml(':::note\nHello\n:::', { syntax });
  * // '<aside>\n<p>Hello</p>\n</aside>\n'
  * ```
  */

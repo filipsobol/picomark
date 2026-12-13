@@ -18,10 +18,10 @@ picomark is **not** a sanitizer. Raw HTML in Markdown passes through as CommonMa
 Always sanitize HTML before rendering untrusted Markdown, for example with [DOMPurify](https://github.com/cure53/DOMPurify) (which strips dangerous tags, event handlers, and `javascript:` URLs by default):
 
 ```ts
-import { toHtml } from '@picomark/browser';
+import { markdownToHtml } from '@picomark/browser';
 import DOMPurify from 'dompurify';
 
-element.innerHTML = DOMPurify.sanitize(toHtml(untrusted));
+element.innerHTML = DOMPurify.sanitize(markdownToHtml(untrusted));
 ```
 
 In Node, DOMPurify needs a DOM window: pass a `jsdom` window (`DOMPurify(new JSDOM('').window).sanitize(html)`) or use `isomorphic-dompurify`. If your page enforces Trusted Types, see [Trusted Types](trusted-types.md).
@@ -34,9 +34,9 @@ Every function is designed to run in time linear in its input, and the parser, t
 
 To prevent amplification attacks (such as reference definitions repeating large URLs/titles, short table rows padding empty cells, deep block-quote line prefixes, or unclosed HTML formatting tags reopening across paragraphs), picomark limits its output. The exact limits may change:
 
-- **Trees and parsed HTML elements** (`toMdast`, `toHast`, `htmlToMdast` and `htmlToMarkdown`): at most **1 million + 20 × input length** characters, counting 10 characters per node plus its strings.
-- **String outputs** (`toHtml`, `toMarkdown`, `htmlToMarkdown`): at most **1 million + 128 × input length** characters and never more than **500 million**, measured as output is written so amplification stops early. Content added by plugins allows 8 instead of 128 times its size.
-- **Table alignment padding** in `toMarkdown` / `htmlToMarkdown`: its own allowance of **1 million + 20 × input length** characters. A table that exceeds it falls back to unaligned output (as with `tablePipeAlign: false`) instead of throwing.
+- **Trees and parsed HTML elements** (`markdownToMdast`, `markdownToHast`, `htmlToMdast` and `htmlToMarkdown`): at most **1 million + 20 × input length** characters, counting 10 characters per node plus its strings.
+- **String outputs** (`markdownToHtml`, `markdownToMarkdown`, `htmlToMarkdown`): at most **1 million + 128 × input length** characters and never more than **500 million**, measured as output is written so amplification stops early. Content added by plugins allows 8 instead of 128 times its size.
+- **Table alignment padding** in `markdownToMarkdown` / `htmlToMarkdown`: its own allowance of **1 million + 20 × input length** characters. A table that exceeds it falls back to unaligned output (as with `tablePipeAlign: false`) instead of throwing.
 - **HTML nesting depth**: elements nested more than **512 levels deep** (counting `html` and `body`) throw a `RangeError`.
 - **Plugin reads and inserts:** plugins that read far more of the document than its size (through `textContent`, `toJSON()`, copied nodes, long `children` or attributes in `data` that changed since the last read, or `ctx.definition` after each of many added or removed definitions), or that keep multiplying nodes pass after pass, throw a `RangeError`.
 

@@ -13,10 +13,10 @@ It works with both `@picomark/node` and `@picomark/browser`.
 Add a heading such as `## Contents` or `## Table of contents`, and the plugin puts the list under it:
 
 ```ts
-import { toMarkdown } from '@picomark/node';
+import { markdownToMarkdown } from '@picomark/node';
 import { toc } from '@picomark/plugin-toc';
 
-toMarkdown('# My project\n\n## Contents\n\n## Install\n\n## Usage\n\n### Options', { plugins: [toc()] });
+markdownToMarkdown('# My project\n\n## Contents\n\n## Install\n\n## Usage\n\n### Options', { plugins: [toc()] });
 ```
 
 ```md
@@ -37,15 +37,15 @@ toMarkdown('# My project\n\n## Contents\n\n## Install\n\n## Usage\n\n### Options
 
 The list replaces everything between that heading and the next heading of the same or higher rank, so running it again updates the list. It links only the headings after it. Without such a heading, the document stays as it is.
 
-Headings get GitHub-style ids, made with `createSlugger()` from [`@picomark/plugin-heading-ids`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-heading-ids), so the links work. When the plugin links anything, every heading without an `id` gets one, not only the linked ones. A heading that already has an `id`, for example from `headingIds()` registered before or after this plugin, keeps it, and the link uses it. With `headingIds({ prefix })`, give this plugin the same `prefix`. `toMarkdown` leaves out ids.
+Headings get GitHub-style ids, made with `createSlugger()` from [`@picomark/plugin-heading-ids`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-heading-ids), so the links work. When the plugin links anything, every heading without an `id` gets one, not only the linked ones. A heading that already has an `id`, for example from `headingIds()` registered before or after this plugin, keeps it, and the link uses it. With `headingIds({ prefix })`, give this plugin the same `prefix`. `markdownToMarkdown` leaves out ids.
 
 To render the table of contents yourself, for example in a sidebar, pass `onEntries`. It's called after each document with the depth, text and id of each heading the list would link:
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { toc } from '@picomark/plugin-toc';
 
-toHtml('# Install\n\n## Options', { plugins: [toc({ onEntries: (entries) => console.log(entries) })] });
+markdownToHtml('# Install\n\n## Options', { plugins: [toc({ onEntries: (entries) => console.log(entries) })] });
 // [{ depth: 1, text: 'Install', id: 'install' }, { depth: 2, text: 'Options', id: 'options' }]
 // returns '<h1 id="install">Install</h1>\n<h2 id="options">Options</h2>\n'
 ```

@@ -1,10 +1,10 @@
-// Unlike remark-stringify, toMarkdown first brings the tree into shapes that Markdown can hold, so text can't come
-// back as markup: as HTML such as `<ul>text</ul>` or `<b><blockquote>` makes, a run of phrasing in a container of
-// blocks becomes a paragraph, list items outside a list get one, and content outside list items in a list gets an
-// item. Blocks inside phrasing give way to their content (see `flatten`), and so do links in links and spans in spans
-// of their kind. Content outside rows and cells in a table gets them. Lists, emphasis, strong, delete and paragraphs
-// that write nothing go, as the text around them would be escaped for their markers, and text, code or spans of one
-// kind next to each other join (see `joinNeighbors`).
+// Unlike remark-stringify, markdownToMarkdown first brings the tree into shapes that Markdown can hold, so text can't
+// come back as markup: as HTML such as `<ul>text</ul>` or `<b><blockquote>` makes, a run of phrasing in a container of
+// blocks becomes a paragraph, list items outside a list get one, and content outside list items in a list gets an item.
+// Blocks inside phrasing give way to their content (see `flatten`), and so do links in links and spans in spans of
+// their kind. Content outside rows and cells in a table gets them. Lists, emphasis, strong, delete and paragraphs that
+// write nothing go, as the text around them would be escaped for their markers, and text, code or spans of one kind
+// next to each other join (see `joinNeighbors`).
 
 import { autolink } from '../syntax/autolink.ts';
 import { isLineEnding, isSpace, spaces, whitespace } from '../syntax/shared.ts';

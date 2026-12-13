@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
-import { frontmatter, toHast, toHtml, toMarkdown, toMdast } from '@picomark/browser';
+import { frontmatter, markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/browser';
 
 // Node has no DOM, like Web Workers.
 test("@picomark/browser's Markdown functions throw a clear error where there's no DOM, even without character references", () => {
-	for (const convert of [toHtml, toMdast, toMarkdown, toHast]) {
+	for (const convert of [markdownToHtml, markdownToMdast, markdownToMarkdown, markdownToHast]) {
 		expect(() => convert('a')).toThrow(
 			"picomark: @picomark/browser needs a DOM, which this runtime doesn't have. Use @picomark/node instead.",
 		);

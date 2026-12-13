@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { toHtml, toMdast } from '@picomark/node';
+import { markdownToHtml, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown } from '@picomark/node/html';
 import { renderBoth } from './helpers.ts';
 
@@ -10,7 +10,7 @@ test('email literals inside brackets are linked unless the brackets become a lin
 		'<p><a href="/u">[a@b.c] x</a> <a href="mailto:y@z.w">y@z.w</a></p>\n',
 	);
 	// An unlinked literal is plain text again, merged with its neighbors.
-	expect(toMdast('[a x@b.c d](/u)').children[0]).toMatchObject({
+	expect(markdownToMdast('[a x@b.c d](/u)').children[0]).toMatchObject({
 		children: [{ type: 'link', children: [{ type: 'text', value: 'a x@b.c d' }] }],
 	});
 });
@@ -24,7 +24,7 @@ test('`*` and `_` next to `~` open and close like in remark', () => {
 	expect(renderBoth('a*~x*')).toBe('<p>a<em>~x</em></p>\n');
 	expect(renderBoth('**x~**a')).toBe('<p><strong>x~</strong>a</p>\n');
 	expect(renderBoth('a_~x_')).toBe('<p>a_~x_</p>\n');
-	expect(toHtml('a**~x**', { gfm: false })).toBe('<p>a**~x**</p>\n');
+	expect(markdownToHtml('a**~x**', { gfm: false })).toBe('<p>a**~x**</p>\n');
 	// Tildes pair only with tildes of the same length. Overlapping spans pair by what closes first, unlike in remark.
 	expect(renderBoth('b~*~*~_')).toBe('<p>b~<em>~</em>~_</p>\n');
 	expect(renderBoth('*a* ~~b *c~~ d*')).toBe('<p><em>a</em> <del>b *c</del> d*</p>\n');
@@ -39,7 +39,7 @@ test('`*` and `_` next to `~` open and close like in remark', () => {
 	expect(renderBoth('[_ ~a*b~c*](u)')).toBe('<p><a href="u">_ <del>a*b</del>c*</a></p>\n');
 	expect(renderBoth('*a ~b* c~')).toBe('<p><em>a ~b</em> c~</p>\n');
 	// The closing run's two matches have the strikethrough's between them.
-	expect(toMdast('**~~old~~ *new***').children[0].children![0].position?.end.offset).toBe(17);
+	expect(markdownToMdast('**~~old~~ *new***').children[0].children![0].position?.end.offset).toBe(17);
 });
 
 test('Unicode space separators keep `*` and `_` from opening and closing, like in remark', () => {
@@ -111,7 +111,7 @@ test('email literals bind tighter than emphasis, except for `_` runs around them
 test('every email literal and the text around it have positions', () => {
 	// The source of each node inside the paragraph, outer nodes first.
 	const sources = (markdown: string) => {
-		const nodes = [...toMdast(markdown).children[0].children!];
+		const nodes = [...markdownToMdast(markdown).children[0].children!];
 
 		for (const node of nodes) {
 			nodes.push(...(node.children ?? []));
@@ -147,7 +147,7 @@ test("an escaped or encoded `@` doesn't anchor an email literal, like micromark"
 
 	// Also after an escaped character, and every `@` of a run.
 	for (const text of ['_@b.co', 'a_@b.co', '__@x.co', 'a@b@c.co', '+@a@b.coa.co']) {
-		expect(toHtml(htmlToMarkdown(`<p>${text}</p>`)), text).toBe(`<p>${text}</p>\n`);
+		expect(markdownToHtml(htmlToMarkdown(`<p>${text}</p>`)), text).toBe(`<p>${text}</p>\n`);
 	}
 });
 
@@ -175,7 +175,7 @@ test('`mailto:` and `xmpp:` join an email literal unless a character that can be
 
 test('numeric character references to controls and noncharacters decode to U+FFFD, like micromark', () => {
 	expect(renderBoth('&#128;&#x7F;&#xFFFF;&#1;&#9;&#xFDD0;&#x1FFFE;&#xA0;')).toBe('<p>����\t�� </p>\n');
-	expect(toMdast('&#x7F;').children[0].children![0]).toMatchObject({ value: '�' });
+	expect(markdownToMdast('&#x7F;').children[0].children![0]).toMatchObject({ value: '�' });
 });
 
 test.each([

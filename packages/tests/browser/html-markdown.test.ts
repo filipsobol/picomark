@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { toHtml } from '@picomark/browser';
+import { markdownToHtml } from '@picomark/browser';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/browser/html';
 import * as lite from '@picomark/browser/html/lite';
 import * as nodeHtml from '@picomark/node/html';
@@ -50,10 +50,10 @@ test.each(Object.entries(expected.fixtures))(
 );
 
 test.each(roundTripCases)(
-	'htmlToMarkdown from @picomark/browser/html writes Markdown that a round trip through toHtml keeps: %s',
+	'htmlToMarkdown from @picomark/browser/html writes Markdown that a round trip through markdownToHtml keeps: %s',
 	(name, html, options) => {
 		const markdown = htmlToMarkdown(html, options);
-		const again = expect(htmlToMarkdown(toHtml(markdown), options));
+		const again = expect(htmlToMarkdown(markdownToHtml(markdown), options));
 
 		(unstableRoundTrips.has(name) ? again.not : again).toBe(markdown);
 	},

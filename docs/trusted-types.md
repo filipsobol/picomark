@@ -14,7 +14,7 @@ If your page doesn't use this rule, you can skip this page. It's also only about
 
 | On a page that enforces Trusted Types | |
 | --- | --- |
-| Markdown functions: `toHtml`, `toMarkdown`, `toMdast`, `toHast`, and `compat` | Work |
+| Markdown functions: `markdownToHtml`, `markdownToMarkdown`, `markdownToMdast`, `markdownToHast`, and `compat` | Work |
 | `htmlToMarkdown` and `htmlToMdast` with a DOM node | Work, except for [`<noscript>`](#noscript) |
 | `htmlToMarkdown` and `htmlToMdast` with a string | Throw a `TypeError`. [Pass a DOM node](#converting-html-strings) instead. |
 
@@ -48,13 +48,13 @@ It takes a name, not HTML, and drops everything except letters and digits. Whate
 
 ## Showing the HTML
 
-`toHtml` returns a plain string that isn't sanitized, so the browser refuses it as well. Sanitize it, and let the sanitizer return a trusted value. With [DOMPurify](https://github.com/cure53/DOMPurify):
+`markdownToHtml` returns a plain string that isn't sanitized, so the browser refuses it as well. Sanitize it, and let the sanitizer return a trusted value. With [DOMPurify](https://github.com/cure53/DOMPurify):
 
 ```ts
-import { toHtml } from '@picomark/browser';
+import { markdownToHtml } from '@picomark/browser';
 import DOMPurify from 'dompurify';
 
-element.innerHTML = DOMPurify.sanitize(toHtml(markdown), { RETURN_TRUSTED_TYPE: true });
+element.innerHTML = DOMPurify.sanitize(markdownToHtml(markdown), { RETURN_TRUSTED_TYPE: true });
 ```
 
 DOMPurify has its own policy, `dompurify`. Add it to your list too, if you have one.

@@ -1,6 +1,6 @@
 import GithubSlugger, { slug as githubSlug } from 'github-slugger';
 import { describe, expect, test } from 'vitest';
-import { toHtml, toMarkdown } from '@picomark/node';
+import { markdownToHtml, markdownToMarkdown } from '@picomark/node';
 import { createSlugger, headingIds, headingText } from '../../src/index.ts';
 import type { Plugin } from '@picomark/node';
 
@@ -8,25 +8,27 @@ const ICON = '<span class="icon icon-link"></span>';
 
 describe('ids', () => {
 	test('adds GitHub-style ids and numbers repeats', () => {
-		expect(toHtml('# Hello world\n\n## Hello world\n\n### Hello *world*', { plugins: [headingIds()] })).toBe(
+		expect(
+			markdownToHtml('# Hello world\n\n## Hello world\n\n### Hello *world*', { plugins: [headingIds()] }),
+		).toBe(
 			'<h1 id="hello-world">Hello world</h1>\n<h2 id="hello-world-1">Hello world</h2>\n<h3 id="hello-world-2">Hello <em>world</em></h3>\n',
 		);
 	});
 
 	test('uses inline code but not inline HTML tags or image alt text', () => {
-		expect(toHtml('# Use `toHtml` <b>now</b> ![logo](x.png)', { plugins: [headingIds()] })).toBe(
-			'<h1 id="use-tohtml-now-">Use <code>toHtml</code> <b>now</b> <img src="x.png" alt="logo" /></h1>\n',
+		expect(markdownToHtml('# Use `markdownToHtml` <b>now</b> ![logo](x.png)', { plugins: [headingIds()] })).toBe(
+			'<h1 id="use-markdowntohtml-now-">Use <code>markdownToHtml</code> <b>now</b> <img src="x.png" alt="logo" /></h1>\n',
 		);
 	});
 
 	test('handles setext headings and headings in containers', () => {
-		expect(toHtml('A\n=\n\n> # B', { plugins: [headingIds()] })).toBe(
+		expect(markdownToHtml('A\n=\n\n> # B', { plugins: [headingIds()] })).toBe(
 			'<h1 id="a">A</h1>\n<blockquote>\n<h1 id="b">B</h1>\n</blockquote>\n',
 		);
 	});
 
 	test('gives headings without a slug the id `section`', () => {
-		expect(toHtml('#\n\n# !!!\n\n# Section', { plugins: [headingIds({ autolink: true })] })).toBe(
+		expect(markdownToHtml('#\n\n# !!!\n\n# Section', { plugins: [headingIds({ autolink: true })] })).toBe(
 			`<h1 id="section"></h1>\n<h1 id="section-1"><a href="#section-1" aria-hidden="true" tabindex="-1">${ICON}</a>!!!</h1>\n` +
 				`<h1 id="section-2"><a href="#section-2" aria-hidden="true" tabindex="-1">${ICON}</a>Section</h1>\n`,
 		);
@@ -42,14 +44,16 @@ describe('ids', () => {
 
 		const plugin = headingIds({ prefix: 'h-', autolink: { behavior: 'wrap' } });
 
-		expect(toHtml('# A\n\n# A', { plugins: [plugin, customId] })).toBe(
+		expect(markdownToHtml('# A\n\n# A', { plugins: [plugin, customId] })).toBe(
 			'<h1 id="custom"><a href="#custom">A</a></h1>\n<h1 id="custom"><a href="#custom">A</a></h1>\n',
 		);
 	});
 
 	test('adds `prefix` to generated ids and links', () => {
 		expect(
-			toHtml('# Config\n\n# !!!', { plugins: [headingIds({ prefix: 'h-', autolink: { content: '#' } })] }),
+			markdownToHtml('# Config\n\n# !!!', {
+				plugins: [headingIds({ prefix: 'h-', autolink: { content: '#' } })],
+			}),
 		).toBe(
 			'<h1 id="h-config"><a href="#h-config" aria-hidden="true" tabindex="-1">#</a>Config</h1>\n' +
 				'<h1 id="h-section"><a href="#h-section" aria-hidden="true" tabindex="-1">#</a>!!!</h1>\n',
@@ -66,7 +70,7 @@ describe('ids', () => {
 			},
 		};
 
-		expect(toHtml('# A\n\n> # A\n\n# A', { plugins: [headingIds(), copyQuotes] })).toBe(
+		expect(markdownToHtml('# A\n\n> # A\n\n# A', { plugins: [headingIds(), copyQuotes] })).toBe(
 			'<h1 id="a">A</h1>\n<aside>\n<h1 id="a-1">A</h1>\n</aside>\n<h1 id="a-2">A</h1>\n',
 		);
 	});
@@ -74,13 +78,13 @@ describe('ids', () => {
 	test('starts numbering again for each document', () => {
 		const plugins = [headingIds()];
 
-		expect(toHtml('# A', { plugins })).toBe('<h1 id="a">A</h1>\n');
-		expect(toHtml('# A', { plugins })).toBe('<h1 id="a">A</h1>\n');
+		expect(markdownToHtml('# A', { plugins })).toBe('<h1 id="a">A</h1>\n');
+		expect(markdownToHtml('# A', { plugins })).toBe('<h1 id="a">A</h1>\n');
 	});
 
 	test('handles long and deeply nested headings', () => {
-		const long = toHtml(`# ${'*a* '.repeat(100_000)}`, { plugins: [headingIds()] });
-		const deep = toHtml(`# ${'*a '.repeat(10_000)}b${' a*'.repeat(10_000)}`, { plugins: [headingIds()] });
+		const long = markdownToHtml(`# ${'*a* '.repeat(100_000)}`, { plugins: [headingIds()] });
+		const deep = markdownToHtml(`# ${'*a '.repeat(10_000)}b${' a*'.repeat(10_000)}`, { plugins: [headingIds()] });
 
 		expect(long).toMatch(/^<h1 id="a-a-a/);
 		expect(deep).toMatch(/^<h1 id="a-a-a/);
@@ -89,7 +93,7 @@ describe('ids', () => {
 
 describe('autolink', () => {
 	test('prepends an icon link by default', () => {
-		expect(toHtml('# A *b*', { plugins: [headingIds({ autolink: true })] })).toBe(
+		expect(markdownToHtml('# A *b*', { plugins: [headingIds({ autolink: true })] })).toBe(
 			`<h1 id="a-b"><a href="#a-b" aria-hidden="true" tabindex="-1">${ICON}</a>A <em>b</em></h1>\n`,
 		);
 	});
@@ -99,13 +103,13 @@ describe('autolink', () => {
 			autolink: { behavior: 'append', content: '#', properties: { className: ['anchor'] } },
 		});
 
-		expect(toHtml('# A *b*', { plugins: [plugin] })).toBe(
+		expect(markdownToHtml('# A *b*', { plugins: [plugin] })).toBe(
 			'<h1 id="a-b">A <em>b</em><a href="#a-b" class="anchor">#</a></h1>\n',
 		);
 	});
 
 	test('wraps the content', () => {
-		expect(toHtml('# A *b*', { plugins: [headingIds({ autolink: { behavior: 'wrap' } })] })).toBe(
+		expect(markdownToHtml('# A *b*', { plugins: [headingIds({ autolink: { behavior: 'wrap' } })] })).toBe(
 			'<h1 id="a-b"><a href="#a-b">A <em>b</em></a></h1>\n',
 		);
 	});
@@ -113,14 +117,16 @@ describe('autolink', () => {
 	test('accepts mdast nodes as content', () => {
 		const content = [{ type: 'emphasis', children: [{ type: 'text', value: '§' }] }];
 
-		expect(toHtml('# A', { plugins: [headingIds({ autolink: { content } })] })).toBe(
+		expect(markdownToHtml('# A', { plugins: [headingIds({ autolink: { content } })] })).toBe(
 			'<h1 id="a"><a href="#a" aria-hidden="true" tabindex="-1"><em>§</em></a>A</h1>\n',
 		);
 	});
 
 	test('writes links into Markdown, but not ids', () => {
-		expect(toMarkdown('# A', { plugins: [headingIds()] })).toBe('# A\n');
-		expect(toMarkdown('# A', { plugins: [headingIds({ autolink: { behavior: 'wrap' } })] })).toBe('# [A](#a)\n');
+		expect(markdownToMarkdown('# A', { plugins: [headingIds()] })).toBe('# A\n');
+		expect(markdownToMarkdown('# A', { plugins: [headingIds({ autolink: { behavior: 'wrap' } })] })).toBe(
+			'# [A](#a)\n',
+		);
 	});
 });
 
@@ -128,7 +134,7 @@ test('headingText leaves out inline HTML and image descriptions', () => {
 	let text = '';
 	const plugin: Plugin = { name: 'text', heading: (node) => (text = headingText(node)) };
 
-	toHtml('## *A* <b>B</b> ![C](c.png) `D`', { plugins: [plugin] });
+	markdownToHtml('## *A* <b>B</b> ![C](c.png) `D`', { plugins: [plugin] });
 
 	expect(text).toBe('A B  D');
 });

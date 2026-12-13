@@ -86,7 +86,7 @@ interface GeneratedNode {
 	children?: GeneratedNode[];
 }
 
-// What hast nodes that toHast generates weigh, as tree nodes do: a node each, plus their strings.
+// What hast nodes that markdownToHast generates weigh, as tree nodes do: a node each, plus their strings.
 export function weigh(node: GeneratedNode): number {
 	let sum = ELEMENT_COST + (node.value?.length ?? 0);
 

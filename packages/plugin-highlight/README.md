@@ -15,7 +15,7 @@ The plugin doesn't load languages or themes, detect languages, or highlight inli
 With Shiki, use its [synchronous API](https://shiki.style/guide/sync-usage). Its `<pre>` replaces the whole block:
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { highlight } from '@picomark/plugin-highlight';
 import { createHighlighterCoreSync } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
@@ -28,7 +28,7 @@ const shiki = createHighlighterCoreSync({
 	engine: createJavaScriptRegexEngine(),
 });
 
-toHtml('```js\nconst a = 1;\n```', {
+markdownToHtml('```js\nconst a = 1;\n```', {
 	plugins: [
 		highlight({
 			highlight: (code, lang) =>
@@ -47,14 +47,14 @@ Shiki transformers work as usual. To pass them the meta, add `meta: { __raw: met
 highlight.js and Prism return only the highlighted code. With `wrap: true`, picomark puts it in the same `<pre><code class="language-…">` it writes for plain code blocks. Return `undefined` for languages the highlighter doesn't know, and the block renders as usual:
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { highlight } from '@picomark/plugin-highlight';
 import hljs from 'highlight.js/lib/core';
 import javascript from 'highlight.js/lib/languages/javascript';
 
 hljs.registerLanguage('javascript', javascript);
 
-toHtml('```js\nconst a = 1;\n```', {
+markdownToHtml('```js\nconst a = 1;\n```', {
 	plugins: [
 		highlight({
 			highlight: (code, lang) =>
@@ -72,7 +72,7 @@ The plugin writes what `highlight` returns as raw HTML, without escaping or sani
 
 Errors that `highlight` throws, such as Shiki's error for a language it hasn't loaded, aren't caught.
 
-The plugin is meant for HTML output. `toMarkdown` writes the highlighted HTML as an HTML block instead of the fenced code, and `toHast` returns it as a `raw` node.
+The plugin is meant for HTML output. `markdownToMarkdown` writes the highlighted HTML as an HTML block instead of the fenced code, and `markdownToHast` returns it as a `raw` node.
 
 ## Options
 

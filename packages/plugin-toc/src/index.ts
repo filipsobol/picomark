@@ -46,7 +46,7 @@ type ItemNode = { type: 'listItem'; spread: boolean; children: Content[] };
  * work.
  *
  * ```ts
- * toHtml(markdown, { plugins: [toc({ onEntries: (entries) => console.log(entries) })] });
+ * markdownToHtml(markdown, { plugins: [toc({ onEntries: (entries) => console.log(entries) })] });
  * ```
  */
 export function toc(options: TocOptions = {}): Plugin {

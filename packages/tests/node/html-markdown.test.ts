@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import * as lite from '@picomark/node/html/lite';
 import { differences, expected, treeDifferences } from '../fixtures/html-markdown-expected.ts';
@@ -41,10 +41,10 @@ test.each(Object.entries(expected.fixtures))(
 
 // An editor that opens Markdown as HTML and saves it unchanged gets the same Markdown back.
 test.each(roundTripCases)(
-	'htmlToMarkdown writes Markdown that a round trip through toHtml keeps: %s',
+	'htmlToMarkdown writes Markdown that a round trip through markdownToHtml keeps: %s',
 	(name, html, options) => {
 		const markdown = htmlToMarkdown(html, options);
-		const again = expect(htmlToMarkdown(toHtml(markdown), options));
+		const again = expect(htmlToMarkdown(markdownToHtml(markdown), options));
 
 		(unstableRoundTrips.has(name) ? again.not : again).toBe(markdown);
 	},
@@ -67,7 +67,7 @@ test('htmlToMdast leaves out positions on request', () => {
 	});
 });
 
-test('htmlToMarkdown validates serializer options like toMarkdown', () => {
+test('htmlToMarkdown validates serializer options like markdownToMarkdown', () => {
 	expect(() => htmlToMarkdown('<ul><li>a</ul>', { bullet: '-', bulletOther: '-' })).toThrow(/must differ/);
 });
 
@@ -347,7 +347,7 @@ test('htmlToMarkdown keeps the checkbox of a list item that has no text after it
 	);
 
 	expect(markdown).toBe('* [x] &#x20;\n* [ ] &#x20;\n  * a\n');
-	expect(toHtml(markdown).match(/<input/g)).toHaveLength(2);
+	expect(markdownToHtml(markdown).match(/<input/g)).toHaveLength(2);
 });
 
 test.each([
@@ -520,7 +520,7 @@ test.each([
 	],
 ])("htmlToMarkdown doesn't turn text into markup: %s", (_, html, markdown) => {
 	expect(htmlToMarkdown(html)).toBe(markdown);
-	expect(toHtml(markdown)).not.toMatch(/<(?:img|script)\b|href="u"/);
+	expect(markdownToHtml(markdown)).not.toMatch(/<(?:img|script)\b|href="u"/);
 });
 
 test.each([
@@ -547,15 +547,15 @@ test.each([
 	['a link with ^ and a space', '<a href=u>^a b</a>', '[^a b](u)\n'],
 ])("htmlToMarkdown doesn't write a footnote: %s", (_, html, markdown) => {
 	expect(htmlToMarkdown(html)).toBe(markdown);
-	expect(toHtml(markdown)).toContain('<a href="u"');
-	expect(toHtml(markdown)).not.toMatch(/<img|footnote/);
+	expect(markdownToHtml(markdown)).toContain('<a href="u"');
+	expect(markdownToHtml(markdown)).not.toMatch(/<img|footnote/);
 });
 
 test('htmlToMarkdown escapes text that would start frontmatter', () => {
 	const markdown = htmlToMarkdown('<p>+++</p><p>note</p><p>+++</p>');
 
 	expect(markdown).toBe('\\+++\n\nnote\n\n\\+++\n');
-	expect(toHtml(markdown)).toBe('<p>+++</p>\n<p>note</p>\n<p>+++</p>\n');
+	expect(markdownToHtml(markdown)).toBe('<p>+++</p>\n<p>note</p>\n<p>+++</p>\n');
 });
 
 test('htmlToMarkdown writes formatting in formatting of its kind as one span', () => {

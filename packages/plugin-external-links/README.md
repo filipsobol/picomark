@@ -11,16 +11,16 @@ npm install @picomark/plugin-external-links
 It works with both `@picomark/node` and `@picomark/browser`.
 
 ```ts
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { externalLinks } from '@picomark/plugin-external-links';
 
-toHtml('[Docs](/docs) and [Example](https://example.com)', {
+markdownToHtml('[Docs](/docs) and [Example](https://example.com)', {
 	plugins: [externalLinks({ target: '_blank', rel: ['noopener', 'noreferrer'] })],
 });
 // '<p><a href="/docs">Docs</a> and <a href="https://example.com" rel="noopener noreferrer" target="_blank">Example</a></p>\n'
 ```
 
-A link is external when its URL starts with `//` or with one of `protocols`, in any case, so `HTTPS://example.com` is external too, as it is in browsers. Other links are left as they are. This includes autolinks (`<https://example.com>`, `www.example.com`) and reference links whose definition is external. Links in raw HTML are left as written. `toMarkdown` ignores the attributes.
+A link is external when its URL starts with `//` or with one of `protocols`, in any case, so `HTTPS://example.com` is external too, as it is in browsers. Other links are left as they are. This includes autolinks (`<https://example.com>`, `www.example.com`) and reference links whose definition is external. Links in raw HTML are left as written. `markdownToMarkdown` ignores the attributes.
 
 ## Options
 

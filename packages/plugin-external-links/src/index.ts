@@ -20,7 +20,7 @@ const DEFAULT_REL = ['nofollow'];
  * Adds `rel`, and `target` if set, to links with an absolute URL, such as `https://…`, like rehype-external-links.
  *
  * ```ts
- * toHtml(markdown, { plugins: [externalLinks({ rel: ['noopener', 'noreferrer'], target: '_blank' })] });
+ * markdownToHtml(markdown, { plugins: [externalLinks({ rel: ['noopener', 'noreferrer'], target: '_blank' })] });
  * ```
  */
 export function externalLinks(options: ExternalLinksOptions = {}): Plugin {

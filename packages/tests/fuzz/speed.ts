@@ -2,7 +2,7 @@
 // unit, by repetition, nesting or both, times every entry point, and reports cases where 4 times the input takes much
 // more than 4 times as long, confirmed at a larger size.
 
-import { toHast, toHtml, toMarkdown, toMdast } from '@picomark/node';
+import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { MARKDOWN_TOKENS, html, isLimitError, pick, rng, tokens } from './fuzz.ts';
 import type { Failure, Random } from './fuzz.ts';
@@ -10,11 +10,11 @@ import type { Plugin } from '@picomark/node';
 
 const noop: Plugin = { name: 'noop', text() {} };
 const MARKDOWN_ENTRIES: Record<string, (input: string) => unknown> = {
-	toHtml,
-	'toHtml with a plugin': (input) => toHtml(input, { plugins: [noop] }),
-	toMdast,
-	toHast,
-	toMarkdown,
+	markdownToHtml,
+	'markdownToHtml with a plugin': (input) => markdownToHtml(input, { plugins: [noop] }),
+	markdownToMdast,
+	markdownToHast,
+	markdownToMarkdown,
 };
 const HTML_ENTRIES: Record<string, (input: string) => unknown> = { htmlToMdast, htmlToMarkdown };
 

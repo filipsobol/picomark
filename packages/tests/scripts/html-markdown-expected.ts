@@ -1,13 +1,13 @@
 // Writes fixtures/html-markdown.json: what rehype-parse + rehype-remark (+ remark-gfm + remark-stringify) make of the
-// cases in html-cases.ts (Markdown and mdast with positions) and of the bench fixtures rendered to HTML by toHtml (the
-// HTML and the Markdown), so the tests need no oracle. Run with `pnpm generate`.
+// cases in html-cases.ts (Markdown and mdast with positions) and of the bench fixtures rendered to HTML by
+// markdownToHtml (the HTML and the Markdown), so the tests need no oracle. Run with `pnpm generate`.
 import { readFileSync, writeFileSync } from 'node:fs';
 import rehypeParse from 'rehype-parse';
 import rehypeRemark from 'rehype-remark';
 import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
-import { toHtml } from '@picomark/node';
+import { markdownToHtml } from '@picomark/node';
 import { synthetic, withOptions } from './html-cases.ts';
 import type { HtmlToMarkdownOptions } from '@picomark/node/html';
 
@@ -31,7 +31,7 @@ const cases = [
 ].map(([name, html, options]) => ({ name, html, ...(options && { options }), ...oracle(html, options) }));
 const fixtures = Object.fromEntries(
 	['small', 'medium', 'gfm', 'chat'].map((name) => {
-		const html = toHtml(readFileSync(new URL(`${name}.md`, BENCH_FIXTURES), 'utf8'));
+		const html = markdownToHtml(readFileSync(new URL(`${name}.md`, BENCH_FIXTURES), 'utf8'));
 
 		return [name, { html, markdown: oracle(html).markdown }];
 	}),

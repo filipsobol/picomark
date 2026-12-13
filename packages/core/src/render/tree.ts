@@ -277,7 +277,7 @@ export class HtmlRenderer {
 				}
 
 				throw new Error(
-					`picomark: internal error, toHtml can't handle a ${describe(TYPES[tree.kind(n)] ?? tree.kind(n))} node here.`,
+					`picomark: internal error, markdownToHtml can't handle a ${describe(TYPES[tree.kind(n)] ?? tree.kind(n))} node here.`,
 				);
 			}
 		}
