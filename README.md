@@ -4,7 +4,9 @@
 
 # picomark
 
-Fast Markdown for JavaScript that follows the CommonMark and GFM specs. Render Markdown to HTML, transform it with plugins, or convert HTML back to Markdown. Pure TypeScript with no native binaries or WebAssembly; runs in Node.js 22.12+ and modern browsers (ESM only).
+A fast Markdown parser for JavaScript. Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown.
+
+It follows the CommonMark and GFM specs, and it's all TypeScript, with no native binaries or WebAssembly. Runs in Node.js 22.12+ and modern browsers (ESM only).
 
 ```sh
 npm install @picomark/node

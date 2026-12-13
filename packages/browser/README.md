@@ -4,7 +4,7 @@
 
 # @picomark/browser
 
-Fast Markdown for browsers. Convert Markdown to HTML, edit it with plugins, or turn HTML and DOM nodes back into Markdown. It uses the browser's own HTML parser, so your users download less.
+A fast Markdown parser for browsers. Turn Markdown into HTML, customize it with plugins, or convert HTML and DOM nodes back to Markdown. It uses the browser's own HTML parser, so your users download less.
 
 ```sh
 npm install @picomark/browser
