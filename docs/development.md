@@ -133,3 +133,13 @@ Every hot-path optimization must be backed by measurements. Less code is worth s
 - Don't restate the code or its names, narrate history, add section banners, or excuse a bug or workaround. Fix it or open an issue instead.
 - Keep magic comments, such as `oxlint-disable…`, `@ts-expect-error`, Stryker markers, `// falls through`, `/* @__PURE__ */` and `/* @__NO_SIDE_EFFECTS__ */`, and the `Derived from` license headers.
 - Every public export, its option fields and the plugin `ctx` get a short, plain `/** … */` doc comment that shows on hover: what it does, defaults and when it throws, with an example only where it helps, and no JSDoc tags such as `@param`.
+
+## Releasing
+
+All published packages share one version and are released together, even those that didn't change. Pushing a version tag starts the release workflow, which checks and packs the packages, waits for a maintainer's approval, publishes them to npm and creates the GitHub release from the changelog. Before tagging, the version must be set in every published package, the changelog must have a section for it, and CI must pass on `main`. [RELEASING.md](../.github/RELEASING.md) has the exact steps.
+
+### Adding a package
+
+- **In the repository:** follow an existing package of the same kind, including its README, license, tests and `package.json` fields. Give it the same version as the others, as the release workflow picks up every package in `packages/` except the tests. Add it to the changelog and to the docs that list packages: [plugins.md](plugins.md) for plugins, [migrating.md](migrating.md) if it replaces a unified plugin, and the [table above](#repository-and-package-layout) if it has a new role.
+- **On npm, before its first release:** the release workflow can only publish packages that already exist on npm and trust it. Publish a small placeholder version by hand, set up the release workflow as the package's trusted publisher, and require two-factor authentication without bypass tokens. npm drops a trusted publisher that isn't used within two days, so do this right before the release.
+- **After its first release:** deprecate the placeholder versions.
