@@ -60,7 +60,7 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 
 				html +=
 					(ordered ? '<ol' : '<ul') +
-					listAttributes(ordered, data.listNumber(block), data.hasFlag(block, TASK)) +
+					listAttributes(ordered, data.count(block), data.hasFlag(block, TASK)) +
 					'>\n';
 				containers.push(block);
 				end = data.end(block);
@@ -87,7 +87,10 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 				const parent = containers.length === 0 ? ROOT_BLOCK : containers[containers.length - 1];
 				const tight = data.kind(parent) === ITEM && !data.hasFlag(containers[containers.length - 2], LOOSE);
 
-				html = inline.render(html + (tight ? '' : '<p>') + taskInput(data.task(block)), data.inlineText(block));
+				html = inline.render(
+					html + (tight ? '' : '<p>') + taskInput(data.marker(block)),
+					data.inlineText(block),
+				);
 
 				if (!tight) {
 					html += '</p>\n';
@@ -98,7 +101,7 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 				break;
 			}
 			case HEADING: {
-				const depth = data.headingDepth(block);
+				const depth = data.count(block);
 
 				html = inline.render(html + `<h${depth}>`, data.inlineText(block)) + `</h${depth}>\n`;
 				break;
@@ -118,7 +121,7 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 				html += renderHtmlBlock(data.text(block), inline.tagFilter);
 				break;
 			case TABLE:
-				html = renderTable(inline, html + '<table>\n', data.text(block), data.aligns(block)) + '</table>\n';
+				html = renderTable(inline, html + '<table>\n', data.text(block), data.info(block)) + '</table>\n';
 				break;
 			case DIRECTIVE: {
 				const [tag, attributes, content, close] = inline.syntax![DIRECTIVE]!.html(data.info(block));

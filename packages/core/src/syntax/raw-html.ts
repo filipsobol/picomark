@@ -136,7 +136,7 @@ export function htmlBlockStart(
 	}
 
 	blocks.close(parentDepth);
-	blocks.data.setHtmlType(blocks.push(HTML, blocks.pos), type);
+	blocks.data.setCount(blocks.push(HTML, blocks.pos), type);
 
 	return true;
 }

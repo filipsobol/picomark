@@ -54,7 +54,7 @@ export function isFenceEnd(blocks: Blocks, fence: Block): boolean {
 
 	const stop = skipRun(source, first);
 
-	return stop - first >= blocks.data.fenceLength(fence) && skipSpace(source, stop) === blocks.end;
+	return stop - first >= blocks.data.count(fence) && skipSpace(source, stop) === blocks.end;
 }
 
 // Like remark-rehype, the class ends at any whitespace, not only ASCII.

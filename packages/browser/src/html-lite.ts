@@ -1,5 +1,4 @@
 import { hastToMarkdown } from '@picomark/core/html-lite';
-import { decodeEntity } from './entity.ts';
 import { read } from './html-read.ts';
 import type { HtmlToMarkdownOptions } from '@picomark/core/html-lite';
 
@@ -10,5 +9,5 @@ export type { HtmlToMarkdownOptions };
  * and makes smaller bundles. Takes a string or a DOM node.
  */
 export function htmlToMarkdown(html: string | Node, options: HtmlToMarkdownOptions = {}): string {
-	return hastToMarkdown((budget) => read(html, budget), '', options, decodeEntity);
+	return hastToMarkdown((budget) => read(html, budget), '', options);
 }

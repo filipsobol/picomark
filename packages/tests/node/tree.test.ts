@@ -211,6 +211,26 @@ test("plugins without inline visitors render the same HTML, building inline node
 	}
 });
 
+test('a copied list takes its looseness from its items', () => {
+	const copyWithoutLooseItem: Plugin = {
+		name: 'copy',
+		before(root, ctx) {
+			const [list] = root.children;
+
+			ctx.remove(list.children[0]);
+			ctx.insertAfter(list, list);
+		},
+	};
+	const markdown = '- a\n\n  x\n- b';
+	const hast = markdownToHast(markdown, { plugins: [copyWithoutLooseItem], position: false });
+
+	expect(hast.children).toHaveLength(3);
+	expect(JSON.stringify(hast)).not.toContain('"tagName":"p"');
+	expect(markdownToHtml(markdown, { plugins: [copyWithoutLooseItem] })).toBe(
+		'<ul>\n<li>b</li>\n</ul>\n<ul>\n<li>b</li>\n</ul>\n',
+	);
+});
+
 test('unbuilt inline content follows edits to definitions and items, and builds for copies and text content', () => {
 	const markdown = '[a] *b*\n\n[a]: /x\n';
 

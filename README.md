@@ -27,7 +27,7 @@ picomark doesn't sanitize HTML. [Sanitize the output](#security) before showing 
 
 - **Fast and lean:** in our [benchmarks](https://github.com/filipsobol/picomark/blob/main/docs/benchmarks.md), 2–6× faster than other JavaScript parsers, 20–70× faster than unified with ~3× less peak memory, and close to native Rust once warmed up.
 - **Follows the specs:** passes every CommonMark 0.31.2 and GFM 0.29 spec test.
-- **Pure TypeScript, small in browsers:** no native binaries or WebAssembly, so it runs in Node.js and browsers. In browsers, ~16 kB (minified and gzipped) for Markdown to HTML with `/lite` and ~28 kB with document plugins, with no third-party dependencies in `@picomark/browser` (and only `entities` and `parse5` in `@picomark/node`).
+- **Pure TypeScript, small in browsers:** no native binaries or WebAssembly, so it runs in Node.js and browsers. In browsers, ~15 kB (minified and gzipped) for Markdown to HTML with `/lite` and ~28 kB with document plugins, with no third-party dependencies in `@picomark/browser` (and only `entities` and `parse5` in `@picomark/node`).
 - **Works both ways:** Markdown to HTML, syntax trees or cleaned-up Markdown, and HTML or live DOM nodes to Markdown.
 - **Hardened against pathological input:** linear-time parsing, no stack overflows on deeply nested Markdown, output and depth limits, fuzz-tested and mutation-tested.
 - **Easy to adopt:** [move from unified](#coming-from-unified) in two steps, starting with only the parser.
@@ -45,9 +45,9 @@ picomark doesn't sanitize HTML. [Sanitize the output](#security) before showing 
 
 | You want to | Entry point | [Document plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md#document-plugins) | [Syntax plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md#syntax-plugins) | Size (node) | Size (browser) |
 | --- | --- | :---: | :---: | ---: | ---: |
-| Turn Markdown into HTML | `/lite` | ❌ | ✅ | ~29 kB | ~16 kB |
+| Turn Markdown into HTML | `/lite` | ❌ | ✅ | ~28 kB | ~15 kB |
 | Turn Markdown into HTML, Markdown or syntax trees | none | ✅ | ✅ | ~42 kB | ~28 kB |
-| Turn HTML into Markdown | `/html/lite` | ❌ | ✅ | ~64 kB | ~22 kB |
+| Turn HTML into Markdown | `/html/lite` | ❌ | ✅ | ~64 kB | ~21 kB |
 | Turn HTML into Markdown or a syntax tree | `/html` | ✅ | ✅ | ~71 kB | ~28 kB |
 | Speed up an existing [unified pipeline](#coming-from-unified) | `/compat` | ✅ | ✅ | — | — |
 
@@ -176,7 +176,7 @@ The first step is there to make migrating easier, not as the place to stay. See 
 
 ## Performance
 
-![Static site build: Node.js docs (ms, lower is better): Sätteri (Rust) 40, picomark lite 65, picomark 67, tanstack-markdown* 154, markdown-exit 170, markdown-it 221, marked 271, unified + picomark 319, comark 340, unified 2072](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
+![Static site build: Node.js docs (ms, lower is better): Sätteri (Rust) 40, picomark lite 64, picomark 66, tanstack-markdown* 153, markdown-exit 166, markdown-it 218, marked 263, unified + picomark 329, comark 340, unified 2003](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
 
 How many times faster picomark's `markdownToHtml` is across real-world Markdown corpora (Node.js docs and npm READMEs), both in a warm process and in a one-off run from a fresh process (import included):
 
@@ -193,7 +193,7 @@ How many times faster picomark's `markdownToHtml` is across real-world Markdown 
 - **Markdown → HTML:** `markdownToHtml` is 2–6× faster than other JavaScript parsers and 20–70× faster than unified, as in the table above.
 - **Markdown → Markdown:** `markdownToMarkdown` is 25–30× faster than unified.
 - **HTML → Markdown:** `htmlToMarkdown` is 5–10× faster than unified, and 1.5–4× faster than turndown (measured without turndown's GFM plugin).
-- **Streaming AI chat:** ~2.5–4× faster than other JavaScript parsers (and ~30× faster than unified) when re-rendering a growing answer in our synthetic chat benchmark.
+- **Streaming AI chat:** ~2.5–5× faster than other JavaScript parsers (and ~30× faster than unified) when re-rendering a growing answer in our synthetic chat benchmark.
 
 These numbers are for Markdown processing only, not whole site builds. See the [benchmarks](https://github.com/filipsobol/picomark/blob/main/docs/benchmarks.md) for all results, memory numbers and bundle sizes.
 

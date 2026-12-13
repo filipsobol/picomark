@@ -1,6 +1,6 @@
 // Derived from hast-util-to-mdast 10.1.4 (MIT, © Titus Wormer, Seth Vincent); see LICENSE.
 
-import { BREAK, DELETE, LINK, LIST, PARAGRAPH, TEXT, hasChildren, phrasingKind } from '../tree/arena.ts';
+import { BREAK, DELETE, LINK, LIST, PARAGRAPH, TEXT, hasChildren, moveChildren, phrasingKind } from '../tree/arena.ts';
 import { whitespace } from './text.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Hast } from './hast.ts';
@@ -153,7 +153,7 @@ function addPart(tree: Tree, node: number, queue: number[], result: number[], pa
 	const copy = shallowCopy(tree, parent);
 	const child = shallowCopy(tree, node);
 
-	tree.moveChildren(node, copy);
+	moveChildren(tree, node, copy);
 	tree.append(child, copy);
 	result.push(child);
 }

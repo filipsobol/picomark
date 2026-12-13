@@ -36,9 +36,9 @@ export function atxHeadingStart(blocks: Blocks, parentDepth: number, first: numb
 
 	if (blocks.tree) {
 		data.setAnchors(heading, { anchors: [0, content] });
-		data.setStop(heading, end);
 	}
 
+	data.setStop(heading, end);
 	blocks.clearBlank();
 	blocks.close(blocks.stack.length - 1);
 
@@ -62,10 +62,7 @@ export function setextHeading(blocks: Blocks, depth: number, code: number): bool
 		return false;
 	}
 
-	if (blocks.tree) {
-		data.setStop(paragraph, blocks.end);
-	}
-
+	data.setStop(paragraph, blocks.end);
 	data.setHeading(paragraph, code === EQUALS_SIGN ? 1 : 2);
 	blocks.close(depth - 1);
 

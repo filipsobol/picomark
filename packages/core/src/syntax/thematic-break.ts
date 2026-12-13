@@ -31,12 +31,7 @@ export function thematicBreakStart(
 
 	blocks.close(parentDepth);
 
-	const rule = blocks.push(RULE, first);
-
-	if (blocks.tree) {
-		blocks.data.setStop(rule, end);
-	}
-
+	blocks.data.setStop(blocks.push(RULE, first), end);
 	blocks.clearBlank();
 	blocks.close(blocks.stack.length - 1);
 

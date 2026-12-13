@@ -44,7 +44,7 @@ export function markdownToHtml(markdown: string, options: LiteOptions | undefine
 	const gfm = options?.gfm ?? true;
 	const source = withoutBom(markdown);
 	const budget = new Budget(markdown.length);
-	const blocks = new Blocks(source, gfm, false, mergeSyntax(options?.syntax));
+	const blocks = new Blocks(source, gfm, undefined, mergeSyntax(options?.syntax));
 
 	blocks.parse((options?.frontmatter ?? true) ? (scanFrontmatter(source)?.content ?? 0) : 0);
 

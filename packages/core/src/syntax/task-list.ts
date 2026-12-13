@@ -33,7 +33,7 @@ export function taskMarker(blocks: Blocks, paragraph: Block): void {
 		return;
 	}
 
-	data.setTask(paragraph, isSpace(text.charCodeAt(1)) ? UNCHECKED : CHECKED);
+	data.setMarker(paragraph, isSpace(text.charCodeAt(1)) ? UNCHECKED : CHECKED);
 	data.cutText(paragraph, content, text.length);
 
 	data.setBase(paragraph, data.base(paragraph) + content);

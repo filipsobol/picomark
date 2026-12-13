@@ -38,6 +38,9 @@ import {
 	containerKind,
 	phrasingKind,
 	attentionKind,
+	moveChildren,
+	unwrap,
+	wrap,
 } from '../tree/arena.ts';
 import { inlineHtmlOnly, unclosedHtml } from './text.ts';
 import type { Tree } from '../tree/arena.ts';
@@ -238,11 +241,11 @@ function unwrapCells(tree: Tree, parent: number): void {
 		const next = (kind === ROW && first) || tree.next(child);
 
 		if (kind === CELL && first) {
-			tree.wrap(first, tree.last(child), tree.makeNode(PARAGRAPH));
+			wrap(tree, first, tree.last(child), tree.makeNode(PARAGRAPH));
 		}
 
 		if (kind === ROW || kind === CELL) {
-			tree.unwrap(child);
+			unwrap(tree, child);
 		}
 
 		child = next;
@@ -260,7 +263,7 @@ function wrapRuns(tree: Tree, parent: number, test: (child: number, run: boolean
 		}
 
 		if (first) {
-			tree.wrap(first, child ? tree.prev(child) : tree.last(parent), tree.makeNode(kind));
+			wrap(tree, first, child ? tree.prev(child) : tree.last(parent), tree.makeNode(kind));
 		}
 
 		first = 0;
@@ -321,7 +324,7 @@ function flatten(tree: Tree, n: number): void {
 
 		const resume = tree.first(child) || next;
 
-		tree.unwrap(child);
+		unwrap(tree, child);
 		child = resume;
 	}
 
@@ -407,7 +410,7 @@ function joinNeighbors(tree: Tree, parent: number): void {
 			tree.setValue(child, tree.value(child) + tree.value(next));
 			tree.unlink(next);
 		} else if (attentionKind(kind) && nextKind === kind) {
-			tree.moveChildren(next, child);
+			moveChildren(tree, next, child);
 			tree.unlink(next);
 		} else {
 			// Math would share its markers too, but joined it could mean something else.

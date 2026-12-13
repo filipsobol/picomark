@@ -45,9 +45,16 @@ Both are off by default. Turn them on with the new `syntax` option: `markdownToH
 - `externalLinks` no longer misses reference links when another plugin changes their definition, or renders another document with the same `externalLinks()`.
 - `alerts` keeps the source position of the blockquote in `markdownToMdast` and `markdownToHast`, and attributes that other plugins set on it. It no longer replaces the blockquote, so `blockquote` visitors that run before it don't see the finished alert.
 
+### Fixes
+
+- `markdownToHtml` now adds or leaves out `<p>` correctly in lists that a plugin changed and then copied.
+- `markdownToMdast` no longer keeps the whole Markdown in memory through attributes that plugins set.
+
 ### Performance
 
 - `markdownToHtml` is faster with plugins.
+- `markdownToHast` is faster.
+- Smaller bundles, most of all with `/lite` and `/html/lite`.
 
 ## 0.2.0
 

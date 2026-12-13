@@ -15,9 +15,14 @@ const FLAGS = 1;
 // The text is the source from FROM to TO, or the string at TO in `strings` if FROM is BUILT: see `appendText`.
 const FROM = 2;
 const TO = 3;
+// In `strings`: the info string of a fence, the value of a directive, or the alignment letters of a table.
 const INFO = 4;
+// The marker of a list, fence or directive, or of the first paragraph of a task, `UNCHECKED` or `CHECKED`.
 const MARKER = 5;
+// The depth of a heading, number of a list, marker length of a fence, type of raw HTML, length of indented code without
+// trailing blank lines, or where the last line of a paragraph starts in its text.
 const COUNT = 6;
+// The content indentation of a list item, or the indentation of a fence.
 const INDENT = 7;
 const LINE = 8;
 const END = 9;
@@ -48,8 +53,8 @@ const NO_FIELDS = new Int32Array(0);
 // in `release` is faster than one by one in `add`, most of all before V8 optimizes it.
 let spare: Int32Array<ArrayBuffer> | undefined;
 
-// The blocks of a document, in source order in one typed array, so that a block costs no object. Accessors that name a
-// kind of block share their fields with those of other kinds.
+// The blocks of a document, in source order in one typed array, so that a block costs no object. What a field means
+// depends on the kind of block.
 export class BlockData {
 	readonly source: string;
 	size: Block = ROOT_BLOCK;
@@ -159,9 +164,6 @@ export class BlockData {
 		}
 	}
 
-	lastLine(paragraph: Block): number {
-		return this.fields[paragraph + COUNT];
-	}
 	lastLineSource(paragraph: Block): number {
 		return this.fields[paragraph + LINE];
 	}
@@ -169,17 +171,6 @@ export class BlockData {
 		this.fields[paragraph + COUNT] = this.textLength(paragraph);
 		this.fields[paragraph + LINE] = from;
 		this.appendLine(paragraph, from, end);
-	}
-	// `UNCHECKED` or `CHECKED` for the first paragraph of a task, or 0.
-	task(paragraph: Block): number {
-		return this.fields[paragraph + MARKER];
-	}
-	setTask(paragraph: Block, state: number): void {
-		this.fields[paragraph + MARKER] = state;
-	}
-
-	headingDepth(heading: Block): number {
-		return this.fields[heading + COUNT];
 	}
 	setHeading(block: Block, depth: number): void {
 		this.fields[block + KIND] = HEADING;
@@ -189,30 +180,30 @@ export class BlockData {
 	marker(block: Block): number {
 		return this.fields[block + MARKER];
 	}
-	listNumber(list: Block): number {
-		return this.fields[list + COUNT];
+	setMarker(block: Block, marker: number): void {
+		this.fields[block + MARKER] = marker;
+	}
+	count(block: Block): number {
+		return this.fields[block + COUNT];
+	}
+	setCount(block: Block, count: number): void {
+		this.fields[block + COUNT] = count;
+	}
+	indent(block: Block): number {
+		return this.fields[block + INDENT];
+	}
+	setIndent(block: Block, indent: number): void {
+		this.fields[block + INDENT] = indent;
 	}
 	setList(list: Block, marker: number, number: number): void {
 		this.fields[list + MARKER] = marker;
 		this.fields[list + COUNT] = number;
 	}
 
-	itemIndent(item: Block): number {
-		return this.fields[item + INDENT];
-	}
-	setItemIndent(item: Block, indent: number): void {
-		this.fields[item + INDENT] = indent;
-	}
 	setDefinitions(paragraph: Block): void {
 		this.fields[paragraph + KIND] = DEFINITION;
 	}
 
-	fenceLength(fence: Block): number {
-		return this.fields[fence + COUNT];
-	}
-	fenceIndent(fence: Block): number {
-		return this.fields[fence + INDENT];
-	}
 	info(code: Block): string {
 		return this.strings[this.fields[code + INFO]];
 	}
@@ -223,24 +214,6 @@ export class BlockData {
 		this.fields[fence + INFO] = this.strings.push(info) - 1;
 	}
 
-	// Indented code: the length without trailing blank lines.
-	codeLength(code: Block): number {
-		return this.fields[code + COUNT];
-	}
-	setCodeLength(code: Block, length: number): void {
-		this.fields[code + COUNT] = length;
-	}
-
-	htmlType(html: Block): number {
-		return this.fields[html + COUNT];
-	}
-	setHtmlType(html: Block, type: number): void {
-		this.fields[html + COUNT] = type;
-	}
-
-	aligns(table: Block): string {
-		return this.strings[this.fields[table + INFO]];
-	}
 	setTable(block: Block, start: number, aligns: string): void {
 		this.fields[block + KIND] = TABLE;
 		this.fields[block + START] = start;

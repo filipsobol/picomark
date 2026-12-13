@@ -38,6 +38,7 @@ import {
 	containerKind,
 	definitionKind,
 	hasChildren,
+	positionOf,
 } from './arena.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
 import type { Tree, Position } from './arena.ts';
@@ -131,7 +132,7 @@ export function fields(tree: Tree, n: number, node: MdastNode): void {
 			node.value = own(tree.value(n));
 			break;
 		case DIRECTIVE:
-			Object.assign(node, tree.syntax![DIRECTIVE]!.fields(tree.value(n)));
+			Object.assign(node, tree.syntax![DIRECTIVE]!.fields(own(tree.value(n))));
 			break;
 		case HEADING:
 			node.depth = flags;
@@ -250,11 +251,21 @@ export function dataUnits(tree: Tree, n: number): number {
 	return units;
 }
 
+// The `data` of a node in mdast: from its syntax plugin, with what other plugins set.
+export function mdastData(tree: Tree, n: number): MdastNode['data'] {
+	const set = nodeData(tree, n);
+	const syntax = tree.syntax?.[tree.kind(n) as keyof SyntaxHooks]?.data(own(tree.value(n)));
+
+	return syntax && set
+		? { ...syntax, ...set, hProperties: { ...syntax.hProperties, ...set.hProperties } }
+		: (syntax ?? set);
+}
+
 export function toMdastNode(tree: Tree, root: number, position: boolean): MdastNode {
 	const convert = (n: number): MdastNode => {
 		const kind = tree.kind(n);
 		const node: MdastNode = { type: TYPES[kind] };
-		const at = position ? tree.position(n) : undefined;
+		const at = position ? positionOf(tree, n) : undefined;
 
 		fields(tree, n, node);
 
@@ -266,15 +277,11 @@ export function toMdastNode(tree: Tree, root: number, position: boolean): MdastN
 			node.position = at;
 		}
 
-		const set = nodeData(tree, n);
-		const syntax = tree.syntax?.[kind as keyof SyntaxHooks]?.data(tree.value(n));
-		const data =
-			syntax && set
-				? { ...syntax, ...set, hProperties: { ...syntax.hProperties, ...set.hProperties } }
-				: (syntax ?? set);
+		const data = mdastData(tree, n);
 
 		if (data) {
-			node.data = data;
+			// Cloning also copies strings that are slices of the source, which would keep all of it in memory.
+			node.data = structuredClone(data);
 		}
 
 		return node;

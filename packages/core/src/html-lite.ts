@@ -6,12 +6,10 @@ import { Converter } from './html/converter.ts';
 import { minifyWhitespace } from './html/minify.ts';
 import { markdownSettings } from './markdown/options.ts';
 import { renderMarkdown } from './markdown/writer.ts';
-import { setEntityDecoder } from './syntax/character-reference.ts';
 import { Tree } from './tree/arena.ts';
 import type { Syntax, SyntaxHooks } from './common/syntax.ts';
 import type { Hast } from './html/hast.ts';
 import type { MarkdownStyle } from './markdown/options.ts';
-import type { EntityDecoder } from './syntax/character-reference.ts';
 import type { Document } from './tree/build.ts';
 
 export { Hast, ROOT, TEXT } from './html/hast.ts';
@@ -32,11 +30,10 @@ export function hastToMarkdown(
 	read: Reader,
 	source: string,
 	options: HtmlToMarkdownOptions,
-	decode: EntityDecoder,
 	plugins?: PluginStep,
 ): string {
 	const settings = markdownSettings(options);
-	const document = fromHast(read, source, decode, plugins, mergeSyntax(options.syntax));
+	const document = fromHast(read, source, plugins, mergeSyntax(options.syntax));
 
 	// Text is escaped as with frontmatter on, which `markdownToHtml` detects by default, so `+++` and `---` in text
 	// can't turn the document into frontmatter. Without remark-frontmatter, remark-stringify doesn't escape them.
@@ -46,12 +43,9 @@ export function hastToMarkdown(
 export function fromHast(
 	read: Reader,
 	source: string,
-	decode: EntityDecoder,
 	plugins: PluginStep | undefined,
 	syntax?: SyntaxHooks,
 ): Document {
-	setEntityDecoder(decode);
-
 	const budget = new Budget(source.length);
 	const hast = read(budget);
 

@@ -1,7 +1,7 @@
 import { COLON, LEFT_SQUARE_BRACKET, LINE_FEED } from '../common/chars.ts';
 import { unescapeMarkdown } from './character-reference.ts';
 import { destination, destinationEnd, linkLabel, normalizeLabel, titleEnd } from './link.ts';
-import { skipLineSpace, skipSpace, sourceOffset } from './shared.ts';
+import { skipLineSpace, skipSpace } from './shared.ts';
 import type { Block } from '../parse/block-data.ts';
 import type { Blocks } from '../parse/block.ts';
 import type { Reference } from './link.ts';
@@ -78,8 +78,6 @@ export function stripDefinitions(blocks: Blocks, block: Block): void {
 
 	const data = blocks.data;
 	const text = data.text(block);
-	const base = data.base(block);
-	const anchors = data.anchors(block);
 	let start = 0;
 
 	while (start < text.length) {
@@ -89,21 +87,8 @@ export function stripDefinitions(blocks: Blocks, block: Block): void {
 			break;
 		}
 
-		const { label, key, url, title, end } = found;
-
-		if (blocks.tree) {
-			blocks.definitions.push({
-				block,
-				label,
-				key,
-				url,
-				title,
-				start: sourceOffset(anchors, base + start),
-				end: sourceOffset(anchors, base + end - 1) + 1,
-			});
-		}
-
-		start = Math.min(end + 1, text.length);
+		blocks.tree?.define(blocks, { block, start, ...found });
+		start = Math.min(found.end + 1, text.length);
 	}
 
 	if (!start) {
@@ -111,14 +96,5 @@ export function stripDefinitions(blocks: Blocks, block: Block): void {
 	}
 
 	data.cutText(block, start, text.length);
-
-	if (!blocks.tree) {
-		return;
-	}
-
-	data.setBase(block, base + start);
-
-	if (start < text.length) {
-		data.setStart(block, sourceOffset(anchors, base + skipSpace(text, start)));
-	}
+	blocks.tree?.cutDefinitions(blocks, block, text, start);
 }

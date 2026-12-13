@@ -40,7 +40,9 @@ import {
 	REFERENCE_TYPES,
 	definitionKind,
 	hasChildren,
+	looseList,
 	syntaxKind,
+	addAttribute,
 } from './arena.ts';
 import { ALIGN, VIEW_ID, article, itemLoose } from './mdast.ts';
 import { attributeWeight } from './weight.ts';
@@ -353,7 +355,7 @@ export function setAttribute(tree: Tree, n: number, name: string, value: unknown
 	// Frozen, as `getAttribute` returns it.
 	const after = Object.freeze(attributeValue(name, value));
 
-	tree.setAttribute(n, html, after, property);
+	addAttribute(tree, n, html, after, property);
 
 	return attributeWeight(html, after) - (before === undefined ? 0 : attributeWeight(html, before));
 }
@@ -414,6 +416,11 @@ function clone(document: Document, n: number): number {
 
 	tree.setNumber(c, tree.number(n));
 
+	// The flag of an edited list is out of date until plugins are done, which only updates the original.
+	if (kind === LIST) {
+		tree.setFlags(c, looseList(tree, n) ? tree.flags(c) | LOOSE : tree.flags(c) & ~LOOSE);
+	}
+
 	const hName = tree.hNames?.get(n);
 
 	if (hName !== undefined) {
@@ -426,7 +433,7 @@ function clone(document: Document, n: number): number {
 		const names = tree.propertyNames?.get(n);
 
 		for (const [name, value] of attributes) {
-			tree.setAttribute(c, name, value, names?.get(name));
+			addAttribute(tree, c, name, value, names?.get(name));
 		}
 	}
 

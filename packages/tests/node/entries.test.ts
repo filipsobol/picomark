@@ -89,7 +89,9 @@ test.each(['node/lite.js', 'browser/lite.js'])('%s loads no tree code', (entry) 
 
 	expect(modules).toContain('core/src/lite.ts');
 	expect(
-		modules.filter((id) => /core\/src\/((tree|markdown|html)\/|(render\/tree|html-[a-z-]+)\.ts$)/.test(id)),
+		modules.filter((id) =>
+			/core\/src\/((tree|markdown|html)\/|(parse\/block-tree|render\/tree|html-[a-z-]+)\.ts$)/.test(id),
+		),
 	).toStrictEqual([]);
 });
 

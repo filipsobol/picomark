@@ -16,8 +16,9 @@ import {
 	containerKind,
 	definitionKind,
 	hasChildren,
-	SPREAD,
 	LOOSE,
+	looseList,
+	positionOf,
 } from './arena.ts';
 import { buildPending } from './build.ts';
 import { fromMdast, setAttribute } from './mdast-insert.ts';
@@ -149,7 +150,7 @@ class View {
 	get position(): Position | undefined {
 		const n = this.#walk.check(this);
 
-		return this.#walk.positions ? this.#walk.tree.position(n) : undefined;
+		return this.#walk.positions ? positionOf(this.#walk.tree, n) : undefined;
 	}
 
 	get data(): NodeView['data'] {
@@ -673,13 +674,9 @@ class Walk {
 	// Like remark-rehype, an edited list is loose when it or one of its items is spread.
 	private relist(list: number): void {
 		const tree = this.tree;
-		let loose = (tree.flags(list) & SPREAD) !== 0;
+		const flags = tree.flags(list);
 
-		for (let item = tree.first(list); item && !loose; item = tree.next(item)) {
-			loose = tree.kind(item) === ITEM && (tree.flags(item) & SPREAD) !== 0;
-		}
-
-		tree.setFlags(list, loose ? tree.flags(list) | LOOSE : tree.flags(list) & ~LOOSE);
+		tree.setFlags(list, looseList(tree, list) ? flags | LOOSE : flags & ~LOOSE);
 	}
 
 	private unlink(n: number): void {

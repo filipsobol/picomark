@@ -1,13 +1,55 @@
 // Derived from mdast-util-to-hast (MIT, © Titus Wormer); see LICENSE.
 import { ELEMENT_COST, weigh } from '../common/budget.ts';
 import { describe } from '../common/describe.ts';
-import { FootnoteIds } from '../syntax/footnote.ts';
-import { foldCase, normalizeUri } from '../syntax/link.ts';
+import { FootnoteIds, footnoteKey } from '../syntax/footnote.ts';
+import { normalizeLabel, normalizeUri } from '../syntax/link.ts';
 import { trimLines } from '../syntax/shared.ts';
-import { itemLoose } from './mdast.ts';
+import {
+	ROOT,
+	QUOTE,
+	LIST,
+	ITEM,
+	PARAGRAPH,
+	HEADING,
+	RULE,
+	CODE,
+	MATH,
+	DIRECTIVE,
+	HTML,
+	TABLE,
+	ROW,
+	CELL,
+	FOOTNOTE,
+	DEFINITION,
+	TEXT,
+	EMPHASIS,
+	STRONG,
+	DELETE,
+	INLINE_CODE,
+	INLINE_MATH,
+	LINK,
+	IMAGE,
+	LINK_REF,
+	IMAGE_REF,
+	FOOTNOTE_REF,
+	BREAK,
+	YAML,
+	TOML,
+	ORDERED,
+	NO_START,
+	UNCHECKED,
+	CHECKED,
+	NO_ALIGN,
+	NO_ALT,
+	TYPES,
+	hasChildren,
+	looseList,
+	positionOf,
+} from './arena.ts';
+import { ALIGN, indexDefinitions, mdastData, own, textContent } from './mdast.ts';
 import type { Budget } from '../common/budget.ts';
-import type { Position } from './arena.ts';
-import type { MdastNode } from './mdast.ts';
+import type { Position, Tree } from './arena.ts';
+import type { Document } from './build.ts';
 
 const TASK_CLASS = 'task-list-item';
 const TASK_LIST_CLASS = 'contains-task-list';
@@ -26,61 +68,36 @@ export type HastNode = {
 export type HastRoot = HastNode & { type: 'root'; children: HastNode[] };
 
 type Result = HastNode | HastNode[] | undefined;
-type Frame = {
-	node: MdastNode;
-	parent: MdastNode | undefined;
-	index: number;
-	next: number;
-	limit: number;
-	results: HastNode[];
-};
+// A node being converted: its next child, or 0, what the ones before it became, and whether it's a loose list.
+type Frame = { n: number; child: number; results: HastNode[]; loose: boolean };
 
 const LINE_ENDING = /\r?\n|\r/g;
 
 /** Like mdast-util-to-hast with `allowDangerousHtml`. */
-export function mdastToHast(tree: MdastNode, budget: Budget): HastRoot {
-	return new HastBuilder(tree, budget).run();
+export function toHast(document: Document, positions: boolean): HastRoot {
+	if (document.stale) {
+		indexDefinitions(document);
+	}
+
+	return new HastBuilder(document, positions).run();
 }
 
 class HastBuilder {
-	private readonly tree: MdastNode;
+	private readonly document: Document;
+	private readonly tree: Tree;
 	private readonly budget: Budget;
-	private readonly definitions = new Map<string, MdastNode>();
-	private readonly footnotes = new Map<string, MdastNode>();
-	private readonly notes = new FootnoteIds(() => this.footnotes.keys(), normalizeUri);
-	// The looseness of each list, so wide documents don't rescan them.
-	private readonly loose = new Map<MdastNode, boolean>();
+	private readonly positions: boolean;
+	private readonly notes = new FootnoteIds(() => this.document.footnotes.keys(), normalizeUri);
 
-	constructor(tree: MdastNode, budget: Budget) {
-		this.tree = tree;
-		this.budget = budget;
-
-		const stack = [tree];
-
-		while (stack.length) {
-			const node = stack.pop()!;
-
-			if (node.type === 'definition' || node.type === 'footnoteDefinition') {
-				const id = foldCase(String(node.identifier));
-				const map = node.type === 'definition' ? this.definitions : this.footnotes;
-
-				if (!map.has(id)) {
-					map.set(id, node);
-				}
-			}
-
-			const children = node.children;
-
-			if (children) {
-				for (let i = children.length - 1; i >= 0; i--) {
-					stack.push(children[i]);
-				}
-			}
-		}
+	constructor(document: Document, positions: boolean) {
+		this.document = document;
+		this.tree = document.tree;
+		this.budget = document.tree.budget;
+		this.positions = positions;
 	}
 
 	run(): HastRoot {
-		const result = this.convert(this.tree, undefined) as HastRoot;
+		const result = this.convert(this.document.root) as HastRoot;
 		const foot = this.footer();
 
 		if (foot) {
@@ -115,26 +132,26 @@ class HastBuilder {
 		return result;
 	}
 
-	private convert(node: MdastNode, parent: MdastNode | undefined): Result {
-		const top = this.frame(node, parent);
-		const stack: Frame[] = [top];
+	private convert(root: number): Result {
+		const tree = this.tree;
+		const stack = [this.frame(root)];
 		let result: Result;
 
 		while (stack.length) {
 			const frame = stack[stack.length - 1];
-			const children = frame.node.children;
+			const child = frame.child;
 
-			if (children && frame.next < frame.limit) {
-				const index = frame.next++;
-
-				stack.push(this.frame(children[index], frame.node, index));
+			if (child) {
+				frame.child = tree.next(child);
+				stack.push(this.frame(child));
 				continue;
 			}
 
 			stack.pop();
-			result = this.handle(frame);
 
 			const outer = stack[stack.length - 1];
+
+			result = this.handle(frame, outer);
 
 			if (outer && result) {
 				add(outer.results, result);
@@ -144,11 +161,11 @@ class HastBuilder {
 		return result;
 	}
 
-	private all(node: MdastNode): HastNode[] {
+	private all(n: number): HastNode[] {
 		const results: HastNode[] = [];
 
-		for (const child of node.children ?? []) {
-			const result = this.convert(child, node);
+		for (let child = this.tree.first(n); child; child = this.tree.next(child)) {
+			const result = this.convert(child);
 
 			if (result) {
 				add(results, result);
@@ -158,170 +175,178 @@ class HastBuilder {
 		return results;
 	}
 
-	private frame(node: MdastNode, parent: MdastNode | undefined, index = 0): Frame {
-		const children = node.children;
-		// Definitions render elsewhere, and rows convert their cells.
-		const limit =
-			children && node.type !== 'definition' && node.type !== 'footnoteDefinition' && node.type !== 'tableRow'
-				? children.length
-				: 0;
+	private frame(n: number): Frame {
+		const kind = this.tree.kind(n);
+		// Footnotes render elsewhere, and rows convert their cells.
+		const walks = hasChildren(kind) && kind !== FOOTNOTE && kind !== ROW;
 
-		return { node, parent, index, next: 0, limit, results: [] };
+		return {
+			n,
+			child: walks ? this.tree.first(n) : 0,
+			results: [],
+			loose: kind === LIST && looseList(this.tree, n),
+		};
 	}
 
-	private patch(from: MdastNode, to: HastNode): HastNode {
-		if (from.position) {
-			const { start, end } = from.position;
+	private patch(n: number, to: HastNode): HastNode {
+		const position = this.positions ? positionOf(this.tree, n) : undefined;
 
-			to.position = { start: { ...start }, end: { ...end } };
+		if (position) {
+			to.position = position;
 		}
 
 		return to;
 	}
 
-	private element(
-		node: MdastNode,
-		tagName: string,
-		properties: Record<string, unknown>,
-		children: HastNode[],
-	): HastNode {
-		return this.finish(node, element(tagName, properties, children));
+	private element(n: number, tagName: string, properties: Record<string, unknown>, children: HastNode[]): HastNode {
+		return this.finish(n, element(tagName, properties, children));
 	}
 
-	private handle({ node, parent, index, results }: Frame): Result {
-		switch (node.type) {
-			case 'root':
-				return this.patch(node, { type: 'root', children: this.wrap(results, false) });
-			case 'blockquote':
-				return this.element(node, 'blockquote', {}, this.wrap(results, true));
-			case 'break':
-				return [this.element(node, 'br', {}, []), this.text('\n')];
-			case 'code':
-				return this.code(node);
-			case 'delete':
-				return this.element(node, 'del', {}, results);
-			case 'emphasis':
-				return this.element(node, 'em', {}, results);
-			case 'strong':
-				return this.element(node, 'strong', {}, results);
-			case 'paragraph':
-				return this.element(node, 'p', {}, results);
-			case 'heading':
-				return this.element(node, 'h' + node.depth, {}, results);
-			case 'thematicBreak':
-				return this.element(node, 'hr', {}, []);
-			case 'footnoteReference':
-				return this.footnoteReference(node);
-			case 'html':
-				return this.finish(node, { type: 'raw', value: node.value as string });
-			case 'image':
-			case 'imageReference':
-			case 'link':
-			case 'linkReference':
-				return this.resource(node, results);
-			case 'inlineCode': {
-				const value = (node.value as string).replace(LINE_ENDING, ' ');
-				const text = this.patch(node, { type: 'text', value });
+	private handle({ n, results }: Frame, outer: Frame | undefined): Result {
+		const tree = this.tree;
+		const kind = tree.kind(n);
+
+		switch (kind) {
+			case ROOT:
+				return this.patch(n, { type: 'root', children: this.wrap(results, false) });
+			case QUOTE:
+				return this.element(n, 'blockquote', {}, this.wrap(results, true));
+			case BREAK:
+				return [this.element(n, 'br', {}, []), this.text('\n')];
+			case CODE:
+				return this.code(n);
+			case DELETE:
+				return this.element(n, 'del', {}, results);
+			case EMPHASIS:
+				return this.element(n, 'em', {}, results);
+			case STRONG:
+				return this.element(n, 'strong', {}, results);
+			case PARAGRAPH:
+				return this.element(n, 'p', {}, results);
+			case HEADING:
+				return this.element(n, 'h' + tree.flags(n), {}, results);
+			case RULE:
+				return this.element(n, 'hr', {}, []);
+			case FOOTNOTE_REF:
+				return this.footnoteReference(n);
+			case HTML:
+				return this.finish(n, { type: 'raw', value: own(tree.value(n)) });
+			case IMAGE:
+			case IMAGE_REF:
+			case LINK:
+			case LINK_REF:
+				return this.resource(n, kind, results);
+			case INLINE_CODE: {
+				const value = own(tree.value(n)).replace(LINE_ENDING, ' ');
+				const text = this.patch(n, { type: 'text', value });
 
 				// The element stands for the node.
 				this.budget.spend(ELEMENT_COST);
 
-				return this.element(node, 'code', {}, [text]);
+				return this.element(n, 'code', {}, [text]);
 			}
-			case 'list':
-				return this.list(node, results);
-			case 'listItem':
-				return this.listItem(node, parent, results);
-			case 'table':
-				return this.table(node, results);
-			case 'tableRow':
-				return this.tableRow(node, parent, index);
-			case 'tableCell':
+			case LIST:
+				return this.list(n, results);
+			case ITEM:
+				return this.listItem(n, results, outer?.loose ?? false);
+			case TABLE:
+				return this.table(n, results);
+			case ROW:
+				return this.tableRow(n);
+			case CELL:
 				// Only for cells outside rows, which build their cells.
-				return this.element(node, 'td', {}, results);
-			case 'text':
-				return this.finish(node, { type: 'text', value: trimLines(String(node.value)) });
-			case 'definition':
-			case 'footnoteDefinition':
-			case 'yaml':
-			case 'toml':
+				return this.element(n, 'td', {}, results);
+			case TEXT:
+				return this.finish(n, { type: 'text', value: trimLines(own(tree.value(n))) });
+			case DEFINITION:
+			case FOOTNOTE:
+			case YAML:
+			case TOML:
 				return undefined;
+			case INLINE_MATH:
+			case MATH: {
+				const content = (mdastData(tree, n)!.hChildren ?? []) as HastNode[];
+
+				this.budget.spend(content.reduce((cost, child) => cost + weigh(child), 0));
+
+				// `applyData` adds the name and properties.
+				return this.element(n, 'div', {}, content);
+			}
+			case DIRECTIVE:
+				return this.element(n, 'div', {}, this.wrap(results, true));
 			default:
-				// Like remark-rehype for nodes it doesn't know; `applyData` adds the name and properties.
-				if (node.data?.hName) {
-					const given = (node.data.hChildren ?? []) as HastNode[];
-
-					this.budget.spend(given.reduce((cost, child) => cost + weigh(child), 0));
-
-					return this.element(node, 'div', {}, node.children ? this.wrap(results, true) : given);
-				}
-
 				throw new Error(
-					`picomark: internal error, markdownToHast can't handle a ${describe(node.type)} node here.`,
+					`picomark: internal error, markdownToHast can't handle a ${describe(TYPES[kind] ?? kind)} node here.`,
 				);
 		}
 	}
 
-	private finish(node: MdastNode, result: HastNode): HastNode {
-		return applyData(node, this.patch(node, result));
+	private finish(n: number, result: HastNode): HastNode {
+		return applyData(mdastData(this.tree, n), this.patch(n, result));
 	}
 
-	private code(node: MdastNode): HastNode {
-		const value = node.value ? node.value + '\n' : '';
+	private code(n: number): HastNode {
+		const tree = this.tree;
+		const value = tree.value(n) && own(tree.value(n)) + '\n';
+		const lang = tree.extra(n);
+		const meta = tree.label(n);
 		const properties: Record<string, unknown> = {};
 
-		if (node.lang) {
-			properties.className = ['language-' + (node.lang as string).split(/\s+/)[0]];
+		if (lang) {
+			properties.className = ['language-' + own(lang).split(/\s+/)[0]];
 		}
 
 		const code = element('code', properties, [{ type: 'text', value }]);
 
-		if (node.meta) {
-			code.data = { meta: node.meta };
+		if (meta) {
+			code.data = { meta: own(meta) };
 		}
 
 		// The `pre` stands for the node.
 		this.budget.spend(weigh(code));
 
-		return this.patch(node, element('pre', {}, [this.finish(node, code)]));
+		return this.patch(n, element('pre', {}, [this.finish(n, code)]));
 	}
 
 	// A reference without a definition renders as its text.
-	private resource(node: MdastNode, results: HastNode[]): Result {
-		let definition: MdastNode | undefined = node;
+	private resource(n: number, kind: number, results: HastNode[]): Result {
+		const tree = this.tree;
+		const image = kind === IMAGE || kind === IMAGE_REF;
+		const definition =
+			kind === LINK || kind === IMAGE ? n : this.document.definitions.get(normalizeLabel(tree.label(n)!));
+		const alt = image && !(tree.flags(n) & NO_ALT) ? own(textContent(tree, n)) : undefined;
 
-		if (node.type === 'imageReference' || node.type === 'linkReference') {
-			definition = this.definitions.get(foldCase(String(node.identifier)));
-
-			if (!definition) {
-				return node.type === 'linkReference'
-					? results
-					: this.text((node.alt as string | null | undefined) ?? '');
-			}
+		if (definition === undefined) {
+			return image ? this.text(alt ?? '') : results;
 		}
 
-		const image = node.type === 'image' || node.type === 'imageReference';
-		const properties = this.resourceProperties(node, definition, image);
+		const properties = this.resourceProperties(n, definition, image, alt);
 
-		return this.element(node, image ? 'img' : 'a', properties, image ? [] : results);
+		return this.element(n, image ? 'img' : 'a', properties, image ? [] : results);
 	}
 
-	private resourceProperties(node: MdastNode, definition: MdastNode, image: boolean): Record<string, unknown> {
+	private resourceProperties(
+		n: number,
+		definition: number,
+		image: boolean,
+		alt: string | undefined,
+	): Record<string, unknown> {
+		const tree = this.tree;
 		const name = image ? 'src' : 'href';
 		// Like markdownToHtml, the URL and title that plugins replaced aren't built.
-		const replaced = (node.data?.hProperties ?? {}) as Record<string, unknown>;
-		const source = (definition.url as string) || '';
-		const url = name in replaced ? '' : normalizeUri(source);
-		let title = definition.title as string | null | undefined;
+		const replaced = mdastData(tree, n)?.hProperties ?? {};
+		const source = tree.value(definition);
+		const url = name in replaced ? '' : own(normalizeUri(source));
+		let title = tree.extra(definition);
 
 		// An empty title keeps its place among the properties for the plugin's.
-		if (title !== null && title !== undefined && 'title' in replaced) {
-			title = '';
+		if (title !== null) {
+			title = 'title' in replaced ? '' : own(title);
 		}
 
 		// A reference writes the destination and title of its definition again; a link or image only what encoding
 		// adds to its own.
-		if (definition !== node) {
+		if (definition !== n) {
 			this.budget.spend(url.length + (title?.length ?? 0));
 		} else {
 			this.budget.spend(Math.max(0, url.length - source.length));
@@ -330,23 +355,25 @@ class HastBuilder {
 		// Literal keys keep the object's shape constant, which a computed key doesn't.
 		const properties: Record<string, unknown> = image ? { src: url } : { href: url };
 
-		if (image && node.alt !== null && node.alt !== undefined) {
-			properties.alt = node.alt;
+		if (alt !== undefined) {
+			properties.alt = alt;
 		}
 
-		if (title !== null && title !== undefined) {
+		if (title !== null) {
 			properties.title = title;
 		}
 
 		return properties;
 	}
 
-	private list(node: MdastNode, results: HastNode[]): HastNode {
+	private list(n: number, results: HastNode[]): HastNode {
+		const ordered = (this.tree.flags(n) & ORDERED) !== 0;
+		const start = this.tree.number(n);
 		const properties: Record<string, unknown> = {};
 
-		if (typeof node.start === 'number' && node.start !== 1) {
-			properties.start = node.start;
-			this.budget.spend(String(node.start).length);
+		if (ordered && start !== 1 && start !== NO_START) {
+			properties.start = start;
+			this.budget.spend(String(start).length);
 		}
 
 		if (results.some(taskItem)) {
@@ -354,14 +381,14 @@ class HastBuilder {
 			this.budget.spend(TASK_LIST_CLASS.length);
 		}
 
-		return this.element(node, node.ordered ? 'ol' : 'ul', properties, this.wrap(results, true));
+		return this.element(n, ordered ? 'ol' : 'ul', properties, this.wrap(results, true));
 	}
 
 	// A footnote reference, or nothing if a plugin removed the footnote.
-	private footnoteReference(node: MdastNode): Result {
-		const key = foldCase(String(node.identifier));
+	private footnoteReference(n: number): Result {
+		const key = footnoteKey(this.tree.label(n)!);
 
-		if (!this.footnotes.has(key)) {
+		if (!this.document.footnotes.has(key)) {
 			return undefined;
 		}
 
@@ -372,25 +399,20 @@ class HastBuilder {
 			dataFootnoteRef: true,
 			ariaDescribedBy: ['footnote-label'],
 		};
-		const link = this.patch(node, element('a', properties, [{ type: 'text', value: String(counter) }]));
+		const link = this.patch(n, element('a', properties, [{ type: 'text', value: String(counter) }]));
 
 		// Inside the `sup` for the node.
 		this.budget.spend(weigh(link));
 
-		return this.element(node, 'sup', {}, [link]);
+		return this.element(n, 'sup', {}, [link]);
 	}
 
-	private listItem(node: MdastNode, parent: MdastNode | undefined, results: HastNode[]): HastNode {
-		let loose = this.loose.get(parent!);
-
-		if (loose === undefined) {
-			this.loose.set(parent!, (loose = listLoose(parent!)));
-		}
-
+	private listItem(n: number, results: HastNode[], loose: boolean): HastNode {
+		const state = this.tree.flags(n) & (UNCHECKED | CHECKED);
 		const properties: Record<string, unknown> = {};
 		const children: HastNode[] = [];
 
-		if (typeof node.checked === 'boolean') {
+		if (state) {
 			if (results[0]?.tagName !== 'p') {
 				results.unshift(element('p', {}, []));
 				this.budget.spend(ELEMENT_COST);
@@ -402,7 +424,7 @@ class HastBuilder {
 				content.unshift(this.text(' '));
 			}
 
-			const input = element('input', { type: 'checkbox', checked: node.checked, disabled: true }, []);
+			const input = element('input', { type: 'checkbox', checked: state === CHECKED, disabled: true }, []);
 
 			content.unshift(input);
 			properties.className = [TASK_CLASS];
@@ -431,47 +453,48 @@ class HastBuilder {
 			children.push(this.text('\n'));
 		}
 
-		return this.element(node, 'li', properties, children);
+		return this.element(n, 'li', properties, children);
 	}
 
-	private table(node: MdastNode, rows: HastNode[]): HastNode {
+	private table(n: number, rows: HastNode[]): HastNode {
+		const tree = this.tree;
+		const head = tree.first(n);
 		const first = rows.shift();
 		const content: HastNode[] = [];
-		const children = node.children!;
 
 		// The `thead` and `tbody`.
 		this.budget.spend(2 * ELEMENT_COST);
 
 		if (first) {
-			content.push(this.patch(children[0], element('thead', {}, this.wrap([first], true))));
+			content.push(this.patch(head, element('thead', {}, this.wrap([first], true))));
 		}
 
 		if (rows.length > 0) {
 			const body = element('tbody', {}, this.wrap(rows, true));
-			const start = children[1]?.position?.start;
-			const end = children[children.length - 1]?.position?.end;
+			const start = this.positions && positionOf(tree, tree.next(head));
+			const end = this.positions && positionOf(tree, tree.last(n));
 
 			if (start && end) {
-				body.position = { start: { ...start }, end: { ...end } };
+				body.position = { start: start.start, end: end.end };
 			}
 
 			content.push(body);
 		}
 
-		return this.element(node, 'table', {}, this.wrap(content, true));
+		return this.element(n, 'table', {}, this.wrap(content, true));
 	}
 
-	private tableRow(node: MdastNode, parent: MdastNode | undefined, index: number): HastNode {
-		const tagName = index === 0 ? 'th' : 'td';
-		const align = parent?.type === 'table' ? (parent.align as (string | null)[]) : undefined;
-		const cells = node.children!;
-		const length = align ? align.length : cells.length;
+	private tableRow(n: number): HastNode {
+		const tree = this.tree;
+		const parent = tree.parent(n);
+		const tagName = tree.prev(n) ? 'td' : 'th';
+		const align = tree.kind(parent) === TABLE && !(tree.flags(parent) & NO_ALIGN) ? tree.value(parent) : undefined;
 		const out: HastNode[] = [];
+		let cell = tree.first(n);
 
-		for (let i = 0; i < length; i++) {
-			const cell = cells[i];
+		for (let i = 0; align === undefined ? cell : i < align.length; i++) {
 			const properties: Record<string, unknown> = {};
-			const alignValue = align ? align[i] : undefined;
+			const alignValue = align && ALIGN[align[i]];
 
 			if (alignValue) {
 				properties.align = alignValue;
@@ -480,6 +503,7 @@ class HastBuilder {
 
 			if (cell) {
 				out.push(this.element(cell, tagName, properties, this.all(cell)));
+				cell = tree.next(cell);
 			} else {
 				// Short rows are padded to the delimiter row.
 				this.budget.spend(ELEMENT_COST);
@@ -487,15 +511,15 @@ class HastBuilder {
 			}
 		}
 
-		return this.element(node, 'tr', {}, this.wrap(out, true));
+		return this.element(n, 'tr', {}, this.wrap(out, true));
 	}
 
 	private footer(): HastNode | undefined {
-		const found: { definition: MdastNode; content: HastNode[]; i: number }[] = [];
+		const found: { definition: number; content: HastNode[]; i: number }[] = [];
 
 		// Definitions may reference further footnotes, which extends the order while this loop runs.
 		for (const [i, key] of this.notes.order.entries()) {
-			const definition = this.footnotes.get(key)!;
+			const definition = this.document.footnotes.get(key)!;
 
 			found.push({ definition, content: this.all(definition), i });
 		}
@@ -519,7 +543,7 @@ class HastBuilder {
 		return section;
 	}
 
-	private footnote(definition: MdastNode, content: HastNode[], i: number): HastNode {
+	private footnote(definition: number, content: HastNode[], i: number): HastNode {
 		const tail = content[content.length - 1];
 		let target = content;
 
@@ -598,9 +622,7 @@ function taskItem({ tagName, properties }: HastNode): boolean {
 }
 
 // Like remark-rehype: `hName` renames an element or wraps another node in one, then `hProperties` apply to the element.
-function applyData(from: MdastNode, to: HastNode): HastNode {
-	const data = from.data;
-
+function applyData(data: ReturnType<typeof mdastData>, to: HastNode): HastNode {
 	if (!data) {
 		return to;
 	}
@@ -609,19 +631,16 @@ function applyData(from: MdastNode, to: HastNode): HastNode {
 
 	if (typeof data.hName === 'string') {
 		if (result.type === 'element') {
-			result.tagName = data.hName;
+			result.tagName = own(data.hName);
 		} else {
-			result = element(data.hName, {}, [result]);
+			result = element(own(data.hName), {}, [result]);
 		}
 	}
 
 	if (result.type === 'element' && data.hProperties) {
+		// Cloning also copies strings that are slices of the source, which would keep all of it in memory.
 		Object.assign(result.properties!, structuredClone(data.hProperties));
 	}
 
 	return result;
-}
-
-function listLoose(node: MdastNode): boolean {
-	return node.type === 'list' && (node.spread === true || node.children!.some(itemLoose));
 }

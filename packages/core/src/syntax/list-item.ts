@@ -80,6 +80,6 @@ function openItem(blocks: Blocks, first: number, after: number, indent: number):
 		blocks.skipIndent();
 	}
 
-	blocks.data.setItemIndent(blocks.push(ITEM, first), indent + after - first + padding);
+	blocks.data.setIndent(blocks.push(ITEM, first), indent + after - first + padding);
 	blocks.scanIndent();
 }

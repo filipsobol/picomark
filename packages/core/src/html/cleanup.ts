@@ -14,6 +14,7 @@ import {
 	attentionKind,
 	containerKind,
 	hasChildren,
+	moveChildren,
 } from '../tree/arena.ts';
 import { collapseWhitespace } from './text.ts';
 import type { Tree } from '../tree/arena.ts';
@@ -113,7 +114,7 @@ function merge(tree: Tree, first: number, second: number): void {
 			tree.setValue(prev, tree.value(prev) + tree.value(n));
 		} else {
 			junction = tree.last(prev);
-			tree.moveChildren(n, prev);
+			moveChildren(tree, n, prev);
 		}
 
 		if (tree.start(prev) >= 0 && tree.start(n) >= 0) {

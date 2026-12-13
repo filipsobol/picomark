@@ -6,12 +6,12 @@ import { setEntityDecoder } from './syntax/character-reference.ts';
 import { releaseData } from './tree/arena.ts';
 import { parse } from './tree/build.ts';
 import { toMdastNode } from './tree/mdast.ts';
-import { mdastToHast } from './tree/to-hast.ts';
+import { toHast } from './tree/to-hast.ts';
 import { runPlugins } from './tree/visit.ts';
-import type { Budget } from './common/budget.ts';
 import type { LiteOptions, SyntaxOptions } from './lite.ts';
 import type { MarkdownStyle } from './markdown/options.ts';
 import type { EntityDecoder } from './syntax/character-reference.ts';
+import type { Document } from './tree/build.ts';
 import type { MdastRoot } from './tree/mdast.ts';
 import type { Plugin } from './tree/plugin.ts';
 import type { HastRoot } from './tree/to-hast.ts';
@@ -71,14 +71,12 @@ export function markdownToHtml(
 }
 
 export function markdownToMdast(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): MdastRoot {
-	return mdast(markdown, options, decode).root;
+	const document = parseTree(markdown, options, decode);
+
+	return toMdastNode(document.tree, document.root, options?.position ?? true) as MdastRoot;
 }
 
-function mdast(
-	markdown: string,
-	options: TreeOptions | undefined,
-	decode: EntityDecoder,
-): { root: MdastRoot; budget: Budget } {
+function parseTree(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): Document {
 	setEntityDecoder(decode);
 
 	const position = options?.position ?? true;
@@ -86,7 +84,7 @@ function mdast(
 
 	runPlugins(document, options?.plugins, position);
 
-	return { root: toMdastNode(document.tree, document.root, position) as MdastRoot, budget: document.tree.budget };
+	return document;
 }
 
 /** Options of `markdownToMarkdown`: the formatting options, plus `gfm`, `frontmatter`, `syntax` and `plugins`. */
@@ -110,7 +108,5 @@ export function markdownToMarkdown(
 }
 
 export function markdownToHast(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): HastRoot {
-	const { root, budget } = mdast(markdown, options, decode);
-
-	return mdastToHast(root, budget);
+	return toHast(parseTree(markdown, options, decode), options?.position ?? true);
 }

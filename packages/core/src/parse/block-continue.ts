@@ -36,10 +36,7 @@ export function continueContainers(blocks: Blocks): number {
 				continue;
 			case ITEM:
 				// A blank line ends an empty item, however far it's indented.
-				if (
-					!(blank && data.last(block) === 0) &&
-					continueIndented(blocks, data.itemIndent(block), indent, blank)
-				) {
+				if (!(blank && data.last(block) === 0) && continueIndented(blocks, data.indent(block), indent, blank)) {
 					continue;
 				}
 
@@ -61,20 +58,17 @@ export function continueContainers(blocks: Blocks): number {
 			case FENCE:
 			case DIRECTIVE:
 				if (indent >= TAB_WIDTH || !isFenceEnd(blocks, block)) {
-					blocks.advance(Math.min(indent, data.fenceIndent(block)));
+					blocks.advance(Math.min(indent, data.indent(block)));
 					blocks.scanIndent();
 					continue;
 				}
 
-				if (blocks.tree) {
-					data.setStop(block, end);
-				}
-
+				data.setStop(block, end);
 				blocks.close(depth);
 
 				return 0;
 			case HTML:
-				if (!blank || data.htmlType(block) < HTML_BLOCK_TAG) {
+				if (!blank || data.count(block) < HTML_BLOCK_TAG) {
 					continue;
 				}
 
@@ -133,13 +127,13 @@ export function skipLines(blocks: Blocks, start: number): number {
 
 	let end = '';
 
-	if (kind === FENCE && data.fenceIndent(block) === 0) {
+	if (kind === FENCE && data.indent(block) === 0) {
 		const marker = data.marker(block);
 
 		// The shortest fence: `line` checks the length.
 		end = String.fromCharCode(marker).repeat(marker === DOLLAR_SIGN ? MIN_MATH_FENCE_LENGTH : MIN_FENCE_LENGTH);
 	} else if (kind === HTML) {
-		end = HTML_END[data.htmlType(block)];
+		end = HTML_END[data.count(block)];
 	}
 
 	if (end === '') {

@@ -1,6 +1,5 @@
 import { REVERSE_SOLIDUS, VERTICAL_LINE } from '../common/chars.ts';
 import { CELL, NO_ALIGN, ROW, TABLE } from '../common/kinds.ts';
-import { unstamp } from '../parse/block-tree.ts';
 import { trimEnd, trimInline, sourceOffset } from './shared.ts';
 import type { Block, BlockData } from '../parse/block-data.ts';
 import type { Blocks } from '../parse/block.ts';
@@ -114,7 +113,7 @@ export function tableStart(blocks: Blocks, start: number, end: number): boolean 
 
 	const data = blocks.data;
 	const paragraph = blocks.tip;
-	const header = data.lastLine(paragraph);
+	const header = data.count(paragraph);
 	// Read the header from the source: reading the accumulated text would flatten it on every attempt.
 	const line = data.lastLineSource(paragraph);
 	const lineEnd = line + data.textLength(paragraph) - 1 - header;
@@ -131,29 +130,22 @@ export function tableStart(blocks: Blocks, start: number, end: number): boolean 
 
 function splitTable(blocks: Blocks, paragraph: Block, line: number, lineEnd: number): Block {
 	const data = blocks.data;
-	const header = data.lastLine(paragraph);
+	const header = data.count(paragraph);
 	// Read before closing the paragraph, which moves its base past definitions and task markers, and which frees its
 	// fields for the table if it held only definitions.
 	const base = data.base(paragraph);
 	const anchors = data.anchors(paragraph);
 
 	data.cutText(paragraph, 0, header);
-
-	if (blocks.tree) {
-		unstamp(blocks);
-		data.setStop(paragraph, sourceOffset(anchors, base + header - 1));
-	}
-
+	blocks.tree?.splitTable(blocks, paragraph, anchors, base + header);
 	blocks.close(blocks.stack.length - 1);
 
 	const table = blocks.push(TABLE, line);
 
 	data.appendLine(table, line, lineEnd);
 
-	if (blocks.tree) {
-		data.setBase(table, base + header);
-		data.setAnchors(table, anchors);
-	}
+	data.setBase(table, base + header);
+	data.setAnchors(table, anchors);
 
 	return table;
 }

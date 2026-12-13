@@ -1,5 +1,5 @@
 import { ELEMENT_COST } from '../common/budget.ts';
-import { CLEAN } from '../common/kinds.ts';
+import { CLEAN, ITEM, SPREAD } from '../common/kinds.ts';
 import { lineEnd, nextLineStart } from '../syntax/shared.ts';
 import type { AttributeValue } from '../common/attributes.ts';
 import type { Budget } from '../common/budget.ts';
@@ -77,7 +77,8 @@ export class Tree {
 	pass = 0;
 	// The offset where each line starts: collected by the block parser when positions are on, otherwise scanned on first use.
 	lines: number[] | undefined;
-	private line = 0;
+	// The line of the last point that `positionOf` found.
+	line = 0;
 
 	constructor(
 		budget: Budget,
@@ -226,7 +227,7 @@ export class Tree {
 		this.join(parent, child, next);
 	}
 
-	private join(parent: number, prev: number, next: number): void {
+	join(parent: number, prev: number, next: number): void {
 		const data = this.data;
 
 		if (prev) {
@@ -240,59 +241,6 @@ export class Tree {
 		} else {
 			data[parent * STRIDE + LAST] = prev;
 		}
-	}
-
-	moveChildren(from: number, to: number): void {
-		const data = this.data;
-
-		for (let child = data[from * STRIDE + FIRST]; child;) {
-			const next = data[child * STRIDE + NEXT];
-
-			this.link(to, data[to * STRIDE + LAST], 0, child);
-			child = next;
-		}
-
-		data[from * STRIDE + FIRST] = data[from * STRIDE + LAST] = 0;
-	}
-
-	// Puts `node` in the place of the siblings from `first` to `last`, which become its children.
-	wrap(first: number, last: number, node: number): void {
-		const data = this.data;
-		const parent = data[first * STRIDE + PARENT];
-
-		this.link(parent, data[first * STRIDE + PREV], data[last * STRIDE + NEXT], node);
-		data[node * STRIDE + FIRST] = first;
-		data[node * STRIDE + LAST] = last;
-		data[first * STRIDE + PREV] = 0;
-		data[last * STRIDE + NEXT] = 0;
-
-		for (let child = first; child; child = data[child * STRIDE + NEXT]) {
-			data[child * STRIDE + PARENT] = node;
-		}
-	}
-
-	// Replaces `n` with its children and marks it removed.
-	unwrap(n: number): void {
-		const data = this.data;
-		const at = n * STRIDE;
-		const parent = data[at + PARENT];
-		let prev = data[at + PREV];
-		const next = data[at + NEXT];
-
-		for (let child = data[at + FIRST]; child;) {
-			const following = data[child * STRIDE + NEXT];
-
-			this.link(parent, prev, next, child);
-			prev = child;
-			child = following;
-		}
-
-		if (!data[at + FIRST]) {
-			this.join(parent, prev, next);
-		}
-
-		data[at + FIRST] = data[at + LAST] = 0;
-		data[at + PASS] = REMOVED;
 	}
 
 	// Unlinks `n` and marks its subtree removed. Its own links stay, so a walk positioned on it can continue to its old sibling.
@@ -330,70 +278,136 @@ export class Tree {
 
 		return 0;
 	}
+}
 
-	// `false` removes the attribute from the rendered element, including attributes picomark renders itself.
-	// `property` is the hast property name the plugin gave, if any.
-	setAttribute(n: number, name: string, value: AttributeValue, property?: string): void {
-		this.attributes ??= new Map();
+// Functions rather than methods, as bundlers can leave them out where nothing uses them.
 
-		let map = this.attributes.get(n);
+export function moveChildren(tree: Tree, from: number, to: number): void {
+	const data = tree.data;
 
-		if (!map) {
-			this.attributes.set(n, (map = new Map()));
+	for (let child = data[from * STRIDE + FIRST]; child;) {
+		const next = data[child * STRIDE + NEXT];
+
+		tree.link(to, data[to * STRIDE + LAST], 0, child);
+		child = next;
+	}
+
+	data[from * STRIDE + FIRST] = data[from * STRIDE + LAST] = 0;
+}
+
+// Puts `node` in the place of the siblings from `first` to `last`, which become its children.
+export function wrap(tree: Tree, first: number, last: number, node: number): void {
+	const data = tree.data;
+	const parent = data[first * STRIDE + PARENT];
+
+	tree.link(parent, data[first * STRIDE + PREV], data[last * STRIDE + NEXT], node);
+	data[node * STRIDE + FIRST] = first;
+	data[node * STRIDE + LAST] = last;
+	data[first * STRIDE + PREV] = 0;
+	data[last * STRIDE + NEXT] = 0;
+
+	for (let child = first; child; child = data[child * STRIDE + NEXT]) {
+		data[child * STRIDE + PARENT] = node;
+	}
+}
+
+// Replaces `n` with its children and marks it removed.
+export function unwrap(tree: Tree, n: number): void {
+	const data = tree.data;
+	const at = n * STRIDE;
+	const parent = data[at + PARENT];
+	let prev = data[at + PREV];
+	const next = data[at + NEXT];
+
+	for (let child = data[at + FIRST]; child;) {
+		const following = data[child * STRIDE + NEXT];
+
+		tree.link(parent, prev, next, child);
+		prev = child;
+		child = following;
+	}
+
+	if (!data[at + FIRST]) {
+		tree.join(parent, prev, next);
+	}
+
+	data[at + FIRST] = data[at + LAST] = 0;
+	data[at + PASS] = REMOVED;
+}
+
+// `false` removes the attribute from the rendered element, including attributes picomark renders itself.
+// `property` is the hast property name the plugin gave, if any.
+export function addAttribute(tree: Tree, n: number, name: string, value: AttributeValue, property?: string): void {
+	tree.attributes ??= new Map();
+
+	let map = tree.attributes.get(n);
+
+	if (!map) {
+		tree.attributes.set(n, (map = new Map()));
+	}
+
+	map.set(name, value);
+
+	if (property !== undefined) {
+		tree.propertyNames ??= new Map();
+
+		let names = tree.propertyNames.get(n);
+
+		if (!names) {
+			tree.propertyNames.set(n, (names = new Map()));
 		}
 
-		map.set(name, value);
+		names.set(name, property);
+	} else {
+		tree.propertyNames?.get(n)?.delete(name);
+	}
+}
 
-		if (property !== undefined) {
-			this.propertyNames ??= new Map();
+function point(tree: Tree, offset: number): Point {
+	const lines = (tree.lines ??= lineStarts(tree.source));
+	let low = 0;
+	let high = lines.length;
+	// Points are mostly read in document order, so search from the last line found, which often holds this offset too.
+	const last = tree.line;
 
-			let names = this.propertyNames.get(n);
+	if (lines[last] <= offset) {
+		low = last;
 
-			if (!names) {
-				this.propertyNames.set(n, (names = new Map()));
-			}
+		if (lines[last + 1] > offset) {
+			high = last + 1;
+		}
+	}
 
-			names.set(name, property);
+	while (high - low > 1) {
+		const middle = (low + high) >>> 1;
+
+		if (lines[middle] <= offset) {
+			low = middle;
 		} else {
-			this.propertyNames?.get(n)?.delete(name);
+			high = middle;
 		}
 	}
 
-	point(offset: number): Point {
-		const lines = (this.lines ??= lineStarts(this.source));
-		let low = 0;
-		let high = lines.length;
-		// Points are mostly read in document order, so search from the last line found, which often holds this offset too.
-		const last = this.line;
+	tree.line = low;
 
-		if (lines[last] <= offset) {
-			low = last;
+	return { line: low + 1, column: offset - lines[low] + 1, offset };
+}
 
-			if (lines[last + 1] > offset) {
-				high = last + 1;
-			}
-		}
+export function positionOf(tree: Tree, n: number): Position | undefined {
+	const start = tree.start(n);
 
-		while (high - low > 1) {
-			const middle = (low + high) >>> 1;
+	return start < 0 ? undefined : { start: point(tree, start), end: point(tree, tree.end(n)) };
+}
 
-			if (lines[middle] <= offset) {
-				low = middle;
-			} else {
-				high = middle;
-			}
-		}
+// Whether a list or one of its items is spread, which `LOOSE` holds once plugins are done.
+export function looseList(tree: Tree, list: number): boolean {
+	let loose = (tree.flags(list) & SPREAD) !== 0;
 
-		this.line = low;
-
-		return { line: low + 1, column: offset - lines[low] + 1, offset };
+	for (let item = tree.first(list); item && !loose; item = tree.next(item)) {
+		loose = tree.kind(item) === ITEM && (tree.flags(item) & SPREAD) !== 0;
 	}
 
-	position(n: number): Position | undefined {
-		const start = this.start(n);
-
-		return start < 0 ? undefined : { start: this.point(start), end: this.point(this.end(n)) };
-	}
+	return loose;
 }
 
 function lineStarts(source: string): number[] {

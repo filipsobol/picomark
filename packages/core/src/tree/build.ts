@@ -3,6 +3,7 @@ import { CARRIAGE_RETURN, DOLLAR_SIGN, LINE_FEED } from '../common/chars.ts';
 import { describe } from '../common/describe.ts';
 import { mergeSyntax } from '../common/syntax.ts';
 import { ROOT_BLOCK } from '../parse/block-data.ts';
+import { BlockTree } from '../parse/block-tree.ts';
 import { Blocks } from '../parse/block.ts';
 import { scanFrontmatter } from '../parse/frontmatter.ts';
 import { Inline } from '../parse/inline.ts';
@@ -42,7 +43,7 @@ import {
 import { InlineBuilder } from './inline-tree.ts';
 import type { SyntaxOptions } from '../lite.ts';
 import type { Block, BlockData } from '../parse/block-data.ts';
-import type { Definition } from '../parse/block.ts';
+import type { Definition } from '../parse/block-tree.ts';
 import type { InlineRenderer } from '../render/inline.ts';
 
 export type Document = {
@@ -77,7 +78,8 @@ export function parse(
 	const matter = (options?.frontmatter ?? true) ? scanFrontmatter(source) : null;
 	const budget = new Budget(markdown.length);
 	const syntax = mergeSyntax(options?.syntax);
-	const blocks = new Blocks(source, options?.gfm ?? true, true, syntax);
+	const blockTree = new BlockTree();
+	const blocks = new Blocks(source, options?.gfm ?? true, blockTree, syntax);
 	const lines = positions ? [0] : undefined;
 
 	blocks.parse(matter ? matter.content : 0, lines);
@@ -102,7 +104,7 @@ export function parse(
 		lazy: lazy ? { blocks: blocks.data, inline, direct: new Inline(blocks) } : undefined,
 	};
 
-	buildBlocks(document, blocks, inline);
+	buildBlocks(document, blocks, blockTree.definitions, inline);
 
 	if (!lazy) {
 		blocks.data.release();
@@ -111,13 +113,12 @@ export function parse(
 	return document;
 }
 
-function buildBlocks(document: Document, blocks: Blocks, inline: InlineBuilder): void {
+function buildBlocks(document: Document, blocks: Blocks, definitions: Definition[], inline: InlineBuilder): void {
 	const tree = document.tree;
 	const data = blocks.data;
 	const parents = [document.root];
 	const containers = [ROOT_BLOCK];
 	const cursors = [data.next(ROOT_BLOCK)];
-	const definitions = blocks.definitions;
 	let next = 0;
 
 	while (parents.length) {
@@ -164,7 +165,7 @@ function buildBlocks(document: Document, blocks: Blocks, inline: InlineBuilder):
 			case PARAGRAPH:
 			case HEADING:
 				// Task paragraphs build now, as their position depends on their content.
-				if (document.lazy !== undefined && !data.task(block)) {
+				if (document.lazy !== undefined && !data.marker(block)) {
 					tree.setPending(n, block);
 				} else {
 					inlineContent(tree, inline, n, data, block);
@@ -209,7 +210,7 @@ function inlineContent(tree: Tree, inline: InlineBuilder, n: number, data: Block
 	inline.build(text, n, anchors, data.base(block));
 
 	// remark-gfm moves a task paragraph's start past the marker only when its content starts with text.
-	if (data.task(block) && tree.kind(tree.first(n)) !== TEXT) {
+	if (data.marker(block) && tree.kind(tree.first(n)) !== TEXT) {
 		tree.setStart(n, data.start(block));
 	}
 }
@@ -268,7 +269,7 @@ export function renderPending(
 	const { blocks } = document.lazy!;
 
 	return blocks.kind(block) === TABLE
-		? renderTable(renderer!, html, blocks.text(block), blocks.aligns(block))
+		? renderTable(renderer!, html, blocks.text(block), blocks.info(block))
 		: renderer!.render(html, blocks.inlineText(block));
 }
 
@@ -286,14 +287,14 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 			const n = tree.makeNode(LIST, flags, start, stop);
 
 			if (ordered) {
-				tree.setNumber(n, data.listNumber(block));
+				tree.setNumber(n, data.count(block));
 			}
 
 			return n;
 		}
 		case ITEM: {
 			const child = data.next(block);
-			const task = child < data.end(block) && data.kind(child) === PARAGRAPH ? data.task(child) : 0;
+			const task = child < data.end(block) && data.kind(child) === PARAGRAPH ? data.marker(child) : 0;
 
 			return tree.makeNode(ITEM, (data.flags(block) & SPREAD) | task, start, stop);
 		}
@@ -310,7 +311,7 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 			return tree.makeNode(PARAGRAPH, 0, sourceOffset(data.anchors(block), text), stop);
 		}
 		case HEADING:
-			return tree.makeNode(HEADING, data.headingDepth(block), start, stop);
+			return tree.makeNode(HEADING, data.count(block), start, stop);
 		case DIRECTIVE:
 			return tree.make(DIRECTIVE, 0, data.info(block), null, null, start, stop);
 		case RULE:
@@ -344,7 +345,7 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 			return tree.make(HTML, whole ? 0 : NEWLINE, value, null, null, start, stop);
 		}
 		case TABLE:
-			return tree.make(TABLE, 0, data.aligns(block), null, null, start, stop);
+			return tree.make(TABLE, 0, data.info(block), null, null, start, stop);
 		default:
 			throw new Error(
 				`picomark: internal error, the Markdown parser can't handle a ${describe(TYPES[kind])} block here.`,

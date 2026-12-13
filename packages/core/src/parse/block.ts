@@ -42,10 +42,10 @@ import { taskMarker } from '../syntax/task-list.ts';
 import { thematicBreakStart } from '../syntax/thematic-break.ts';
 import { continueContainers, skipLines, skipQuoteMarker } from './block-continue.ts';
 import { BLANK, BlockData, ROOT_BLOCK } from './block-data.ts';
-import { addAnchors, parseLastLine, stamp } from './block-tree.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
 import type { Reference } from '../syntax/link.ts';
 import type { Block } from './block-data.ts';
+import type { BlockTree } from './block-tree.ts';
 
 // How `openBlocks` goes on after `leafStart` found a block: the line is done, the line belongs to the new HTML block, it
 // continues in the new container, or a setext underline found only definitions in the paragraph above.
@@ -53,16 +53,6 @@ const LINE_DONE = 1;
 const LINE_LEAF = 2;
 const LINE_CONTAINER = 3;
 const LINE_DEFINITIONS = 4;
-
-export type Definition = {
-	block: Block;
-	label: string;
-	key: string;
-	url: string;
-	title: string | null;
-	start: number;
-	end: number;
-};
 
 function acceptsStarts(kind: number): boolean {
 	return kind === PARAGRAPH || kind === ROOT || kind === TABLE || containerKind(kind);
@@ -75,7 +65,8 @@ function mayStartTable(code: number): boolean {
 export class Blocks {
 	readonly source: string;
 	readonly gfm: boolean;
-	readonly tree: boolean;
+	// Only for trees.
+	readonly tree: BlockTree | undefined;
 	readonly syntax: SyntaxHooks | undefined;
 	readonly refs: Map<string, Reference> = new Map();
 	readonly footnotes: Map<string, Block> = new Map();
@@ -102,11 +93,8 @@ export class Blocks {
 	lineStart = 0;
 	lineBlank = false;
 	lineBlocks: Block = ROOT_BLOCK;
-	// Tree mode: by stack position, the end of the last line that `stamp` extended the block there to.
-	readonly stamps: number[] = [0];
-	readonly definitions: Definition[] = [];
 
-	constructor(source: string, gfm: boolean, tree = false, syntax?: SyntaxHooks) {
+	constructor(source: string, gfm: boolean, tree: BlockTree | undefined, syntax?: SyntaxHooks) {
 		this.source = source;
 		this.gfm = gfm;
 		this.tree = tree;
@@ -125,10 +113,7 @@ export class Blocks {
 	push(kind: number, start: number): Block {
 		const block = this.data.add(kind, start, this.tip);
 
-		if (this.tree) {
-			this.stamps[this.stack.length] = 0;
-		}
-
+		this.tree?.open(this.stack.length);
 		this.stack.push(block);
 
 		return block;
@@ -153,19 +138,7 @@ export class Blocks {
 			const block = this.stack.pop()!;
 
 			data.close(block);
-
-			if (this.tree) {
-				// A line that extended a block also extended its parent.
-				const stamped = this.stamps[this.stack.length];
-
-				if (data.stop(block) < stamped) {
-					data.setStop(block, stamped);
-				}
-
-				if (this.stamps[this.stack.length - 1] < stamped) {
-					this.stamps[this.stack.length - 1] = stamped;
-				}
-			}
+			this.tree?.close(this, block, this.stack.length);
 
 			switch (data.kind(block)) {
 				case QUOTE:
@@ -178,7 +151,7 @@ export class Blocks {
 					this.closeParagraph(block);
 					break;
 				case CODE:
-					data.cutText(block, 0, data.codeLength(block));
+					data.cutText(block, 0, data.count(block));
 					break;
 				case LIST:
 					data.spread(block);
@@ -277,9 +250,7 @@ export class Blocks {
 			this.lineSpace = true;
 		}
 
-		if (this.tree) {
-			addAnchors(this, block);
-		}
+		this.tree?.paragraphLine(this, block);
 	}
 
 	appendRest(block: Block): void {
@@ -488,7 +459,7 @@ export class Blocks {
 				this.appendRest(block);
 
 				if (!blank) {
-					data.setCodeLength(block, data.textLength(block));
+					data.setCount(block, data.textLength(block));
 				}
 
 				break;
@@ -498,11 +469,8 @@ export class Blocks {
 			case HTML:
 				this.appendRest(block);
 
-				if (endsHtml(data.htmlType(block), this.source, this.pos, end)) {
-					if (this.tree) {
-						data.setStop(block, end);
-					}
-
+				if (endsHtml(data.count(block), this.source, this.pos, end)) {
+					data.setStop(block, end);
 					this.close(this.stack.length - 1);
 				}
 
@@ -511,12 +479,7 @@ export class Blocks {
 				this.paragraphLine(block);
 				break;
 			case TABLE:
-				if (this.tree) {
-					const offset = data.base(block) + data.textLength(block);
-
-					data.anchors(block).anchors!.push(offset, this.first);
-				}
-
+				this.tree?.tableLine(this, block);
 				data.appendLine(block, this.first, end);
 				break;
 			default:
@@ -562,11 +525,7 @@ export class Blocks {
 
 		for (let pos = lineEnd(source, from, cr); pos !== -1; pos = lineEnd(source, start, cr)) {
 			this.line(start, pos);
-
-			if (this.tree) {
-				stamp(this, pos);
-			}
-
+			this.tree?.stamp(this, pos);
 			start = nextLineStart(source, pos);
 			lines?.push(start);
 
@@ -575,12 +534,12 @@ export class Blocks {
 			}
 		}
 
-		if (this.tree) {
-			parseLastLine(this, start);
-		} else if (start < source.length) {
+		if (start < source.length) {
 			this.line(start, source.length);
+			this.tree?.stamp(this, source.length);
 		}
 
+		this.tree?.end(this);
 		this.close(1);
 	}
 }

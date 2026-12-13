@@ -1,4 +1,5 @@
 import { fromHast, hastToMarkdown as liteHastToMarkdown } from './html-lite.ts';
+import { setEntityDecoder } from './syntax/character-reference.ts';
 import { toMdastNode } from './tree/mdast.ts';
 import { runPlugins } from './tree/visit.ts';
 import type { HtmlToMarkdownOptions as LiteOptions, Reader } from './html-lite.ts';
@@ -24,7 +25,10 @@ export function hastToMarkdown(
 	options: HtmlToMarkdownOptions,
 	decode: EntityDecoder,
 ): string {
-	return liteHastToMarkdown(read, source, options, decode, (document) => runPlugins(document, options.plugins));
+	// Only plugins can insert references, whose labels the writer may have to decode.
+	setEntityDecoder(decode);
+
+	return liteHastToMarkdown(read, source, options, (document) => runPlugins(document, options.plugins));
 }
 
 export function hastToMdast(
@@ -34,7 +38,9 @@ export function hastToMdast(
 	position: boolean,
 	decode: EntityDecoder,
 ): MdastRoot {
-	const document = fromHast(read, source, decode, (parsed) => runPlugins(parsed, options.plugins));
+	setEntityDecoder(decode);
+
+	const document = fromHast(read, source, (parsed) => runPlugins(parsed, options.plugins));
 
 	return toMdastNode(document.tree, document.root, position) as MdastRoot;
 }

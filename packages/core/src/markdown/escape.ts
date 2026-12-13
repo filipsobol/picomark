@@ -297,7 +297,7 @@ function conditionalMatch(input: string, before: string, after: string, i: numbe
 }
 
 // Whether a line ending in the context of `input` is next to a character of it whose patterns need one: a line ending
-// after it, or before it in `before`, past spaces, tabs and digits.
+// after it, or at the end of `before`.
 function edgeNeedsEscape(input: string, before: string, after: string, kinds: Uint8Array): boolean {
 	const last = input.charCodeAt(input.length - 1);
 
@@ -305,13 +305,7 @@ function edgeNeedsEscape(input: string, before: string, after: string, kinds: Ui
 		return true;
 	}
 
-	let b = before.length;
-
-	while (b > 0 && isSpaceTabOrDigit(before.charCodeAt(b - 1))) {
-		b--;
-	}
-
-	return b > 0 && isLineEnding(before.charCodeAt(b - 1)) && breakReaches(input, 0, kinds);
+	return isLineEnding(before.charCodeAt(before.length - 1)) && breakReaches(input, 0, kinds);
 }
 
 // Whether a pattern for the start of a line can match at `from`, right after a line ending, or after spaces, tabs and digits.
