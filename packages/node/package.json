@@ -1,6 +1,6 @@
 {
 	"name": "@picomark/node",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "A fast Markdown parser for JavaScript. Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown.",
 	"keywords": [
 		"commonmark",

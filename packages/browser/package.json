@@ -1,6 +1,6 @@
 {
 	"name": "@picomark/browser",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "A fast Markdown parser for browsers. Turn Markdown into HTML, customize it with plugins, or convert HTML and DOM nodes back to Markdown.",
 	"keywords": [
 		"browser",

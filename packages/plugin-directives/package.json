@@ -1,6 +1,6 @@
 {
 	"name": "@picomark/plugin-directives",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "picomark syntax for container directives: blocks between :::name[label]{attributes} and :::.",
 	"keywords": [
 		"directive",

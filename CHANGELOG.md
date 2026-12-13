@@ -4,6 +4,8 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+## 0.3.0
+
 ### New syntax plugins
 
 - **Math:** write formulas as `$x^2$` in text, or as blocks between `$$` lines. Add `@picomark/plugin-math` to turn it on, and KaTeX or MathJax to display the formulas. It replaces `remark-math`.
