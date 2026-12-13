@@ -44,8 +44,8 @@ picomark doesn't sanitize HTML. [Sanitize the output](#security) before showing 
 | You want to | Entry point | [Document plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md#document-plugins) | [Syntax plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md#syntax-plugins) | Size (node) | Size (browser) |
 | --- | --- | :---: | :---: | ---: | ---: |
 | Turn Markdown into HTML | `/lite` | ❌ | ✅ | ~29 kB | ~16 kB |
-| Turn Markdown into HTML, Markdown or syntax trees | none | ✅ | ✅ | ~41 kB | ~27 kB |
-| Turn HTML into Markdown | `/html/lite` | ❌ | ✅ | ~64 kB | ~21 kB |
+| Turn Markdown into HTML, Markdown or syntax trees | none | ✅ | ✅ | ~42 kB | ~27 kB |
+| Turn HTML into Markdown | `/html/lite` | ❌ | ✅ | ~64 kB | ~22 kB |
 | Turn HTML into Markdown or a syntax tree | `/html` | ✅ | ✅ | ~70 kB | ~27 kB |
 | Speed up an existing [unified pipeline](#coming-from-unified) | `/compat` | ✅ | ✅ | — | — |
 
@@ -174,7 +174,7 @@ The first step is there to make migrating easier, not as the place to stay. See 
 
 ## Performance
 
-![Static site build: Node.js docs (ms, lower is better): Sätteri (Rust) 40, picomark lite 63, picomark 65, tanstack-markdown* 156, markdown-exit 168, markdown-it 215, marked 266, unified + picomark 324, comark 341, unified 1988](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
+![Static site build: Node.js docs (ms, lower is better): Sätteri (Rust) 40, picomark lite 63, picomark 66, tanstack-markdown* 152, markdown-exit 165, markdown-it 222, marked 263, unified + picomark 332, comark 334, unified 2011](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
 
 How many times faster picomark's `toHtml` is across real-world Markdown corpora (Node.js docs and npm READMEs), both in a warm process and in a one-off run from a fresh process (import included):
 
@@ -190,7 +190,7 @@ How many times faster picomark's `toHtml` is across real-world Markdown corpora 
 
 - **Markdown → HTML:** `toHtml` is 2–6× faster than other JavaScript parsers and 20–70× faster than unified, as in the table above.
 - **Markdown → Markdown:** `toMarkdown` is 25–30× faster than unified.
-- **HTML → Markdown:** `htmlToMarkdown` is 5–12× faster than unified, and 1.5–4× faster than turndown (measured without turndown's GFM plugin).
+- **HTML → Markdown:** `htmlToMarkdown` is 5–10× faster than unified, and 1.5–4× faster than turndown (measured without turndown's GFM plugin).
 - **Streaming AI chat:** ~2.5–4× faster than other JavaScript parsers (and ~30× faster than unified) when re-rendering a growing answer in our synthetic chat benchmark.
 
 These numbers are for Markdown processing only, not whole site builds. See the [benchmarks](https://github.com/filipsobol/picomark/blob/main/docs/benchmarks.md) for all results, memory numbers and bundle sizes.

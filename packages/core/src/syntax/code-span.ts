@@ -84,7 +84,5 @@ export function renderCodeSpan(value: string, alt: number): string {
 }
 
 export function renderCodeSpanNode(renderer: HtmlRenderer, n: number): string {
-	return (
-		renderer.open(n, 'code', '') + '>' + escapeHtml(spaces(renderer.tree.value(n))) + renderer.close(n, '</code>')
-	);
+	return renderer.open(n, '<code>') + escapeHtml(spaces(renderer.tree.value(n))) + renderer.close(n, '</code>');
 }

@@ -11,7 +11,21 @@ import type { InlineBuilder } from '../tree/inline-tree.ts';
 import type { Anchors } from './shared.ts';
 
 const DELIMITER_CELL = /[ \t]*(:?)-+(:?)[ \t]*(?:\||$)/y;
-const ALIGN_ATTRIBUTES: Record<string, string> = { l: ' align="left"', c: ' align="center"', r: ' align="right"' };
+// Start tags by alignment, and the end tag. Whole literals avoid building tag strings for every cell.
+const TH: Record<string, string> = {
+	l: '<th align="left">',
+	c: '<th align="center">',
+	r: '<th align="right">',
+	n: '<th>',
+	end: '</th>\n',
+};
+const TD: typeof TH = {
+	l: '<td align="left">',
+	c: '<td align="center">',
+	r: '<td align="right">',
+	n: '<td>',
+	end: '</td>\n',
+};
 
 function cellEnd(text: string, start: number, end: number): number {
 	for (let i = start; i < end; i++) {
@@ -68,24 +82,24 @@ export function delimiterRow(text: string, start: number, end: number): string {
 	return aligns;
 }
 
-function tableRow(inline: InlineRenderer, text: string, aligns: string, start: number, tag: string): string {
+function tableRow(inline: InlineRenderer, before: string, text: string, aligns: string, start: number): string {
+	const tags = start === 0 ? TH : TD;
 	const rowEnd = trimEnd(text, start, text.indexOf('\n', start));
-	let html = '<tr>\n';
+	let html = before + '<tr>\n';
 	let pos = rowStart(text, start);
 
 	for (let column = 0; column < aligns.length; column++) {
-		let content = '';
-
 		inline.budget.fit(html.length);
+		html += tags[aligns[column]];
 
 		if (pos < rowEnd) {
 			const stop = cellEnd(text, pos, rowEnd);
 
-			content = inline.render(trimInline(text.slice(pos, stop).replaceAll('\\|', '|')));
+			html = inline.render(html, trimInline(text.slice(pos, stop).replaceAll('\\|', '|')));
 			pos = stop + 1;
 		}
 
-		html += '<' + tag + alignAttribute(aligns, column) + '>' + content + '</' + tag + '>\n';
+		html += tags.end;
 	}
 
 	return html + '</tr>\n';
@@ -144,9 +158,9 @@ function splitTable(blocks: Blocks, paragraph: Block, line: number, lineEnd: num
 	return table;
 }
 
-export function renderTable(inline: InlineRenderer, text: string, aligns: string): string {
+export function renderTable(inline: InlineRenderer, before: string, text: string, aligns: string): string {
 	let line = text.indexOf('\n') + 1;
-	let html = '<table>\n<thead>\n' + tableRow(inline, text, aligns, 0, 'th') + '</thead>\n';
+	let html = tableRow(inline, before + '<table>\n<thead>\n', text, aligns, 0) + '</thead>\n';
 
 	if (line === text.length) {
 		return html + '</table>\n';
@@ -156,32 +170,36 @@ export function renderTable(inline: InlineRenderer, text: string, aligns: string
 
 	for (; line < text.length; line = text.indexOf('\n', line) + 1) {
 		inline.budget.fit(html.length);
-		html += tableRow(inline, text, aligns, line, 'td');
+		html = tableRow(inline, html, text, aligns, line);
 	}
 
 	return html + '</tbody>\n</table>\n';
 }
 
 export function enterTable(renderer: HtmlRenderer, n: number): void {
-	renderer.html += renderer.open(n, 'table', '') + (renderer.tree.first(n) ? '>\n<thead>\n' : '>\n');
+	renderer.html += renderer.open(n, '<table>\n') + (renderer.tree.first(n) ? '<thead>\n' : '');
 }
 
 export function enterRow(renderer: HtmlRenderer, n: number): void {
 	renderer.column = 0;
-	renderer.html += renderer.open(n, 'tr', '') + '>\n';
+	renderer.html += renderer.open(n, '<tr>\n');
 }
 
 export function enterCell(renderer: HtmlRenderer, n: number): boolean {
 	const tree = renderer.tree;
 	const table = tree.parent(tree.parent(n));
 	const align = tree.value(table);
+	const tags = cellTags(tree, n);
 
 	// Like cmark-gfm, cells beyond the delimiter row's are dropped.
 	if (renderer.column >= align.length && !(tree.flags(table) & NO_ALIGN)) {
 		return false;
 	}
 
-	renderer.html += renderer.open(n, cellTag(tree, n), alignAttribute(align, renderer.column++)) + '>';
+	// The `align` attribute, between `<th` or `<td` and `>`.
+	const attribute = tags[align[renderer.column++] ?? 'n'].slice(3, -1);
+
+	renderer.html += renderer.open(n, tags.n, renderer.sets(n, 'align') ? '' : attribute);
 
 	return true;
 }
@@ -201,27 +219,23 @@ export function exitTable(renderer: HtmlRenderer, n: number): void {
 export function exitRow(renderer: HtmlRenderer, n: number): void {
 	const tree = renderer.tree;
 	const align = tree.value(tree.parent(n));
-	const tag = cellTag(tree, n);
+	const tags = cellTags(tree, n);
 
 	for (; renderer.column < align.length; renderer.column++) {
-		renderer.html += '<' + tag + alignAttribute(align, renderer.column) + '></' + tag + '>\n';
+		renderer.html += tags[align[renderer.column]] + tags.end;
 	}
 
 	renderer.html += renderer.close(n, '</tr>\n');
 }
 
 export function exitCell(renderer: HtmlRenderer, n: number): void {
-	renderer.html += renderer.close(n, '</' + cellTag(renderer.tree, n) + '>\n');
+	renderer.html += renderer.close(n, cellTags(renderer.tree, n).end);
 }
 
-function cellTag(tree: Tree, n: number): string {
+function cellTags(tree: Tree, n: number): typeof TH {
 	const row = tree.kind(n) === ROW ? n : tree.parent(n);
 
-	return tree.prev(row) ? 'td' : 'th';
-}
-
-function alignAttribute(align: string, column: number): string {
-	return ALIGN_ATTRIBUTES[align[column]] ?? '';
+	return tree.prev(row) ? TD : TH;
 }
 
 // GFM unescapes pipes before inline parsing; `anchors` gets the shifted offsets mapped back to the source.

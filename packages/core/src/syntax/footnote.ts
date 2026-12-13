@@ -109,7 +109,7 @@ export function renderFootnoteReferenceNode(renderer: HtmlRenderer, n: number): 
 		return '';
 	}
 
-	return renderer.open(n, 'sup', '') + '>' + renderer.notes.link(key) + renderer.close(n, '</sup>');
+	return renderer.open(n, '<sup>') + renderer.notes.link(key) + renderer.close(n, '</sup>');
 }
 
 export function renderFootnoteSectionNode(renderer: HtmlRenderer): string {

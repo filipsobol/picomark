@@ -146,6 +146,21 @@ test('works with its own copy of core, as separate bundles have', async () => {
 	expect(toMarkdown(markdown, { syntax: own })).toBe(toMarkdown(markdown, { syntax }));
 });
 
+test('attributes from plugins replace those of the directive', () => {
+	const own = [directives({ html: ({ attributes }) => ({ hName: 'div', hProperties: attributes }) })];
+	const plugin: Plugin = {
+		name: 'change',
+		containerDirective(node, ctx) {
+			ctx.setAttribute(node, 'title', null);
+			ctx.setAttribute(node, 'class', 'x');
+		},
+	};
+
+	expect(toHtml(':::a{.b title="c=&quot;d&quot;" id=e}\n:::', { syntax: own, plugins: [plugin] })).toBe(
+		'<div id="e" class="x">\n</div>\n',
+	);
+});
+
 test('plugins visit, change and insert directives', () => {
 	let runs = 0;
 

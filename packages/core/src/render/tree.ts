@@ -47,13 +47,12 @@ import {
 } from '../tree/arena.ts';
 import { buildPending, renderInline } from '../tree/build.ts';
 import { indexDefinitions } from '../tree/mdast.ts';
-import { InlineRenderer } from './inline.ts';
+import { CLOSE_TAGS, InlineRenderer, OPEN_TAGS } from './inline.ts';
 import type { AttributeValue } from '../common/attributes.ts';
 import type { NodeSyntax, SyntaxHooks } from '../common/syntax.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 
-const INLINE_TAGS = ['em', 'strong', 'del'];
 // For `data.hName` on breaks, rules and images.
 const VOID_ELEMENTS = new Set([
 	'area',
@@ -172,8 +171,11 @@ export class HtmlRenderer {
 
 	private renderSyntax(n: number, syntax: NodeSyntax): void {
 		const [tag, attributes, content, end] = syntax.html(this.tree.value(n));
+		const extra = this.tree.attributes?.get(n);
 
-		this.html += this.open(n, tag, attributes) + content;
+		// `content` starts with the `>` of the tag.
+		this.html += this.open(n, '<' + tag + '>', extra === undefined ? attributes : without(attributes, extra));
+		this.html += content.slice(1);
 		this.children(n);
 		this.html += this.close(n, end);
 	}
@@ -190,7 +192,7 @@ export class HtmlRenderer {
 			case EMPHASIS:
 			case STRONG:
 			case DELETE:
-				this.html += this.open(n, INLINE_TAGS[tree.kind(n) - EMPHASIS], '') + '>';
+				this.html += this.open(n, OPEN_TAGS[tree.kind(n) - EMPHASIS]);
 
 				return true;
 			case INLINE_CODE:
@@ -198,7 +200,7 @@ export class HtmlRenderer {
 
 				return false;
 			case BREAK:
-				this.html += this.open(n, 'br', '') + this.voidEnd(n) + '\n';
+				this.html += this.void(n, '<br />') + '\n';
 
 				return false;
 			case HTML:
@@ -220,17 +222,17 @@ export class HtmlRenderer {
 
 				return false;
 			case PARAGRAPH:
-				this.html += (this.tight(n) ? '' : this.open(n, 'p', '') + '>') + taskCheckbox(this, n);
-				this.html += renderInline(this.document, this.inline, n);
+				this.html += (this.tight(n) ? '' : this.open(n, '<p>')) + taskCheckbox(this, n);
+				this.html = renderInline(this.html, this.document, this.inline, n);
 
 				return true;
 			case HEADING:
-				this.html += this.open(n, 'h' + tree.flags(n), '') + '>';
-				this.html += renderInline(this.document, this.inline, n);
+				this.html += this.open(n, '<h' + tree.flags(n) + '>');
+				this.html = renderInline(this.html, this.document, this.inline, n);
 
 				return true;
 			case QUOTE:
-				this.html += this.open(n, 'blockquote', '') + '>\n';
+				this.html += this.open(n, '<blockquote>\n');
 
 				return true;
 			case LIST:
@@ -242,7 +244,7 @@ export class HtmlRenderer {
 
 				return true;
 			case RULE:
-				this.html += this.open(n, 'hr', '') + this.voidEnd(n) + '\n';
+				this.html += this.void(n, '<hr />') + '\n';
 
 				return false;
 			case CODE:
@@ -284,7 +286,7 @@ export class HtmlRenderer {
 	private linkStart(n: number): string {
 		const target = this.target(n);
 
-		return target ? this.open(n, 'a', this.destination(n, target, 'href', '')) + '>' : '';
+		return target ? this.open(n, '<a>', this.destination(n, target, 'href', '')) : '';
 	}
 
 	private image(n: number): string {
@@ -296,9 +298,9 @@ export class HtmlRenderer {
 		}
 
 		// Like remark-rehype, an image inserted without `alt` has no `alt` attribute.
-		const altAttribute = this.tree.flags(n) & NO_ALT ? '' : ' alt="' + alt + '"';
+		const altAttribute = this.tree.flags(n) & NO_ALT || this.sets(n, 'alt') ? '' : ' alt="' + alt + '"';
 
-		return this.open(n, 'img', this.destination(n, target, 'src', altAttribute)) + this.voidEnd(n);
+		return this.void(n, '<img />', this.destination(n, target, 'src', altAttribute));
 	}
 
 	private list(n: number): string {
@@ -311,13 +313,17 @@ export class HtmlRenderer {
 
 		const ordered = (tree.flags(n) & ORDERED) !== 0;
 
-		return this.open(n, ordered ? 'ol' : 'ul', listAttributes(ordered, tree.number(n), task)) + '>\n';
+		return this.open(
+			n,
+			ordered ? '<ol>\n' : '<ul>\n',
+			listAttributes(ordered && !this.sets(n, 'start'), tree.number(n), task && !this.sets(n, 'class')),
+		);
 	}
 
 	private item(n: number): string {
 		const tree = this.tree;
 		const state = tree.flags(n) & (UNCHECKED | CHECKED);
-		const start = this.open(n, 'li', state ? TASK_ITEM_CLASS : '') + '>';
+		const start = this.open(n, '<li>', state && !this.sets(n, 'class') ? TASK_ITEM_CLASS : '');
 		const child = rendered(tree, tree.first(n));
 		const loose = (tree.flags(tree.parent(n)) & LOOSE) !== 0;
 
@@ -342,7 +348,7 @@ export class HtmlRenderer {
 			case EMPHASIS:
 			case STRONG:
 			case DELETE:
-				this.html += this.close(n, '</' + INLINE_TAGS[tree.kind(n) - EMPHASIS] + '>');
+				this.html += this.close(n, CLOSE_TAGS[tree.kind(n) - EMPHASIS]);
 				break;
 			case LINK:
 			case LINK_REF:
@@ -415,46 +421,58 @@ export class HtmlRenderer {
 	// nothing.
 	private destination(n: number, target: number, name: string, alt: string): string {
 		const tree = this.tree;
-		const extra = tree.attributes?.get(n);
 
 		return (
-			(extra?.has(name) ? '' : ' ' + name + '="' + urlHtml(tree.value(target)) + '"') +
+			(this.sets(n, name) ? '' : ' ' + name + '="' + urlHtml(tree.value(target)) + '"') +
 			alt +
-			(extra?.has('title') ? '' : titleAttribute(tree.extra(target)))
+			(this.sets(n, 'title') ? '' : titleAttribute(tree.extra(target)))
 		);
 	}
 
-	// The start of an element without the final `>`, named by `data.hName` if inserted with one.
-	open(n: number, tag: string, attributes: string): string {
+	// `start`, a start tag and what may follow it, with the built-in `attributes`, the ones that plugins set, and the
+	// element named by `data.hName` if inserted with one. Callers leave out built-in attributes that a plugin `sets`.
+	// Taking the whole literal, here and in `close`, avoids building tag strings while rendering.
+	open(n: number, start: string, attributes = ''): string {
 		const extra = this.tree.attributes?.get(n);
-		const names = this.names;
+		const name = this.names?.get(n);
+
+		if (extra === undefined && name === undefined && attributes === '') {
+			return start;
+		}
+
+		const end = start.endsWith('/>') ? start.length - 3 : start.indexOf('>');
 
 		return (
-			'<' +
-			(names === undefined ? tag : (names.get(n) ?? tag)) +
-			(extra === undefined ? attributes : merge(attributes, extra))
+			(name === undefined ? start.slice(0, end) : '<' + name) +
+			attributes +
+			(extra === undefined ? '' : pluginAttributes(extra)) +
+			start.slice(end)
 		);
 	}
 
-	// `end`, an end tag and what follows it, with the element named by `data.hName` if inserted with one. Taking the
-	// whole literal avoids building end tag strings while rendering.
+	// Whether a plugin set the attribute `name`, which replaces the built-in one.
+	sets(n: number, name: string): boolean {
+		return this.tree.attributes?.get(n)?.has(name) ?? false;
+	}
+
+	// `end`, an end tag and what follows it, with the element named by `data.hName` if inserted with one.
 	close(n: number, end: string): string {
 		const name = this.names?.get(n);
 
 		return name === undefined ? end : '</' + name + end.slice(end.indexOf('>'));
 	}
 
-	private voidEnd(n: number): string {
+	private void(n: number, start: string, attributes?: string): string {
 		const name = this.names?.get(n);
 
-		return name === undefined || VOID_ELEMENTS.has(name) ? ' />' : '></' + name + '>';
+		return this.open(n, name === undefined || VOID_ELEMENTS.has(name) ? start : `<${name}></${name}>`, attributes);
 	}
 
 	// Like remark-rehype, `data.hName` on a node without an element wraps its content in one.
 	wrap(n: number, content: string): string {
 		const name = this.names?.get(n);
 
-		return name === undefined ? content : this.open(n, name, '') + '>' + content + '</' + name + '>';
+		return name === undefined ? content : this.open(n, '<' + name + '>') + content + '</' + name + '>';
 	}
 
 	// Image descriptions render as plain text, as in the direct renderer.
@@ -485,20 +503,26 @@ export class HtmlRenderer {
 	}
 }
 
-// Attributes set by plugins replace built-in ones with the same name.
-function merge(builtIn: string, extra: Map<string, AttributeValue>): string {
+// The `attributes` of a syntax plugin that no other plugin set.
+function without(attributes: string, extra: Map<string, AttributeValue>): string {
 	let result = '';
 
-	for (let at = 0; at < builtIn.length;) {
-		const equals = builtIn.indexOf('="', at);
-		const close = builtIn.indexOf('"', equals + 2);
+	for (let at = 0; at < attributes.length;) {
+		const equals = attributes.indexOf('="', at);
+		const close = attributes.indexOf('"', equals + 2);
 
-		if (!extra.has(builtIn.slice(at + 1, equals))) {
-			result += builtIn.slice(at, close + 1);
+		if (!extra.has(attributes.slice(at + 1, equals))) {
+			result += attributes.slice(at, close + 1);
 		}
 
 		at = close + 1;
 	}
+
+	return result;
+}
+
+function pluginAttributes(extra: Map<string, AttributeValue>): string {
+	let result = '';
 
 	for (const [name, value] of extra) {
 		result += attributeHtml(name, value);

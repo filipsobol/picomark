@@ -76,9 +76,9 @@ export function renderCodeNode(renderer: HtmlRenderer, n: number): string {
 
 	return (
 		'<pre>' +
-		renderer.open(n, 'code', lang ? languageClass(lang) : '') +
-		'>' +
-		escapeHtml(tree.value(n) + (tree.flags(n) & NEWLINE ? '\n' : '')) +
+		renderer.open(n, '<code>', lang && !renderer.sets(n, 'class') ? languageClass(lang) : '') +
+		escapeHtml(tree.value(n)) +
+		(tree.flags(n) & NEWLINE ? '\n' : '') +
 		renderer.close(n, '</code></pre>\n')
 	);
 }

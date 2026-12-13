@@ -707,6 +707,20 @@ test('a built-in class (the code language) can be replaced or removed, in HTML a
 	expect(codeProperties(false)).toStrictEqual({ className: false });
 });
 
+test.each([
+	['image', 'alt', '![a](u "t")', '<img src="u" title="t" alt="x" />', '<img src="u" title="t" />'],
+	['list', 'start', '3. a', '<ol start="x">', '<ol>'],
+	['list', 'class', '- [ ] a', '<ul class="x">', '<ul>'],
+	['listItem', 'class', '- [ ] a', '<li class="x">', '<li>'],
+	['tableCell', 'align', '| a |\n| :- |', '<th align="x">', '<th>'],
+])('the built-in %s attribute %s can be replaced or removed', (type, name, markdown, replaced, removed) => {
+	const render = (value: string | false) =>
+		toHtml(markdown, { plugins: [edit(type, (node, ctx) => ctx.setAttribute(node, name, value))] });
+
+	expect(render('x')).toContain(replaced);
+	expect(render(false)).toContain(removed);
+});
+
 test('plugins change toMdast and toHast output too', () => {
 	const plugin: Plugin = {
 		name: 'upper',

@@ -245,10 +245,15 @@ export function buildPending(document: Document, n: number, built?: (block: numb
 	}
 }
 
-export function renderInline(document: Document, renderer: InlineRenderer | undefined, n: number): string {
+export function renderInline(
+	html: string,
+	document: Document,
+	renderer: InlineRenderer | undefined,
+	n: number,
+): string {
 	const block = document.tree.pending(n);
 
-	return block === 0 ? '' : renderer!.render(document.lazy!.blocks.inlineText(block));
+	return block === 0 ? html : renderer!.render(html, document.lazy!.blocks.inlineText(block));
 }
 
 function blockNode(tree: Tree, data: BlockData, block: Block): number {

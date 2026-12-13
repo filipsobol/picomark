@@ -13,8 +13,9 @@ import type { Inline } from '../parse/inline.ts';
 // Separate from `Inline`, so that entries without HTML output don't load it.
 
 const BR = '<br />\n';
-const OPEN_TAGS = ['<em>', '<strong>', '<del>'];
-const CLOSE_TAGS = ['</em>', '</strong>', '</del>'];
+
+export const OPEN_TAGS: string[] = ['<em>', '<strong>', '<del>'];
+export const CLOSE_TAGS: string[] = ['</em>', '</strong>', '</del>'];
 
 export class InlineRenderer {
 	private readonly inline: Inline;
@@ -33,8 +34,8 @@ export class InlineRenderer {
 		this.notes = new FootnoteRefs(() => inline.footnotes.keys());
 	}
 
-	// Renders `text`, trimmed by `trimInline`, as HTML, the same as `renderTree` renders its nodes.
-	render(text: string): string {
+	// Appends `text`, trimmed by `trimInline`, to `before` as HTML, the same as `renderTree` renders its nodes.
+	render(before: string, text: string): string {
 		const inline = this.inline;
 
 		inline.collect(text);
@@ -45,7 +46,7 @@ export class InlineRenderer {
 		const delimiters = inline.delimiters;
 		// Inside image descriptions, which render as plain text.
 		let alt = 0;
-		let html = '';
+		let html = before;
 
 		for (let slot = 0; slot < inline.slots; slot++) {
 			this.budget.fit(html.length);

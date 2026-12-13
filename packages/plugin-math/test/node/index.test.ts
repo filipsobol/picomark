@@ -59,6 +59,15 @@ test('plugins visit, change and insert math', () => {
 	);
 });
 
+test.each([
+	['x', '<p><code class="x">a</code></p>\n'],
+	[null, '<p><code>a</code></p>\n'],
+])('a plugin can replace or remove the built-in class: %s', (value, expected) => {
+	const plugin: Plugin = { name: 'class', inlineMath: (node, ctx) => ctx.setAttribute(node, 'class', value) };
+
+	expect(toHtml('$a$', { syntax, plugins: [plugin] })).toBe(expected);
+});
+
 test('escapes text that would become math', () => {
 	expect(toMarkdown('\\$5 and \\$6\n\n\\$$', { syntax })).toBe('\\$5 and \\$6\n\n\\$\\$\n');
 	expect(htmlToMarkdown('<p>$5 and $6</p>', { syntax })).toBe('\\$5 and \\$6\n');
