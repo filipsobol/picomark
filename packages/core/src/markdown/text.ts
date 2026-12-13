@@ -4,6 +4,7 @@ import { linkLabel } from '../syntax/link.ts';
 import { HTML_BLOCK_TAG, HTML_TAG, endsHtml, htmlType, inlineHtml } from '../syntax/raw-html.ts';
 import { backslashesBefore, isLineEnding, isSpace, matchEnd, skipSpace } from '../syntax/shared.ts';
 import { encodeCharacterReference } from './escape.ts';
+import type { SyntaxHooks } from '../common/syntax.ts';
 
 export const FOOTNOTE_INDENT = '    ';
 
@@ -79,7 +80,7 @@ export function escapePipes(value: string): string {
 // and whatever is written after a space at its end: a blank line, an ATX heading, a block quote, a fence, a footnote
 // definition, an HTML block, a list item, or a thematic break, setext underline or table delimiter row.
 // Keep this in step with the block starts in block.ts (`leafStart`, list items, tables) when syntax is added.
-export function interruptsParagraph(line: string, gfm: boolean): boolean {
+export function interruptsParagraph(line: string, gfm: boolean, syntax: SyntaxHooks | undefined): boolean {
 	const i = skipSpace(line, 0);
 
 	PARAGRAPH_INTERRUPT.lastIndex = i;
@@ -87,6 +88,7 @@ export function interruptsParagraph(line: string, gfm: boolean): boolean {
 	return (
 		PARAGRAPH_INTERRUPT.test(line) ||
 		(gfm && line.startsWith('[^', i)) ||
+		(syntax !== undefined && (line.startsWith('$$', i) || line.startsWith(':::', i))) ||
 		// A complete tag (type 7) can't interrupt a paragraph.
 		(line.charCodeAt(i) === LESS_THAN_SIGN && htmlType(line, i, line.length, true) !== 0) ||
 		// Also true for a blank line. `|` and `:` only matter for remark-gfm's table delimiter rows.
@@ -138,18 +140,18 @@ export function encodeBlankLines(value: string): string {
 }
 
 export function longestStreak(value: string, character: string): number {
-	const runs = value.match(new RegExp(character + '+', 'g')) ?? [];
+	const runs = value.match(new RegExp(`[${character}]+`, 'g')) ?? [];
 
 	return runs.reduce((longest, run) => Math.max(longest, run.length), 0);
 }
 
-// The shortest backtick sequence that no run of backticks in `value` has exactly.
-export function backtickSequence(value: string): number {
-	if (!value.includes('`')) {
+// The shortest run of `character` that `value` doesn't have exactly.
+export function freeRun(value: string, character: string): number {
+	if (!value.includes(character)) {
 		return 1;
 	}
 
-	const runs = new Set(value.match(/`+/g)!.map((run) => run.length));
+	const runs = new Set(value.match(new RegExp(`[${character}]+`, 'g'))!.map((run) => run.length));
 	let size = 1;
 
 	while (runs.has(size)) {

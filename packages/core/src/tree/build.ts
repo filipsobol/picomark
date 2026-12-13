@@ -1,5 +1,7 @@
 import { Budget } from '../common/budget.ts';
-import { CARRIAGE_RETURN, LINE_FEED } from '../common/chars.ts';
+import { CARRIAGE_RETURN, DOLLAR_SIGN, LINE_FEED } from '../common/chars.ts';
+import { describe } from '../common/describe.ts';
+import { mergeSyntax } from '../common/syntax.ts';
 import { ROOT_BLOCK } from '../parse/block-data.ts';
 import { Blocks } from '../parse/block.ts';
 import { scanFrontmatter } from '../parse/frontmatter.ts';
@@ -20,6 +22,9 @@ import {
 	HEADING,
 	RULE,
 	CODE,
+	MATH,
+	DIRECTIVE,
+	LABEL,
 	HTML,
 	TABLE,
 	FOOTNOTE,
@@ -35,7 +40,7 @@ import {
 	TOML,
 } from './arena.ts';
 import { InlineBuilder } from './inline-tree.ts';
-import { describe } from './mdast.ts';
+import type { SyntaxOptions } from '../lite.ts';
 import type { Block, BlockData } from '../parse/block-data.ts';
 import type { Definition } from '../parse/block.ts';
 import type { InlineRenderer } from '../render/inline.ts';
@@ -64,20 +69,20 @@ type Lazy = {
 // arena's storage, so only `toHtml`, whose tree doesn't outlive the call, may set it.
 export function parse(
 	markdown: string,
-	gfm: boolean,
-	frontmatter: boolean,
+	options: SyntaxOptions | undefined,
 	positions: boolean,
 	lazy = false,
 ): Document {
 	const source = withoutBom(markdown);
-	const matter = frontmatter ? scanFrontmatter(source) : null;
+	const matter = (options?.frontmatter ?? true) ? scanFrontmatter(source) : null;
 	const budget = new Budget(markdown.length);
-	const blocks = new Blocks(source, gfm, true);
+	const syntax = mergeSyntax(options?.syntax);
+	const blocks = new Blocks(source, options?.gfm ?? true, true, syntax);
 	const lines = positions ? [0] : undefined;
 
 	blocks.parse(matter ? matter.content : 0, lines);
 
-	const tree = new Tree(budget, source, lazy ? takeData() : undefined);
+	const tree = new Tree(budget, source, lazy ? takeData() : undefined, syntax);
 
 	tree.lines = lines;
 
@@ -151,6 +156,7 @@ function buildBlocks(document: Document, blocks: Blocks, inline: InlineBuilder):
 			case QUOTE:
 			case LIST:
 			case ITEM:
+			case DIRECTIVE:
 				parents.push(n);
 				containers.push(block);
 				cursors.push(data.next(block));
@@ -273,12 +279,19 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 		case FOOTNOTE:
 			return tree.make(FOOTNOTE, 0, '', null, data.text(block), start, stop);
 		case PARAGRAPH: {
+			// With its brackets.
+			if (data.hasFlag(block, LABEL)) {
+				return tree.makeNode(PARAGRAPH, LABEL, start, stop);
+			}
+
 			const text = data.base(block) + skipSpace(data.text(block), 0);
 
 			return tree.makeNode(PARAGRAPH, 0, sourceOffset(data.anchors(block), text), stop);
 		}
 		case HEADING:
 			return tree.makeNode(HEADING, data.headingDepth(block), start, stop);
+		case DIRECTIVE:
+			return tree.make(DIRECTIVE, 0, data.info(block), null, null, start, stop);
 		case RULE:
 			return tree.makeNode(RULE, 0, start, stop);
 		case FENCE:
@@ -286,11 +299,12 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 			const text = data.text(block).replaceAll('\0', '\uFFFD');
 			const newline = text.endsWith('\n');
 			const info = data.info(block);
-			const lang = firstWord(info);
+			const math = data.marker(block) === DOLLAR_SIGN;
+			const lang = math ? '' : firstWord(info);
 			const meta = kind === FENCE ? fenceMeta(info, lang) : null;
 
 			return tree.make(
-				CODE,
+				math ? MATH : CODE,
 				newline ? NEWLINE : 0,
 				newline ? text.slice(0, -1) : text,
 				lang || null,

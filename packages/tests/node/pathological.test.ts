@@ -3,6 +3,8 @@ import { toHast, toHtml, toMarkdown, toMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { Budget, ELEMENT_COST } from '../../core/src/common/budget.ts';
 import { TEXT, Tree } from '../../core/src/tree/arena.ts';
+import { directives } from '../../plugin-directives/src/index.ts';
+import { math } from '../../plugin-math/src/index.ts';
 import { noop } from './helpers.ts';
 import type { Context, HastNode, HastRoot, NodeView, Plugin } from '@picomark/node';
 
@@ -28,6 +30,11 @@ const CASES: [name: string, n: number, make: (n: number) => string][] = [
 	['blank lines in indented code in nested lists', 1250, (n) => '- '.repeat(n) + '    x\n' + '\n'.repeat(n)],
 	['blank lines in raw HTML in nested lists', 1250, (n) => '- '.repeat(n) + '<!--\n' + '\n'.repeat(n)],
 	['lines that could close a fence', 5000, (n) => '````\n' + '```\na ```\n'.repeat(n)],
+	[
+		'long fences that are one short of closing',
+		5000,
+		(n) => '`'.repeat(n) + '\n' + ('`'.repeat(n - 1) + '\n').repeat(3),
+	],
 	['a comment in a quote', 5000, (n) => '> <!--\n' + '> some text in a comment\n'.repeat(n)],
 	['raw HTML with closing tags and CRs', 20000, (n) => '<pre>\r' + '</a\r'.repeat(n)],
 	['blank lines in nested footnotes', 1250, (n) => '[^a]: '.repeat(n) + 'x\n' + '\n'.repeat(n)],
@@ -122,6 +129,37 @@ test.each<[string, number, (n: number) => string]>([
 	['digits after emphasis', 5000, (n) => '*a*' + '1'.repeat(n)],
 ])('linear on %s in toMarkdown', { retry: 2 }, (_, n, make) => {
 	expectLinear(toMarkdown, make, n);
+});
+
+const syntax = [math(), directives()];
+const syntaxToHtml = (markdown: string) => toHtml(markdown, { syntax });
+const syntaxToMarkdown = (markdown: string) => toMarkdown(markdown, { syntax });
+
+test.each<[string, number, (n: number) => string]>([
+	['math', 10000, (n) => '$a$ '.repeat(n)],
+	['math openers', 10000, (n) => '$a '.repeat(n)],
+	['math runs of two lengths', 10000, (n) => '$$a$ '.repeat(n)],
+	['link and math openers', 10000, (n) => '[$'.repeat(n)],
+	['math fences with a dollar sign after them', 10000, (n) => '$$ a $'.repeat(n)],
+	['math blocks', 5000, (n) => '$$ a\n$$\n'.repeat(n)],
+	['unclosed labels', 5000, (n) => ':::a['.repeat(n)],
+	['lines of unclosed labels', 5000, (n) => ':::a[\n'.repeat(n)],
+	['nested labels', 5000, (n) => ':::a' + '['.repeat(n) + ']'.repeat(n)],
+	['brackets in code in labels', 5000, (n) => ':::a[' + '`]`['.repeat(n) + ']'],
+	['unclosed attributes', 5000, (n) => ':::a{' + 'b="'.repeat(n)],
+	['attributes', 10000, (n) => ':::a{' + 'b '.repeat(n) + '}'],
+	['classes', 10000, (n) => ':::a{' + '.b'.repeat(n) + '}'],
+	['spaces in attributes', 20000, (n) => ':::a{b' + ' '.repeat(n)],
+	['directives', 5000, (n) => ':::a\n'.repeat(n)],
+	['lines in nested directives', 5000, (n) => '::::a\n'.repeat(100) + 'x\n'.repeat(n)],
+])('linear on %s', { retry: 2, timeout: 60_000 }, (_, n, make) => {
+	expectLinear(syntaxToHtml, make, n);
+	expectLinear(syntaxToMarkdown, make, n);
+});
+
+test('linear on lazy lines after quotes in a directive', { retry: 2, timeout: 60_000 }, () => {
+	// Not in toMarkdown, which writes all the quote markers on each line.
+	expectLinear(syntaxToHtml, (n) => ':::a\n' + '>'.repeat(n) + 'b\n' + 'c\n'.repeat(n), 2500);
 });
 
 test('linear on line endings before block syntax in inline code in toMarkdown', { retry: 2 }, () => {

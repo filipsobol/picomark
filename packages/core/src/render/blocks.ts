@@ -1,5 +1,7 @@
+import { DOLLAR_SIGN } from '../common/chars.ts';
 import {
 	CODE,
+	DIRECTIVE,
 	FENCE,
 	FOOTNOTE,
 	HEADING,
@@ -7,6 +9,7 @@ import {
 	ITEM,
 	LIST,
 	LOOSE,
+	MATH,
 	PARAGRAPH,
 	QUOTE,
 	RULE,
@@ -25,6 +28,7 @@ import type { InlineRenderer } from './inline.ts';
 // Separate from `Blocks`, so that entries without HTML output don't load it.
 
 // Renders the blocks from `start` to `stop`, which must be siblings with their descendants.
+// oxlint-disable-next-line max-lines-per-function -- one case per kind, which share the state of the loop.
 export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Block, stop: Block): string {
 	let html = '';
 	let next = start;
@@ -102,7 +106,11 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 				break;
 			case FENCE:
 			case CODE:
-				html += renderCode(data.text(block), data.info(block));
+				html +=
+					data.marker(block) === DOLLAR_SIGN
+						? // Without the last line ending.
+							'<' + inline.syntax![MATH]!.html(data.text(block).slice(0, -1)).join('')
+						: renderCode(data.text(block), data.info(block));
 				break;
 			case HTML:
 				html += renderHtmlBlock(data.text(block), inline.tagFilter);
@@ -110,6 +118,15 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 			case TABLE:
 				html += renderTable(inline, data.text(block), data.aligns(block));
 				break;
+			case DIRECTIVE: {
+				const [tag, attributes, content, close] = inline.syntax![DIRECTIVE]!.html(data.info(block));
+				const first = next;
+
+				next = data.end(block);
+				// Recursion is fine, as directives have a nesting limit.
+				html += '<' + tag + attributes + content + renderBlocks(data, inline, first, next) + close;
+				break;
+			}
 			case FOOTNOTE:
 				// Definitions render at the end, in order of first reference.
 				next = data.end(block);

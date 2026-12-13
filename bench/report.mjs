@@ -32,7 +32,7 @@ const CONTENDERS = {
 	'picomark-lite': {
 		name: 'picomark lite',
 		package: '@picomark/node',
-		about: 'the same `toHtml` from `@picomark/node/lite` (and `htmlToMarkdown` from `@picomark/node/html/lite`), without plugin support, for faster imports and smaller bundles',
+		about: 'the same `toHtml` from `@picomark/node/lite` (and `htmlToMarkdown` from `@picomark/node/html/lite`), with syntax plugins only, for faster imports and smaller bundles',
 	},
 	'picomark-compat': {
 		name: 'unified + picomark',

@@ -1,9 +1,10 @@
 // Derived from mdast-util-to-hast (MIT, © Titus Wormer); see LICENSE.
 import { ELEMENT_COST, weigh } from '../common/budget.ts';
+import { describe } from '../common/describe.ts';
 import { FootnoteIds } from '../syntax/footnote.ts';
 import { foldCase, normalizeUri } from '../syntax/link.ts';
 import { trimLines } from '../syntax/shared.ts';
-import { describe, itemLoose } from './mdast.ts';
+import { itemLoose } from './mdast.ts';
 import type { Budget } from '../common/budget.ts';
 import type { Position } from './arena.ts';
 import type { MdastNode } from './mdast.ts';
@@ -246,6 +247,15 @@ class HastBuilder {
 			case 'toml':
 				return undefined;
 			default:
+				// Like remark-rehype for nodes it doesn't know; `applyData` adds the name and properties.
+				if (node.data?.hName) {
+					const given = (node.data.hChildren ?? []) as HastNode[];
+
+					this.budget.spend(given.reduce((cost, child) => cost + weigh(child), 0));
+
+					return this.element(node, 'div', {}, node.children ? this.wrap(results, true) : given);
+				}
+
 				throw new Error(`picomark: internal error, toHast can't handle a ${describe(node.type)} node here.`);
 		}
 	}

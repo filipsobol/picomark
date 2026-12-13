@@ -16,6 +16,7 @@ import {
 	TILDE,
 	ZERO_WIDTH_NO_BREAK_SPACE,
 } from '../common/chars.ts';
+import { describe } from '../common/describe.ts';
 import { scanFrontmatter } from '../parse/frontmatter.ts';
 import { autolink } from '../syntax/autolink.ts';
 import { footnoteKey, footnoteLabel } from '../syntax/footnote.ts';
@@ -40,6 +41,10 @@ import {
 	STRONG,
 	DELETE,
 	INLINE_CODE,
+	INLINE_MATH,
+	MATH,
+	DIRECTIVE,
+	LABEL,
 	LINK,
 	IMAGE,
 	LINK_REF,
@@ -58,7 +63,7 @@ import {
 	attentionKind,
 	containerKind,
 } from '../tree/arena.ts';
-import { association, describe, indexDefinitions, textContent } from '../tree/mdast.ts';
+import { association, indexDefinitions, textContent } from '../tree/mdast.ts';
 import { encodeFirst, encodeLast, firstCharacter, lastCharacter, writeSpan } from './attention.ts';
 import * as C from './escape.ts';
 import { Unsafe, encodeCharacterReference } from './escape.ts';
@@ -66,7 +71,6 @@ import { normalize } from './normalize.ts';
 import { markdownTable } from './table.ts';
 import {
 	FOOTNOTE_INDENT,
-	backtickSequence,
 	AUTOLINK_URL,
 	encodeBlankLines,
 	encodeLeadingSpace,
@@ -76,6 +80,7 @@ import {
 	escapeEmailAutolinks,
 	escapeFootnoteLike,
 	escapePipes,
+	freeRun,
 	hasLineEnding,
 	htmlKind,
 	interruptsParagraph,
@@ -83,6 +88,7 @@ import {
 	needsEnclosing,
 } from './text.ts';
 import type { Budget } from '../common/budget.ts';
+import type { ColonLine } from '../common/syntax.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 import type { Settings } from './options.ts';
@@ -117,6 +123,8 @@ type FlowFrame = {
 	// What its first line starts with: a list item's bullet and the spaces after it, or a footnote definition's
 	// `[^label]:`. For a list, the bullet of the list around it.
 	marker: string;
+	// How many `colonLines` were before it.
+	colonLines: number;
 };
 
 // A run of phrasing that `phrasing` writes: the output so far, its `last` value apart, as a marker after it may encode
@@ -158,6 +166,8 @@ class MarkdownWriter {
 	private bulletCurrent = '';
 	private bulletLastUsed = '';
 	private readonly budget: Budget;
+	// The lines that could end a directive around them.
+	private readonly colonLines: ColonLine[] = [];
 
 	constructor(document: Document, gfm: boolean, frontmatter: boolean, settings: Settings) {
 		this.tree = document.tree;
@@ -173,7 +183,9 @@ class MarkdownWriter {
 		this.gfm = gfm;
 		this.frontmatterNodes = frontmatter;
 		this.settings = settings;
-		this.unsafe = UNSAFE[(gfm ? 1 : 0) + (frontmatter ? 2 : 0)];
+		this.unsafe = this.tree.syntax
+			? new Unsafe(gfm, frontmatter, this.tree.syntax)
+			: UNSAFE[(gfm ? 1 : 0) + (frontmatter ? 2 : 0)];
 	}
 
 	write(): string {
@@ -225,6 +237,7 @@ class MarkdownWriter {
 			case LIST:
 			case ITEM:
 			case FOOTNOTE:
+			case DIRECTIVE:
 				return this.flow(n);
 			case PARAGRAPH:
 				return this.paragraph(n, before, after);
@@ -246,6 +259,9 @@ class MarkdownWriter {
 				return this.text(tree.value(n), before, after);
 			case INLINE_CODE:
 				return this.inlineCode(tree.value(n));
+			case INLINE_MATH:
+			case MATH:
+				return this.math(n, kind);
 			case LINK:
 			case IMAGE:
 				return this.link(n);
@@ -404,6 +420,7 @@ class MarkdownWriter {
 				}
 
 				this.append(frame, frame.separator + value);
+				tree.syntax?.[DIRECTIVE]?.addColonLines(this.colonLines, value, frame.prefix.length);
 			} else {
 				stack.pop();
 
@@ -445,6 +462,7 @@ class MarkdownWriter {
 			rule: undefined,
 			empty: true,
 			marker: '',
+			colonLines: this.colonLines.length,
 		};
 
 		switch (tree.kind(n)) {
@@ -472,6 +490,18 @@ class MarkdownWriter {
 
 				frame.prefix = prefix + FOOTNOTE_INDENT;
 				break;
+			case DIRECTIVE: {
+				const label = frame.child;
+				let content: string | null = null;
+
+				if (tree.kind(label) === PARAGRAPH && tree.flags(label) === LABEL) {
+					content = this.phrasingIn(C.HEADING_ATX | C.DIRECTIVE_LABEL, label, '[', '\n');
+					frame.child = tree.next(label);
+				}
+
+				frame.marker = tree.syntax![DIRECTIVE]!.markdown(tree.value(n), content);
+				break;
+			}
 		}
 
 		return frame;
@@ -490,6 +520,8 @@ class MarkdownWriter {
 				head = frame.empty ? '>' : '> ';
 				rule.marker = -1;
 				this.resolve(frame, true);
+				// They start with `>`, so they can't end a container around it.
+				this.colonLines.length = frame.colonLines;
 				break;
 			case LIST:
 				this.bulletLastUsed = this.bulletCurrent;
@@ -516,6 +548,18 @@ class MarkdownWriter {
 
 				rule.marker = -1;
 				break;
+			case DIRECTIVE: {
+				const column = frame.prefix.length;
+				// Longer than any line that would end it, so it stands in for those lines in the containers around it.
+				const fence = tree.syntax![DIRECTIVE]!.fence(this.colonLines.splice(frame.colonLines), column);
+
+				this.colonLines.push([column, fence.length]);
+
+				head = fence + frame.marker + '\n' + frame.prefix;
+				this.append(frame, (frame.result && '\n') + fence);
+				rule.marker = -1;
+				break;
+			}
 		}
 
 		frame.empty &&= !head;
@@ -584,13 +628,18 @@ class MarkdownWriter {
 	// whitespace inside the HTML changes then, but in an attribute value that can change the value: browsers drop line
 	// endings from a URL but keep spaces. ATX headings and table cells can't hold line endings at all.
 	private htmlLines(value: string): string {
+		// HTML from a parser starts with `<` and ends with `>`. Other values, which plugins can make, go on one line, as
+		// their first or last line could start a block together with what is written around it.
+		return this.lines(value, value.charCodeAt(0) === LESS_THAN_SIGN && value.endsWith('>'));
+	}
+
+	// `value` with its line endings, or without if it can't `keep` any.
+	private lines(value: string, keep: boolean): string {
 		if (!hasLineEnding(value)) {
 			return value;
 		}
 
-		// HTML from a parser starts with `<` and ends with `>`. Other values, which plugins can make, go on one line, as
-		// their first or last line could start a block together with what is written around it.
-		if (this.oneLine() || value.charCodeAt(0) !== LESS_THAN_SIGN || !value.endsWith('>')) {
+		if (!keep || this.oneLine()) {
 			return spaces(value);
 		}
 
@@ -598,7 +647,7 @@ class MarkdownWriter {
 		let result = parts[0];
 
 		for (let i = 1; i < parts.length; i += 2) {
-			result += (interruptsParagraph(parts[i + 1], this.gfm) ? ' ' : parts[i]) + parts[i + 1];
+			result += (interruptsParagraph(parts[i + 1], this.gfm, this.tree.syntax) ? ' ' : parts[i]) + parts[i + 1];
 		}
 
 		return result;
@@ -680,12 +729,7 @@ class MarkdownWriter {
 			return '\n\n';
 		}
 
-		let tail = left;
-
-		for (let kind = leftKind; containerKind(kind) && tree.last(tail); kind = tree.kind(tail)) {
-			tail = tree.last(tail);
-		}
-
+		const tail = lastBlock(tree, left);
 		const tailKind = tree.kind(tail);
 
 		// A table without rows reads back as a paragraph.
@@ -970,12 +1014,7 @@ class MarkdownWriter {
 			return false;
 		}
 
-		let tail = prev;
-
-		while (containerKind(tree.kind(tail)) && tree.last(tail)) {
-			tail = tree.last(tail);
-		}
-
+		const tail = lastBlock(tree, prev);
 		const tailKind = tree.kind(tail);
 
 		return tailKind === PARAGRAPH || (tailKind === DEFINITION && prev !== tail);
@@ -1102,7 +1141,7 @@ class MarkdownWriter {
 		// Unlike remark-stringify, code spans go on one line, as they read line endings as spaces: a line ending could
 		// end the paragraph, heading or table row, or start a block, and leave the code as Markdown.
 		let code = spaces(value);
-		const sequence = '`'.repeat(backtickSequence(code));
+		const sequence = '`'.repeat(freeRun(code, '`'));
 		const content = /[^ ]/.test(code);
 		const head = code.charCodeAt(0);
 		const tail = code.charCodeAt(code.length - 1);
@@ -1114,6 +1153,21 @@ class MarkdownWriter {
 		code = sequence + code + sequence;
 
 		return this.active & C.TABLE_CELL ? escapePipes(code) : code;
+	}
+
+	private math(n: number, kind: typeof INLINE_MATH | typeof MATH): string {
+		const syntax = this.tree.syntax!;
+		const value = this.tree.value(n);
+
+		if (!(this.active & C.PHRASING)) {
+			return syntax[kind]!.markdown(value, this.tree.label(n));
+		}
+
+		const math = syntax[INLINE_MATH]!.markdown(value, null);
+		// With a line ending after it, `$$` would start a block at the start of a line.
+		const lines = this.lines(math, !math.startsWith('$$'));
+
+		return this.active & C.TABLE_CELL ? escapePipes(lines) : lines;
 	}
 
 	private autolink(n: number): boolean {
@@ -1333,7 +1387,7 @@ function itemHead(marker: string, empty: boolean, rule: RuleCheck): string {
 // and read them as text, where escaped text and code would turn into HTML. A block quote then starts with a line of only
 // `>`, and other blocks after a blank line, which makes a tight item loose.
 function canInterrupt(tree: Tree, n: number): boolean {
-	for (let node = n; containerKind(tree.kind(node)); node = tree.first(node)) {
+	for (let node = n; openEnded(tree.kind(node)); node = tree.first(node)) {
 		const start = tree.number(node);
 		const first = tree.first(node);
 
@@ -1346,6 +1400,22 @@ function canInterrupt(tree: Tree, n: number): boolean {
 	}
 
 	return true;
+}
+
+// Whether blocks of `kind` start and end with the blocks in them, unlike ones between fences.
+function openEnded(kind: number): boolean {
+	return containerKind(kind) && kind !== DIRECTIVE;
+}
+
+// The last block at the end of `n`, which a line after it could continue.
+function lastBlock(tree: Tree, n: number): number {
+	let tail = n;
+
+	while (openEnded(tree.kind(tail)) && tree.last(tail)) {
+		tail = tree.last(tail);
+	}
+
+	return tail;
 }
 
 // Frontmatter `value` between its fences, with `\n` line endings as everywhere between blocks.

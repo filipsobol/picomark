@@ -1,3 +1,4 @@
+import { describe } from '../common/describe.ts';
 import {
 	TYPES,
 	ROOT,
@@ -10,6 +11,9 @@ import {
 	DEFINITION,
 	TEXT,
 	INLINE_CODE,
+	INLINE_MATH,
+	MATH,
+	DIRECTIVE,
 	LINK,
 	IMAGE,
 	IMAGE_REF,
@@ -27,7 +31,7 @@ import {
 } from './arena.ts';
 import { buildPending } from './build.ts';
 import { checkDepth, checkField, checkStart, checkedFlag, fromMdast, setAlt, setAttribute } from './mdast-insert.ts';
-import { VIEW_ID, article, describe, fields, nodeData, textContent, toMdastNode } from './mdast.ts';
+import { VIEW_ID, article, fields, nodeData, textContent, toMdastNode } from './mdast.ts';
 import type { Tree, Position, NodeType } from './arena.ts';
 import type { Document } from './build.ts';
 import type { Content, MdastNode } from './mdast.ts';
@@ -41,7 +45,7 @@ export type NodeView = {
 	readonly type: NodeType;
 	readonly children: readonly NodeView[];
 	readonly position: Position | undefined;
-	readonly data: { hName?: string; hProperties?: Record<string, unknown> } | undefined;
+	readonly data: { hName?: string; hProperties?: Record<string, unknown>; directiveLabel?: boolean } | undefined;
 	readonly [field: string]: unknown;
 };
 
@@ -109,8 +113,9 @@ export type Context = {
 	/** Inserts `content` right after `node`. Throws for the root. */
 	insertAfter(node: NodeView, content: Content | Content[]): void;
 	/**
-	 * Updates a scalar field: `value`, `url`, `title`, `alt`, `lang`, `meta`, `depth`, `checked` or `start`. Throws if
-	 * the node type doesn't have the field or the value doesn't fit it. Replace the node for other changes.
+	 * Updates a field: `value`, `url`, `title`, `alt`, `lang`, `meta`, `depth`, `checked`, `start`, or `name`
+	 * and `attributes` of a directive. Throws if the node type doesn't have the field or the value doesn't fit it. Replace
+	 * the node for other changes.
 	 *
 	 * ```ts
 	 * ctx.set(node, 'url', String(node.url).replace(/^http:/, 'https:'));
@@ -138,17 +143,36 @@ const READS_PER_CHARACTER = 20;
 // What plugins add counts this much less toward the output limit, which lets it write 8 times its size: attributes added
 // to each reference would otherwise pay for writing its long URL again.
 const ADDED_OUTPUT_DIVISOR = 16;
-const FIELDS =
-	'value depth url title alt lang meta ordered start spread checked align identifier label referenceType'.split(' ');
+const FIELDS = [
+	'value',
+	'depth',
+	'url',
+	'title',
+	'alt',
+	'lang',
+	'meta',
+	'ordered',
+	'start',
+	'spread',
+	'checked',
+	'align',
+	'identifier',
+	'label',
+	'referenceType',
+	'name',
+	'attributes',
+];
 const NO_ELEMENT = new Set([ROOT, TEXT, HTML, DEFINITION, FOOTNOTE, YAML, TOML]);
 
 const SETTABLE = new Map<string, readonly number[]>([
-	['value', [TEXT, INLINE_CODE, HTML, CODE, YAML, TOML]],
+	['value', [TEXT, INLINE_CODE, HTML, CODE, INLINE_MATH, MATH, YAML, TOML]],
 	['url', [LINK, IMAGE, DEFINITION]],
 	['title', [LINK, IMAGE, DEFINITION]],
 	['lang', [CODE]],
-	['meta', [CODE]],
+	['meta', [CODE, MATH]],
 	['alt', [IMAGE, IMAGE_REF]],
+	['name', [DIRECTIVE]],
+	['attributes', [DIRECTIVE]],
 	['depth', [HEADING]],
 	['checked', [ITEM]],
 	['start', [LIST]],
@@ -214,7 +238,7 @@ class View {
 		return this.#walk.positions ? this.#walk.tree.position(n) : undefined;
 	}
 
-	get data(): { hName?: string; hProperties?: Record<string, unknown> } | undefined {
+	get data(): NodeView['data'] {
 		return nodeData(this.#walk.tree, this.#walk.check(this));
 	}
 
@@ -236,6 +260,7 @@ class View {
 			this.#fields = { type: '' };
 			fields(this.#walk.tree, n, this.#fields);
 			Object.freeze(this.#fields.align);
+			Object.freeze(this.#fields.attributes);
 		}
 
 		return this.#fields[name];
@@ -603,9 +628,9 @@ class Walk {
 
 		if (!SETTABLE.get(field)?.includes(kind)) {
 			throw new TypeError(
-				`picomark: \`${field}\` can't be set on ${article(TYPES[kind])} node; settable fields are \`value\` (text, inlineCode, html, code, yaml, toml), ` +
-					'`url` and `title` (link, image, definition), `alt` (image, imageReference), `lang` and `meta` (code), `depth` (heading), ' +
-					'`checked` (listItem) and `start` (ordered list). Replace the node for other changes.',
+				`picomark: \`${field}\` can't be set on ${article(TYPES[kind])} node; settable fields are \`value\` (text, inlineCode, html, code, inlineMath, math, yaml, toml), ` +
+					'`url` and `title` (link, image, definition), `alt` (image, imageReference), `lang` (code), `meta` (code, math), `depth` (heading), ' +
+					'`checked` (listItem), `start` (ordered list), `name` and `attributes` (containerDirective). Replace the node for other changes.',
 			);
 		}
 
@@ -725,6 +750,13 @@ function setField(tree: Tree, n: number, field: string, value: unknown): void {
 			checkField(typeof value === 'string', type, field, value, 'a string');
 			setAlt(tree, n, value);
 			break;
+		case 'name':
+		case 'attributes': {
+			const syntax = tree.syntax![DIRECTIVE]!;
+
+			tree.setValue(n, syntax.value({ ...syntax.fields(tree.value(n)), [field]: value }));
+			break;
+		}
 		case 'depth':
 			tree.setFlags(n, checkDepth(value));
 			break;

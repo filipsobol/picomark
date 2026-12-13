@@ -38,11 +38,32 @@ const INITIAL_NODES = 256;
 const MAX_DEPTH = 512;
 
 // The attributes the converter reads; readers keep only these.
-const ATTRIBUTES = new Set(
-	'align alt aria-label checked class colspan data-mdast disabled hidden href label lang multiple open poster rowspan selected size src start style title type value'.split(
-		' ',
-	),
-);
+const ATTRIBUTES = new Set([
+	'align',
+	'alt',
+	'aria-label',
+	'checked',
+	'class',
+	'colspan',
+	'data-mdast',
+	'disabled',
+	'hidden',
+	'href',
+	'label',
+	'lang',
+	'multiple',
+	'open',
+	'poster',
+	'rowspan',
+	'selected',
+	'size',
+	'src',
+	'start',
+	'style',
+	'title',
+	'type',
+	'value',
+]);
 
 // Groups of tag names, as bits, so one map lookup answers every group test.
 // hast-util-minify-whitespace: blocks, content (embedded elements and form controls) and skippable elements.

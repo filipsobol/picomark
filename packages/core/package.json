@@ -47,6 +47,11 @@
 			"@picomark/source": "./src/html-lite.ts",
 			"types": "./dist/src/html-lite.d.ts",
 			"import": "./dist/html-lite.js"
+		},
+		"./internal": {
+			"@picomark/source": "./src/internal.ts",
+			"types": "./dist/src/internal.d.ts",
+			"import": "./dist/internal.js"
 		}
 	},
 	"publishConfig": {

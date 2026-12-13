@@ -1,14 +1,13 @@
 import { fromHast, hastToMarkdown as liteHastToMarkdown } from './html-lite.ts';
 import { toMdastNode } from './tree/mdast.ts';
 import { runPlugins } from './tree/visit.ts';
-import type { Reader } from './html-lite.ts';
-import type { MarkdownStyle } from './markdown/options.ts';
+import type { HtmlToMarkdownOptions as LiteOptions, Reader } from './html-lite.ts';
 import type { EntityDecoder } from './syntax/character-reference.ts';
 import type { MdastRoot } from './tree/mdast.ts';
 import type { Plugin } from './tree/visit.ts';
 
-/** Options of `htmlToMarkdown`: the formatting options of `toMarkdown`, and plugins. */
-export type HtmlToMarkdownOptions = MarkdownStyle & {
+/** Options of `htmlToMarkdown`: the formatting options of `toMarkdown`, `syntax` and plugins. */
+export type HtmlToMarkdownOptions = LiteOptions & {
 	/** Plugins to run, in order, on the tree before it's written as Markdown. */
 	plugins?: Plugin[];
 };

@@ -8,6 +8,7 @@ import {
 	SPACE,
 	TILDE,
 } from '../common/chars.ts';
+import { INLINE_MATH } from '../common/kinds.ts';
 import { isPunctuation, unicodePunctuation, whitespace } from '../syntax/shared.ts';
 import type { Reference } from '../syntax/link.ts';
 import type { Blocks } from './block.ts';
@@ -26,6 +27,7 @@ export function specialFor(blocks: Blocks): RegExp {
 		'[\\0"&*<>[\\\\\\]_`' +
 		(blocks.lineSpace ? '\\n' : '') +
 		(gfm ? '~@' : '') +
+		(blocks.syntax?.[INLINE_MATH] ? '$' : '') +
 		(images ? '!' : '') +
 		']' +
 		(gfm && /www\.|:\/\//.test(source) ? '|www\\.|:(?=//)' : '');
@@ -114,8 +116,8 @@ export class InlineScan {
 	linkEnd = 0;
 	label: string | null = null;
 	referenceType = 0;
-	// The last offset of each backtick run length from the first failed code span on.
-	ticks: Map<number, number> | undefined;
+	// The last offset of each length of backtick and dollar runs, as `$2`, from the first failed code span or math on.
+	runs: Map<string, number> | undefined;
 	// Bits of the `HTML_END` terminators known to be missing from the rest of the text.
 	missingHtmlEnd = 0;
 
@@ -125,7 +127,7 @@ export class InlineScan {
 	}
 
 	reset(): void {
-		this.ticks = undefined;
+		this.runs = undefined;
 		this.missingHtmlEnd = 0;
 	}
 }

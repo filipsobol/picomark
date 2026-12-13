@@ -1,4 +1,4 @@
-import { EMPHASIS, INLINE_CODE, IMAGE, BREAK, HTML } from '../common/kinds.ts';
+import { EMPHASIS, INLINE_CODE, IMAGE, BREAK, HTML, INLINE_MATH } from '../common/kinds.ts';
 import { trimShared } from '../parse/inline-delimiters.ts';
 import { CLOSE_NODE, DELIMITER, LEAF, OPEN_NODE, RUN, VALUE } from '../parse/inline-scan.ts';
 import { renderCodeSpan } from '../syntax/code-span.ts';
@@ -7,6 +7,7 @@ import { titleAttribute, urlHtml } from '../syntax/link.ts';
 import { renderRawHtml } from '../syntax/raw-html.ts';
 import { escapeHtml } from '../syntax/shared.ts';
 import type { Budget } from '../common/budget.ts';
+import type { SyntaxHooks } from '../common/syntax.ts';
 import type { Inline } from '../parse/inline.ts';
 
 // Separate from `Inline`, so that entries without HTML output don't load it.
@@ -17,6 +18,7 @@ const CLOSE_TAGS = ['</em>', '</strong>', '</del>'];
 
 export class InlineRenderer {
 	private readonly inline: Inline;
+	readonly syntax: SyntaxHooks | undefined;
 	readonly tagFilter: boolean;
 	readonly budget: Budget;
 	readonly notes: FootnoteRefs;
@@ -25,6 +27,7 @@ export class InlineRenderer {
 
 	constructor(inline: Inline, tagFilter: boolean, budget: Budget) {
 		this.inline = inline;
+		this.syntax = inline.syntax;
 		this.tagFilter = tagFilter;
 		this.budget = budget;
 		this.notes = new FootnoteRefs(() => inline.footnotes.keys());
@@ -120,6 +123,8 @@ export class InlineRenderer {
 				return renderCodeSpan(value, alt);
 			case HTML:
 				return renderRawHtml(value, alt, this.tagFilter);
+			case INLINE_MATH:
+				return alt === 0 ? '<' + this.syntax![INLINE_MATH]!.html(value).join('') : escapeHtml(value);
 			default:
 				// FOOTNOTE_REF
 				return renderFootnoteReference(this.notes, value, alt);

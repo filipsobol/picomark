@@ -1,8 +1,8 @@
-import { GRAVE_ACCENT, GREATER_THAN_SIGN } from '../common/chars.ts';
-import { CODE, FENCE, FOOTNOTE, HTML, ITEM, LIST, PARAGRAPH, QUOTE, TABLE } from '../common/kinds.ts';
+import { DOLLAR_SIGN, GREATER_THAN_SIGN } from '../common/chars.ts';
+import { CODE, DIRECTIVE, FENCE, FOOTNOTE, HTML, ITEM, LIST, PARAGRAPH, QUOTE, TABLE } from '../common/kinds.ts';
 import { isFenceEnd } from '../syntax/code.ts';
 import { HTML_BLOCK_TAG, HTML_END } from '../syntax/raw-html.ts';
-import { isSpace, letter, TAB_WIDTH } from '../syntax/shared.ts';
+import { MIN_FENCE_LENGTH, MIN_MATH_FENCE_LENGTH, isSpace, letter, TAB_WIDTH } from '../syntax/shared.ts';
 import type { Block } from './block-data.ts';
 import type { Blocks } from './block.ts';
 
@@ -59,6 +59,7 @@ export function continueContainers(blocks: Blocks): number {
 
 				break;
 			case FENCE:
+			case DIRECTIVE:
 				if (indent >= TAB_WIDTH || !isFenceEnd(blocks, block)) {
 					blocks.advance(Math.min(indent, data.fenceIndent(block)));
 					blocks.scanIndent();
@@ -133,7 +134,10 @@ export function skipLines(blocks: Blocks, start: number): number {
 	let end = '';
 
 	if (kind === FENCE && data.fenceIndent(block) === 0) {
-		end = data.marker(block) === GRAVE_ACCENT ? '```' : '~~~';
+		const marker = data.marker(block);
+
+		// The shortest fence: `line` checks the length.
+		end = String.fromCharCode(marker).repeat(marker === DOLLAR_SIGN ? MIN_MATH_FENCE_LENGTH : MIN_FENCE_LENGTH);
 	} else if (kind === HTML) {
 		end = HTML_END[data.htmlType(block)];
 	}

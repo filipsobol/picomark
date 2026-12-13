@@ -1,0 +1,53 @@
+{
+	"name": "@picomark/plugin-math",
+	"version": "0.2.0",
+	"description": "picomark syntax for math: $…$ and $$ blocks.",
+	"keywords": [
+		"katex",
+		"latex",
+		"markdown",
+		"math",
+		"mathjax",
+		"picomark",
+		"picomark-plugin"
+	],
+	"homepage": "https://picomark.dev",
+	"bugs": {
+		"url": "https://github.com/filipsobol/picomark/issues"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/filipsobol/picomark.git",
+		"directory": "packages/plugin-math"
+	},
+	"files": [
+		"dist/"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"@picomark/source": "./src/index.ts",
+			"types": "./dist/src/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "rolldown -c",
+		"prepack": "pnpm run build"
+	},
+	"dependencies": {
+		"@picomark/core": "workspace:^"
+	},
+	"devDependencies": {
+		"@picomark/browser": "workspace:*",
+		"@picomark/node": "workspace:*"
+	},
+	"engines": {
+		"node": ">=22.12"
+	}
+}

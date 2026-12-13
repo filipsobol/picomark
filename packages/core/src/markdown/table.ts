@@ -1,6 +1,6 @@
 // Derived from markdown-table and mdast-util-gfm-table (MIT, © Titus Wormer); see LICENSE.
 // Lays out GFM tables like remark-gfm, which uses markdown-table with `fillRows: false`.
-import { describe } from '../tree/mdast.ts';
+import { describe } from '../common/describe.ts';
 import type { Budget } from '../common/budget.ts';
 import type { Settings } from './options.ts';
 

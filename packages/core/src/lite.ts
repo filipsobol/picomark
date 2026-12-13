@@ -1,4 +1,5 @@
 import { Budget } from './common/budget.ts';
+import { mergeSyntax } from './common/syntax.ts';
 import { ROOT_BLOCK } from './parse/block-data.ts';
 import { Blocks } from './parse/block.ts';
 import { scanFrontmatter } from './parse/frontmatter.ts';
@@ -8,7 +9,10 @@ import { InlineRenderer } from './render/inline.ts';
 import { setEntityDecoder } from './syntax/character-reference.ts';
 import { renderFootnotes } from './syntax/footnote.ts';
 import { withoutBom } from './syntax/shared.ts';
+import type { Syntax } from './common/syntax.ts';
 import type { EntityDecoder } from './syntax/character-reference.ts';
+
+export type { Syntax } from './common/syntax.ts';
 
 export type SyntaxOptions = {
 	/**
@@ -21,6 +25,8 @@ export type SyntaxOptions = {
 	 * out of the HTML, and `toMarkdown` writes it back. Default: `true`.
 	 */
 	frontmatter?: boolean;
+	/** Syntax beyond CommonMark and GFM, such as `math()` of `@picomark/plugin-math`. Default: none. */
+	syntax?: readonly Syntax[];
 };
 
 /** Options of `toHtml` from `/lite`. */
@@ -38,7 +44,7 @@ export function toHtml(markdown: string, options: LiteOptions | undefined, decod
 	const gfm = options?.gfm ?? true;
 	const source = withoutBom(markdown);
 	const budget = new Budget(markdown.length);
-	const blocks = new Blocks(source, gfm);
+	const blocks = new Blocks(source, gfm, false, mergeSyntax(options?.syntax));
 
 	blocks.parse((options?.frontmatter ?? true) ? (scanFrontmatter(source)?.content ?? 0) : 0);
 

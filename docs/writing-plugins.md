@@ -49,7 +49,7 @@ Nodes passed to visitors are read-only `NodeView` objects with standard mdast fi
 | `ctx.parent(node)` | Returns the parent `NodeView`, or `null` for `root`. |
 | `ctx.textContent(node)` | Plain text content of `node` and its descendants. |
 | `ctx.descendants(node, type?)` | Iterates over the descendants of `node` in document order, or only those of `type`, such as `'heading'`. |
-| `ctx.set(node, field, value)` | Updates a scalar field: `value`, `url`, `title`, `alt`, `lang`, `meta`, `depth`, `checked`, or `start`. |
+| `ctx.set(node, field, value)` | Updates a field: `value`, `url`, `title`, `alt`, `lang`, `meta`, `depth`, `checked`, or `start`, and `name` or `attributes` of a directive. |
 | `ctx.setAttribute(node, name, value)` | Sets an HTML attribute on the rendered element (equivalent to `data.hProperties[name] = value`). Affects `toHtml` and `toHast`; ignored by `toMarkdown`. |
 | `ctx.replace(node, content)` | Replaces `node` with new content. |
 | `ctx.remove(node)` | Removes `node` from the tree. |
@@ -63,9 +63,11 @@ Nodes passed to visitors are read-only `NodeView` objects with standard mdast fi
 
 `ctx.descendants` collects the nodes when you call it, so you can edit the tree inside the loop: nodes inserted while iterating aren't yielded, and nodes removed before their turn are skipped. Like `children`, it leaves out what's inside image descriptions. Like the walk, it's safe on deeply nested documents.
 
-On inserted mdast nodes, `data.hName` and `data.hProperties` render just as in `remark-rehype`. `data.hChildren` is not supported (it throws), and other `data` fields are dropped.
+On inserted mdast nodes, `data.hName` and `data.hProperties` render just as in `remark-rehype`. `data.hChildren` is not supported, and other `data` fields are dropped, except `directiveLabel`.
 
 The `value` of an `html` node is written as given, so it must be complete HTML, not half a tag or comment. `toMarkdown` leaves out an unclosed block such as `<!--` or `<pre>` with content after it.
+
+With [syntax plugins](plugins.md#syntax-plugins) turned on, your plugins can also visit, change and insert the nodes they add: `inlineMath` and `math` (with a `value`), and `containerDirective` (with a `name` and `attributes`). The label of a directive is its first paragraph, with `data.directiveLabel` set to `true`.
 
 ## Recipes
 
@@ -171,7 +173,7 @@ const mdast = toMdast('# Hello', { position: false });
 const hast = toHast('# Hello');
 ```
 
-- `toMdast(markdown, { gfm, frontmatter, plugins, position })` returns the mdast tree that `remark-parse` + `remark-gfm` + `remark-frontmatter` (`['yaml', 'toml']`) produces, apart from a few [differences](compatibility.md#api). Pass `position: false` to omit `position` objects (both in the returned tree and in plugin views) for faster parsing.
+- `toMdast(markdown, { gfm, frontmatter, syntax, plugins, position })` returns the mdast tree that `remark-parse` + `remark-gfm` + `remark-frontmatter` (`['yaml', 'toml']`) produces, apart from a few [differences](compatibility.md#api). Pass `position: false` to omit `position` objects (both in the returned tree and in plugin views) for faster parsing.
 - `toHast(markdown, options)` returns the hast tree that `remark-rehype` builds with `allowDangerousHtml: true`.
 
 ## Existing remark and rehype plugins

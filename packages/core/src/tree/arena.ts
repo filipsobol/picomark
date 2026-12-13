@@ -1,7 +1,9 @@
 import { ELEMENT_COST } from '../common/budget.ts';
 import { CLEAN } from '../common/kinds.ts';
 import { lineEnd, nextLineStart } from '../syntax/shared.ts';
+import type { AttributeValue } from '../common/attributes.ts';
 import type { Budget } from '../common/budget.ts';
+import type { SyntaxHooks } from '../common/syntax.ts';
 import type { Block } from '../parse/block-data.ts';
 
 export * from '../common/kinds.ts';
@@ -47,7 +49,6 @@ export function releaseData(tree: Tree): void {
 type Point = { line: number; column: number; offset: number };
 /** Where a node is in the source, as in unist: `line` and `column` count from 1, `offset` from 0. */
 export type Position = { start: Point; end: Point };
-export type AttributeValue = string | number | boolean | readonly (string | number)[];
 
 /**
  * A linked tree in one typed array: child, sibling and parent indices, source offsets and numeric kinds. No object per
@@ -58,6 +59,7 @@ export type AttributeValue = string | number | boolean | readonly (string | numb
 export class Tree {
 	readonly budget: Budget;
 	readonly source: string;
+	readonly syntax: SyntaxHooks | undefined;
 	data: Int32Array<ArrayBuffer>;
 	values: string[] = [''];
 	extras: (string | null)[] = [null];
@@ -80,10 +82,12 @@ export class Tree {
 		budget: Budget,
 		source: string,
 		data: Int32Array<ArrayBuffer> = new Int32Array(INITIAL_NODES * STRIDE),
+		syntax?: SyntaxHooks,
 	) {
 		this.budget = budget;
 		this.source = source;
 		this.data = data;
+		this.syntax = syntax;
 	}
 
 	// oxlint-disable-next-line max-params -- one parameter per slot: an options object would allocate on every node.

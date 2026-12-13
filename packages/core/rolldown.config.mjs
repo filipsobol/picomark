@@ -5,4 +5,5 @@ export default packageConfig(import.meta.dirname, {
 	lite: 'src/lite.ts',
 	'html-mdast': 'src/html-mdast.ts',
 	'html-lite': 'src/html-lite.ts',
+	internal: 'src/internal.ts',
 });

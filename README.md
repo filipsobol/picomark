@@ -25,38 +25,42 @@ picomark doesn't sanitize HTML. [Sanitize the output](#security) before showing 
 
 - **Fast and lean:** in our [benchmarks](https://github.com/filipsobol/picomark/blob/main/docs/benchmarks.md), 2–6× faster than other JavaScript parsers, 20–70× faster than unified with ~3× less peak memory, and close to native Rust once warmed up.
 - **Follows the specs:** passes every CommonMark 0.31.2 and GFM 0.29 spec test.
-- **Pure TypeScript, small in browsers:** no native binaries or WebAssembly, so it runs in Node.js and browsers. In browsers, ~16 kB (minified and gzipped) for Markdown to HTML with `/lite` and ~27 kB with plugins, with no third-party dependencies in `@picomark/browser` (and only `entities` and `parse5` in `@picomark/node`).
+- **Pure TypeScript, small in browsers:** no native binaries or WebAssembly, so it runs in Node.js and browsers. In browsers, ~16 kB (minified and gzipped) for Markdown to HTML with `/lite` and ~27 kB with document plugins, with no third-party dependencies in `@picomark/browser` (and only `entities` and `parse5` in `@picomark/node`).
 - **Works both ways:** Markdown to HTML, syntax trees or cleaned-up Markdown, and HTML or live DOM nodes to Markdown.
-- **Hardened against pathological input:** linear-time parsing, no recursion on Markdown nesting, output and depth limits, fuzz-tested and mutation-tested.
+- **Hardened against pathological input:** linear-time parsing, no stack overflows on deeply nested Markdown, output and depth limits, fuzz-tested and mutation-tested.
 - **Easy to adopt:** [move from unified](#coming-from-unified) in two steps, starting with only the parser.
 
 ## Which import do I need?
 
-There are two packages with the same functions:
+**1. Pick a package.** Both have the same functions.
 
-- **`@picomark/node`** is for servers, build tools and scripts.
-- **`@picomark/browser`** is for browsers. It uses the browser's own HTML parser instead of bundling one, so your users download less. It needs a DOM, so it doesn't work in Web Workers (use `@picomark/node` there). It supports pages that enforce [Trusted Types](https://github.com/filipsobol/picomark/blob/main/docs/trusted-types.md).
+| Package | Use it in | Good to know |
+| --- | --- | --- |
+| `@picomark/node` | Servers, build tools, scripts and Web Workers | Includes its own HTML parser |
+| `@picomark/browser` | Web pages | Smaller, as it uses the browser's HTML parser. Needs a DOM. Supports [Trusted Types](https://github.com/filipsobol/picomark/blob/main/docs/trusted-types.md). |
 
-Each package has several entry points, so you only load what you use. For example, import `lite` from `@picomark/node/lite` or `@picomark/browser/lite`:
+**2. Pick an entry point.** Add it to the package name, as in `@picomark/node/lite`.
 
-| Entry point | Use it to | Size in `@picomark/node` | Size in `@picomark/browser` |
-| --- | --- | ---: | ---: |
-| Main (no suffix) | Work with Markdown: `toHtml` with plugins, `toMarkdown`, `toMdast`, `toHast` and `frontmatter` | ~41 kB | ~27 kB |
-| `/lite` | Only turn Markdown into HTML, without plugins | ~29 kB | ~16 kB |
-| `/html` | Turn HTML into Markdown: `htmlToMarkdown` and `htmlToMdast` | ~69 kB | ~26 kB |
-| `/html/lite` | Only turn HTML into Markdown, without plugins | ~63 kB | ~21 kB |
-| `/compat` | Speed up an existing unified pipeline while you [migrate](#coming-from-unified) | — | — |
+| You want to | Entry point | [Document plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md#document-plugins) | [Syntax plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md#syntax-plugins) | Size (node) | Size (browser) |
+| --- | --- | :---: | :---: | ---: | ---: |
+| Turn Markdown into HTML | `/lite` | ❌ | ✅ | ~29 kB | ~16 kB |
+| Turn Markdown into HTML, Markdown or syntax trees | none | ✅ | ✅ | ~41 kB | ~27 kB |
+| Turn HTML into Markdown | `/html/lite` | ❌ | ✅ | ~64 kB | ~21 kB |
+| Turn HTML into Markdown or a syntax tree | `/html` | ✅ | ✅ | ~70 kB | ~27 kB |
+| Speed up an existing [unified pipeline](#coming-from-unified) | `/compat` | ✅ | ✅ | — | — |
 
-- **Why `lite`?** The `lite` entries give the same output, but without plugins, so they load faster and make smaller bundles.
-- **Why is `html` separate?** It needs an HTML parser, which would be dead weight if you only work with Markdown.
+- **Document plugins** change the parsed document, for example to add heading ids or a table of contents.
+- **Syntax plugins** add new Markdown syntax, such as math and callouts.
 
-Sizes are minified and gzipped, for a bundle that uses only `toHtml` or `htmlToMarkdown`.
+Not sure? Start with `/lite`, and switch when you need document plugins or syntax trees. The output is the same.
+
+Sizes are minified and gzipped, for a bundle that uses only `toHtml` or `htmlToMarkdown`, without plugins.
 
 ## Usage
 
 ### Plugins
 
-A plugin visits Markdown nodes by type and changes them through `ctx`:
+A document plugin visits Markdown nodes by type and changes them through `ctx`:
 
 ```ts
 import { type Plugin, toHtml } from '@picomark/node';
@@ -72,7 +76,7 @@ toHtml('# Hello world', { plugins: [headingIds] });
 // '<h1 id="hello-world">Hello world</h1>\n'
 ```
 
-[First-party plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md) cover common needs such as heading ids, a table of contents and code highlighting. The [plugin guide](https://github.com/filipsobol/picomark/blob/main/docs/writing-plugins.md) has the full API and more examples. It also covers `toMdast` and `toHast`, which return standard syntax trees.
+[First-party plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md) cover common needs such as heading ids, a table of contents, code highlighting, math and callouts. The [plugin guide](https://github.com/filipsobol/picomark/blob/main/docs/writing-plugins.md) has the full API and more examples. It also covers `toMdast` and `toHast`, which return standard syntax trees.
 
 ### Frontmatter
 
@@ -123,7 +127,8 @@ Pass options as the second argument: `toHtml(markdown, { gfm: false })`.
 | --- | --- | --- | --- |
 | `gfm` | `true` | GitHub Flavored Markdown: tables, task lists, strikethrough, literal autolinks (bare URLs and `www.`) and footnotes | `toHtml`, `toMarkdown`, `toMdast`, `toHast` |
 | `frontmatter` | `true` | Recognizes YAML (`---`) and TOML (`+++`) frontmatter. `toHtml` leaves it out of the HTML. | `toHtml`, `toMarkdown`, `toMdast`, `toHast` |
-| `plugins` | none | [Plugins](#plugins) to run, in order | Everything except `lite`, `html/lite` and `frontmatter()` |
+| `plugins` | none | [Document plugins](#plugins) to run, in order | Everything except `lite`, `html/lite` and `frontmatter()` |
+| `syntax` | none | Extra Markdown syntax to turn on | Everything except `htmlToMdast` and `frontmatter()` |
 | `tagFilter` | `false` | GFM's tag filter: escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags. It isn't a sanitizer. | `toHtml` |
 | `position` | `true` | Adds source positions to nodes. Turn it off for more speed. | `toMdast`, `toHast`, and `htmlToMdast` and `htmlToMarkdown` from `@picomark/node/html` |
 
@@ -201,7 +206,7 @@ import DOMPurify from 'dompurify';
 element.innerHTML = DOMPurify.sanitize(toHtml(markdown));
 ```
 
-**Built-in DoS hardening:** picomark is designed for linear-time execution, avoids recursion on Markdown nesting (preventing stack overflows), enforces output, HTML-depth and plugin budgets (throwing a `RangeError` if exceeded), and is fuzz-tested and mutation-tested.
+**Built-in DoS hardening:** picomark is designed for linear-time execution, handles deeply nested Markdown without stack overflows, enforces output, HTML-depth and plugin budgets (throwing a `RangeError` if exceeded), and is fuzz-tested and mutation-tested.
 
 Even so, no parser can guarantee that pathological input will never cause issues. For untrusted input, apply defense in depth: limit the input size, convert it in a separate process or worker with time and memory limits, and catch errors.
 
@@ -212,8 +217,8 @@ See [security and limits](https://github.com/filipsobol/picomark/blob/main/docs/
 - picomark is new, and its API may still change before 1.0.
 - Everything is synchronous.
 - The `plugins` option takes picomark plugins, not remark or rehype plugins.
-- Plugins can change the parsed document, but can't add new Markdown syntax.
-- Math, directives, CJK-friendly emphasis and a streaming API aren't supported yet, but are planned for later releases. MDX isn't supported.
+- Your own plugins can change the parsed document, but can't add new Markdown syntax.
+- CJK-friendly emphasis and a streaming API aren't supported yet, but are planned for later releases. MDX isn't supported.
 
 ## More
 

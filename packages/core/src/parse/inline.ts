@@ -18,7 +18,7 @@ import {
 	SPACE,
 	TILDE,
 } from '../common/chars.ts';
-import { LINK, IMAGE, LINK_REF, IMAGE_REF, BREAK } from '../common/kinds.ts';
+import { LINK, IMAGE, LINK_REF, IMAGE_REF, BREAK, INLINE_CODE, INLINE_MATH } from '../common/kinds.ts';
 import { parseLiteralAutolink } from '../syntax/autolink-literal.ts';
 import { parseAutolink } from '../syntax/autolink.ts';
 import { entity } from '../syntax/character-reference.ts';
@@ -40,6 +40,7 @@ import {
 	RUN,
 	VALUE,
 } from './inline-scan.ts';
+import type { SyntaxHooks } from '../common/syntax.ts';
 import type { Anchors } from '../syntax/shared.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Blocks } from './block.ts';
@@ -51,6 +52,7 @@ import type { Blocks } from './block.ts';
 export class Inline {
 	readonly tree: Tree | undefined;
 	readonly footnotes: Map<string, number>;
+	readonly syntax: SyntaxHooks | undefined;
 	private readonly special: RegExp;
 	readonly scan: InlineScan;
 	readonly delimiters: Delimiters;
@@ -92,6 +94,7 @@ export class Inline {
 	constructor(blocks: Blocks, tree?: Tree) {
 		this.tree = tree;
 		this.footnotes = blocks.footnotes;
+		this.syntax = blocks.syntax;
 		this.special = specialFor(blocks);
 		this.scan = new InlineScan(blocks.gfm, blocks.refs);
 		this.delimiters = new Delimiters();
@@ -188,7 +191,7 @@ export class Inline {
 					i = this.closeBracket(text, i);
 					break;
 				case GRAVE_ACCENT:
-					i = parseCodeSpan(this, text, i);
+					i = parseCodeSpan(this, text, i, INLINE_CODE);
 					break;
 				default:
 					i = this.rare(text, i, code);
@@ -349,7 +352,8 @@ export class Inline {
 			}
 		}
 
-		return i;
+		// A `$`, which the scanner stops at only with math syntax.
+		return parseCodeSpan(this, text, i, INLINE_MATH);
 	}
 
 	pushLiteral(url: string, value: string, from: number): number {

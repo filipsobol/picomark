@@ -1,3 +1,5 @@
+import { attributeName, attributeValue, checkTagName, propertyName } from '../common/attributes.ts';
+import { describe } from '../common/describe.ts';
 import { MAX_HEADING_LEVEL } from '../syntax/shared.ts';
 import {
 	ROOT,
@@ -6,6 +8,11 @@ import {
 	ITEM,
 	HEADING,
 	CODE,
+	INLINE_MATH,
+	MATH,
+	DIRECTIVE,
+	PARAGRAPH,
+	LABEL,
 	HTML,
 	TABLE,
 	FOOTNOTE,
@@ -33,16 +40,15 @@ import {
 	REFERENCE_TYPES,
 	definitionKind,
 	hasChildren,
+	syntaxKind,
 } from './arena.ts';
-import { ALIGN, ATTRIBUTE_NAMES, VIEW_ID, article, describe, itemLoose, propertyName } from './mdast.ts';
-import type { Tree, AttributeValue } from './arena.ts';
+import { ALIGN, VIEW_ID, article, itemLoose } from './mdast.ts';
+import type { Tree } from './arena.ts';
 import type { Document } from './build.ts';
 import type { Content, MdastNode } from './mdast.ts';
 
 const KINDS = new Map<string, number>(TYPES.map((type, kind) => [type, kind]));
 const ALIGN_CODES = new Map<string | null, string>(Object.entries(ALIGN).map(([code, align]) => [align, code]));
-// Tag and attribute names render as given, so they can't hold whitespace, quotes, `<`, `>`, `/`, `=` or NUL.
-const HTML_NAME = /^[^\s"'<>/=\0]+$/;
 
 // Content waiting to be built, with the node it goes into (0 for a root) and that node's kind.
 type Pending = { node: Content; parent: number; kind: number };
@@ -107,8 +113,8 @@ function pushChildren(stack: Pending[], node: MdastNode, n: number, kind: number
 }
 
 function make(document: Document, node: MdastNode, parentKind: number): number {
-	const kind = kindOf(node);
 	const tree = document.tree;
+	const kind = kindOf(node, tree);
 	const n = makeKind(tree, node, kind, parentKind);
 	const alt = kind === IMAGE || kind === IMAGE_REF ? optional(node, 'alt') : null;
 
@@ -125,14 +131,14 @@ function make(document: Document, node: MdastNode, parentKind: number): number {
 	return n;
 }
 
-function kindOf(node: MdastNode): number {
+function kindOf(node: MdastNode, tree: Tree): number {
 	if (node === null || typeof node !== 'object' || typeof node.type !== 'string') {
 		throw new TypeError('picomark: content must be mdast nodes, node views or strings, got ' + describe(node));
 	}
 
 	const kind = KINDS.get(node.type);
 
-	if (kind === undefined || kind === ROOT) {
+	if (kind === undefined || kind === ROOT || (syntaxKind(kind) && !tree.syntax?.[kind])) {
 		throw new TypeError(
 			`picomark: \`type\` must be an mdast node type other than "root", such as "paragraph" or "text", got ${describe(node.type)}`,
 		);
@@ -146,11 +152,17 @@ function makeKind(tree: Tree, node: MdastNode, kind: number, parentKind: number)
 	switch (kind) {
 		case TEXT:
 		case INLINE_CODE:
+		case INLINE_MATH:
 		case YAML:
 		case TOML:
 			return tree.make(kind, 0, required(node, 'value'), null, null, -1, -1);
 		case HTML: {
-			const block = parentKind === ROOT || parentKind === QUOTE || parentKind === ITEM || parentKind === FOOTNOTE;
+			const block =
+				parentKind === ROOT ||
+				parentKind === QUOTE ||
+				parentKind === ITEM ||
+				parentKind === FOOTNOTE ||
+				parentKind === DIRECTIVE;
 
 			return tree.make(HTML, block ? NEWLINE : 0, required(node, 'value'), null, null, -1, -1);
 		}
@@ -160,6 +172,12 @@ function makeKind(tree: Tree, node: MdastNode, kind: number, parentKind: number)
 			// The label slot holds `meta`.
 			return tree.make(CODE, value ? NEWLINE : 0, value, optional(node, 'lang'), optional(node, 'meta'), -1, -1);
 		}
+		case MATH:
+			return tree.make(MATH, 0, required(node, 'value'), null, optional(node, 'meta'), -1, -1);
+		case DIRECTIVE:
+			return tree.make(DIRECTIVE, 0, tree.syntax![DIRECTIVE]!.value(node), null, null, -1, -1);
+		case PARAGRAPH:
+			return tree.makeNode(PARAGRAPH, node.data?.directiveLabel ? LABEL : 0);
 		case HEADING:
 			return tree.makeNode(HEADING, checkDepth(node.depth));
 		case LIST:
@@ -296,17 +314,15 @@ function referenceType(node: MdastNode): number {
 }
 
 function setData(tree: Tree, n: number, data: MdastNode['data']): void {
-	if (data?.hChildren != null) {
+	// `toMdast` gives math the children of its element.
+	if (data?.hChildren != null && !syntaxKind(tree.kind(n))) {
 		throw new TypeError(
 			"picomark: `data.hChildren` isn't supported; insert mdast children or an `html` node instead",
 		);
 	}
 
 	if (typeof data?.hName === 'string') {
-		if (!HTML_NAME.test(data.hName)) {
-			throw new TypeError('picomark: `data.hName` must be an HTML tag name, got ' + describe(data.hName));
-		}
-
+		checkTagName(data.hName);
 		(tree.hNames ??= new Map()).set(n, data.hName);
 	}
 
@@ -334,56 +350,6 @@ export function setAttribute(tree: Tree, n: number, name: string, value: unknown
 	const property = /^[a-z]+[A-Z]/.test(name) && propertyName(html) !== name ? name : undefined;
 
 	tree.setAttribute(n, html, attributeValue(name, value), property);
-}
-
-// HTML attribute names are case-insensitive, so they are stored in lowercase.
-function attributeName(name: string): string {
-	if (typeof name !== 'string' || !HTML_NAME.test(name)) {
-		throw new TypeError('picomark: attribute names must be valid HTML attribute names, got ' + describe(name));
-	}
-
-	const html = ATTRIBUTE_NAMES.get(name) ?? derivedAttributeName(name);
-
-	// `__proto__` can't be an own property of the plain objects in mdast and hast, so it is rejected in any spelling.
-	if (html === '__proto__') {
-		throw new TypeError('picomark: attribute names must be valid HTML attribute names, got ' + describe(name));
-	}
-
-	return html;
-}
-
-function derivedAttributeName(name: string): string {
-	if (/^data[A-Z]/.test(name)) {
-		return name.replace(/[A-Z]/g, (upper) => '-' + upper.toLowerCase());
-	}
-
-	if (/^aria[A-Z]/.test(name)) {
-		return 'aria-' + name.slice(4).toLowerCase();
-	}
-
-	return name.replace(/^(xlink|xmlns|xml)(?=[A-Z])/, '$1:').toLowerCase();
-}
-
-// `null`, `undefined` and `false` remove an attribute, including one picomark renders itself, like hast properties do.
-function attributeValue(name: string, value: unknown): AttributeValue {
-	if (value === null || value === undefined) {
-		return false;
-	}
-
-	if (Array.isArray(value)) {
-		// Throws for items that can't be strings, such as symbols, which `String(item)` would accept.
-		value.join();
-
-		return [...value];
-	}
-
-	if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-		return value;
-	}
-
-	throw new TypeError(
-		`picomark: attribute ${describe(name)} must be a string, number, boolean, array or null, got ${describe(value)}`,
-	);
 }
 
 export function setAlt(tree: Tree, n: number, alt: string): void {

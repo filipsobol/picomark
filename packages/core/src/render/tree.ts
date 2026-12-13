@@ -1,3 +1,5 @@
+import { attributeHtml } from '../common/attributes.ts';
+import { describe } from '../common/describe.ts';
 import { renderCodeSpanNode } from '../syntax/code-span.ts';
 import { renderCodeNode } from '../syntax/code.ts';
 import { FootnoteRefs, renderFootnoteReferenceNode, renderFootnoteSectionNode } from '../syntax/footnote.ts';
@@ -32,6 +34,7 @@ import {
 	IMAGE_REF,
 	FOOTNOTE_REF,
 	BREAK,
+	INLINE_MATH,
 	YAML,
 	TOML,
 	ORDERED,
@@ -43,9 +46,11 @@ import {
 	TYPES,
 } from '../tree/arena.ts';
 import { buildPending, renderInline } from '../tree/build.ts';
-import { describe, indexDefinitions } from '../tree/mdast.ts';
+import { indexDefinitions } from '../tree/mdast.ts';
 import { InlineRenderer } from './inline.ts';
-import type { Tree, AttributeValue } from '../tree/arena.ts';
+import type { AttributeValue } from '../common/attributes.ts';
+import type { NodeSyntax, SyntaxHooks } from '../common/syntax.ts';
+import type { Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 
 const INLINE_TAGS = ['em', 'strong', 'del'];
@@ -72,8 +77,6 @@ const VOID_ELEMENTS = new Set([
 	'track',
 	'wbr',
 ]);
-// Attributes whose array values hast-util-to-html joins with commas.
-const COMMA_SEPARATED = new Set(['accept', 'coords', 'exportparts']);
 
 // Renders a tree to the same HTML as the direct path renders from the parser.
 export function renderTree(document: Document, tagFilter: boolean): string {
@@ -167,6 +170,14 @@ export class HtmlRenderer {
 		}
 	}
 
+	private renderSyntax(n: number, syntax: NodeSyntax): void {
+		const [tag, attributes, content, end] = syntax.html(this.tree.value(n));
+
+		this.html += this.open(n, tag, attributes) + content;
+		this.children(n);
+		this.html += this.close(n, end);
+	}
+
 	// Returns whether to render the children and call `exit`.
 	private enter(n: number): boolean {
 		const tree = this.tree;
@@ -253,10 +264,19 @@ export class HtmlRenderer {
 			case YAML:
 			case TOML:
 				return false;
-			default:
+			default: {
+				const syntax = tree.syntax?.[tree.kind(n) as keyof SyntaxHooks];
+
+				if (syntax !== undefined) {
+					this.renderSyntax(n, syntax);
+
+					return false;
+				}
+
 				throw new Error(
 					`picomark: internal error, toHtml can't handle a ${describe(TYPES[tree.kind(n)] ?? tree.kind(n))} node here.`,
 				);
+			}
 		}
 	}
 
@@ -449,6 +469,7 @@ export class HtmlRenderer {
 					break;
 				case TEXT:
 				case HTML:
+				case INLINE_MATH:
 					alt += tree.value(n);
 					break;
 				case BREAK:
@@ -480,18 +501,7 @@ function merge(builtIn: string, extra: Map<string, AttributeValue>): string {
 	}
 
 	for (const [name, value] of extra) {
-		if (value === false) {
-			continue;
-		}
-
-		if (value === true) {
-			result += ' ' + name;
-			continue;
-		}
-
-		const text = Array.isArray(value) ? value.join(COMMA_SEPARATED.has(name) ? ', ' : ' ') : String(value);
-
-		result += ' ' + name + '="' + escapeHtml(text) + '"';
+		result += attributeHtml(name, value);
 	}
 
 	return result;

@@ -1,0 +1,167 @@
+// Math and directives against remark-math and remark-directive. Their other tests are in their packages.
+
+import rehypeStringify from 'rehype-stringify';
+import remarkDirective from 'remark-directive';
+import remarkMath from 'remark-math';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import { unified } from 'unified';
+import { expect, test } from 'vitest';
+import { toHtml, toMarkdown, toMdast } from '@picomark/node';
+import { toHtml as liteToHtml } from '@picomark/node/lite';
+import { directives } from '../../plugin-directives/src/index.ts';
+import { math } from '../../plugin-math/src/index.ts';
+import { noop, plain } from './helpers.ts';
+
+// Both, as they must not get in each other's way.
+const syntax = [math(), directives()];
+const remarkMathParser = unified().use(remarkParse).use(remarkMath);
+const remarkMathHtml = unified()
+	.use(remarkParse)
+	.use(remarkMath)
+	.use(remarkRehype, { allowDangerousHtml: true })
+	.use(rehypeStringify, { allowDangerousHtml: true, closeSelfClosing: true });
+const remarkDirectiveParser = unified().use(remarkParse).use(remarkDirective);
+
+const MATH_SAMPLES = [
+	'a $b$ c',
+	'$$a$b$$ $$$ $$ $$$',
+	'$$a$ b $$c',
+	'$ a $ $  $ $a',
+	'\\$a$ b$ $a\\$ b$',
+	'`$a`$ b$ $`a$`',
+	'*a $b* c$*',
+	'$a\nb$ $\nc\n$',
+	'[a $b](c) d$ ![x $y$ z](u)',
+	'$<b>&amp;$ <i>',
+	'p\n$$\na\n$$\nq',
+	'$$ a &amp; \\# b\n<x>\n$$',
+	'$$a$$\nb',
+	'$$\n\n a\n\n$$',
+	'  $$\n   a\n b\n  $$',
+	'    $$\na',
+	'$$$\na\n$$\n$$$$\nb',
+	'$$\na',
+	'$$\n$$\n\n$$\n\n$$',
+	'- $$\n  a\n  $$\n- $b$',
+	'> $$\n> a\nb',
+	'# a $b$\n\n$a$\n===',
+];
+
+const unescapeGreaterThan = (html: string): string => html.trimEnd().replaceAll('&gt;', '>');
+
+test.each(MATH_SAMPLES)('parses and renders like remark-math: %j', (markdown) => {
+	const options = { gfm: false, frontmatter: false, syntax };
+	// Both escape the same characters, rehype with numeric references.
+	const html = String(remarkMathHtml.processSync(markdown))
+		.replaceAll('&#x3C;', '&lt;')
+		.replaceAll('&#x26;', '&amp;');
+
+	expect(toMdast(markdown, options)).toEqual(plain(remarkMathParser.parse(markdown)));
+	expect(unescapeGreaterThan(liteToHtml(markdown, options))).toBe(html);
+	expect(unescapeGreaterThan(toHtml(markdown, { ...options, plugins: [noop] }))).toBe(html);
+});
+
+test.each([...MATH_SAMPLES, '| $a\\|b$ | $c$ |\n| - | - |'])('writes math that renders the same: %j', (markdown) => {
+	const written = toMarkdown(markdown, { syntax });
+	// Like code spans, math can trade a line ending for a space.
+	const html = (source: string): string => toHtml(source, { syntax }).replaceAll(/(?<!>)\n/g, ' ');
+
+	expect(html(written)).toBe(html(markdown));
+	expect(toMarkdown(written, { syntax })).toBe(written);
+});
+
+const DIRECTIVE_SAMPLES = [
+	'p\n:::b\nr\n:::\ns',
+	':::a[b *c*]{.d}\n# e\n\n- f\n- g\n:::\nh',
+	'::::a\n:::b\nc\n:::\nd\n::::',
+	':::a\n:::b\nc\n:::\nd\n:::',
+	':::a\nb\n:::::\nc',
+	':::a\nb\n\nc',
+	'> :::a\n> b\nc',
+	':::a\n> b\nc\n:::',
+	':::a\n- b\nc\n:::',
+	'- :::a\n  b\n  :::\n- c',
+	'  :::a\n   b\n   c\n  :::\n    :::d',
+	':::a\n[b]: c\n:::\n[b]',
+	':::a[[b] c]\n:::\n:::\n[b]',
+	':::a[]\n:::',
+	':::a{}\n:::',
+	':::a{#b .c .d class="e f" g h=i j=\'k"\' l="&quot;&amp;\\" m=}\n:::',
+	':::a{b="c" .d #e f}  \nx\n:::  ',
+	':::a{b="c"d}\n:::',
+	':::a[b]c\n:::',
+	':::a [b]\n:::',
+	':::a[b\n:::',
+	':::a[\\]]\n:::',
+	':::a[`]`]\n:::',
+	':::a Title\nb\n:::',
+	':::-a\n:::',
+	':::a-\n:::',
+	':::é-1_b\n:::',
+	':::a\0\n:::',
+	':::a{\0x=1}\n:::',
+	':::a{x="\0" .\0 y=\0}\n:::',
+	':::\n:::',
+	':::a\n```\n:::\n```\n:::',
+	':::a\n<div>\n:::\nb',
+	'1. a\n\n   :::b\n\n   c\n\n   :::\n2. d',
+];
+
+const withoutPositions = (tree: unknown): unknown =>
+	JSON.parse(JSON.stringify(tree, (key, value) => (key === 'position' ? undefined : value)));
+
+test.each(DIRECTIVE_SAMPLES)('parses like remark-directive: %j', (markdown) => {
+	const options = { gfm: false, frontmatter: false, syntax };
+	const html = liteToHtml(markdown, options);
+	const tree = JSON.parse(
+		JSON.stringify(toMdast(markdown, options), (key, value) => (key === 'data' && value.hName ? undefined : value)),
+	);
+
+	expect(withoutPositions(tree)).toEqual(withoutPositions(remarkDirectiveParser.parse(markdown)));
+	expect(toHtml(markdown, { ...options, plugins: [noop] })).toBe(html);
+});
+
+test('gives positions like remark-directive', () => {
+	const markdown = '> :::a[g *h*]\n> b\n> :::\n\n  :::f{i}\nj\n:::';
+
+	const positions = (tree: unknown): unknown[] => {
+		const found: unknown[] = [];
+
+		JSON.stringify(tree, (_, value) => {
+			if (value?.position) {
+				found.push([value.type, value.position]);
+			}
+
+			return value;
+		});
+
+		return found;
+	};
+
+	expect(positions(toMdast(markdown, { syntax, position: true }))).toEqual(
+		positions(remarkDirectiveParser.parse(markdown)),
+	);
+});
+
+test.each([
+	...DIRECTIVE_SAMPLES,
+	'\\:::a\n\n\\:::',
+	'- :::a\n  b\n  :::\n  c',
+	'- a\n  :::b\n  2. c\n  :::',
+	'::::::a\n- ```\n  :::\n  ```\n  :::b\n  > :::::c\n  :::\n::::::',
+	'::::a\n```\n   ::: \n\t:::::\n    :::::\n:::::b\n```\n::::',
+	'- a\n  :::b\n  :::\n  c',
+	'- a\n- > :::b\n  > :::\n  > c',
+	':::a[&#32;b&#9;]\n:::',
+	':::a[\\\\]\n:::',
+	':::a[[`[`] `]`](u)]\n:::',
+	':::a[<b title="]">x</b> `[`]]\n:::',
+	':::a[www.b.c]\n:::',
+])('writes directives that read back the same: %j', (markdown) => {
+	const written = toMarkdown(markdown, { syntax });
+
+	// Comments pair brackets in labels.
+	expect(liteToHtml(written, { syntax }).replaceAll(/<!--[[\]]+-->/g, '')).toBe(liteToHtml(markdown, { syntax }));
+	expect(toMarkdown(written, { syntax })).toBe(written);
+});

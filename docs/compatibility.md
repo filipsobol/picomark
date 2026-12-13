@@ -8,7 +8,7 @@ The ones you're most likely to notice:
 
 - GFM and frontmatter are on by default, and so is raw HTML. [Sanitize](security.md) the output of untrusted Markdown.
 - remark and rehype plugins need [`@picomark/node/compat`](migrating.md#step-1-replace-the-parser) or the plain trees.
-- There are no syntax plugins. `remark-math` and `remark-directive` have no replacement yet, and MDX isn't supported.
+- You can't add your own Markdown syntax, and MDX isn't supported.
 - `toHtml` writes `<br />` and `&amp;`, where `rehype-stringify` writes `<br>` and `&#x26;`.
 - `toMarkdown` escapes more characters, joins nested emphasis and writes line breaks in table cells as `<br>`.
 - `htmlToMarkdown` leaves out HTML comments and links without content or a label, and writes form fields as plain text.
@@ -18,7 +18,7 @@ The ones you're most likely to notice:
 
 unified is a general-purpose content compilation ecosystem, and picomark is faster largely because it is narrower in scope. Stay on unified (or keep Step 1 with `@picomark/node/compat`) if you rely on:
 
-- **Syntax extensions** such as `remark-math`, `remark-directive`, or MDX.
+- **Other Markdown syntax**, such as MDX or an extension you wrote yourself.
 - **Async plugins** (for example, fetching remote metadata or running async highlighters inside the Markdown pass).
 - **A full rehype/hast plugin stage** or `VFile` diagnostics/linting (`remark-lint`).
 - **Extensive `remark-stringify` customization** (`handlers`, `join`, `unsafe`, `extensions`).

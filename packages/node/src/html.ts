@@ -7,7 +7,7 @@ import type {
 	HtmlToMdastOptions as Options,
 } from '@picomark/core/html-mdast';
 
-/** Options of `htmlToMarkdown`: the formatting options of `toMarkdown`, plugins and positions. */
+/** Options of `htmlToMarkdown`: the formatting options of `toMarkdown`, `syntax`, plugins and positions. */
 export type HtmlToMarkdownOptions = MarkdownOptions & {
 	/**
 	 * Adds positions, as offsets in the HTML, to the nodes that plugins see. Turn it off for more speed. Default:

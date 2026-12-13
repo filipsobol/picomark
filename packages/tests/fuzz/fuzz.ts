@@ -5,6 +5,8 @@
 import { toHast, toHtml, toMarkdown, toMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { normalizeLabel, normalizeUri } from '../../core/src/syntax/link.ts';
+import { directives } from '../../plugin-directives/src/index.ts';
+import { math } from '../../plugin-math/src/index.ts';
 import { checkEscaping } from './escape.ts';
 import { checkPositions } from './positions.ts';
 import { resolver, walk } from './walk.ts';
@@ -468,6 +470,132 @@ function htmlCase(random: Random): Case {
 
 const noop: Plugin = { name: 'noop', text() {} };
 
+// Math and directives, and what they're made of.
+const syntax = [math(), directives()];
+const SYNTAX = [
+	'$',
+	'$',
+	'$$',
+	'$a$',
+	'$<b>$',
+	'$$ m\n<b>\n$$\n',
+	'\n$$\n',
+	':::',
+	'\n:::\n',
+	':::a\n',
+	'::::b{#c d="&#34;e"}\n',
+	':::a[',
+	']\n',
+	']{b}\n',
+	'\n:::a[$]$ `[`]\n',
+	'[`]`](u)',
+	'{',
+	'}',
+	':',
+	'::a[b]',
+	':a',
+	'\\$',
+	'\\:::',
+	'- :::a\n  ',
+	'&#36;',
+	'&#58;',
+	'&#58;::a\n',
+	'\n&#36;$\n',
+	'<b title="\n:::\n">',
+	'<b title="]">',
+	'<b title="\n$$\n">',
+	'\n   ::::\n',
+	'\n\t:::::\n',
+	'\n    :::: \n',
+	'\n- ```\n  \t::::\n',
+	'\n:::::a\n- ',
+];
+
+const SYNTAX_TOKENS = [...MARKDOWN_TOKENS, ...SYNTAX, ...SYNTAX, ...SYNTAX, ...SYNTAX];
+
+// Math and directives, with the text of labels. Whitespace is collapsed, as math and labels can trade line endings and
+// hard breaks for spaces, and NUL parses as U+FFFD.
+const syntaxNodes = (tree: MdastNode) =>
+	walk(tree)
+		.filter(
+			({ type, value }) => type === 'containerDirective' || type === 'math' || (type === 'inlineMath' && value),
+		)
+		.map((node) => {
+			const { type, value, meta, name, attributes } = node;
+			const content = node.children?.find((child) => child.data?.directiveLabel);
+			const text =
+				content &&
+				walk(content).map((child) =>
+					child.type === 'html' ? '' : (child.value ?? child.alt ?? (child.type === 'break' ? ' ' : '')),
+				);
+
+			return JSON.stringify(
+				[type, value, meta, name, attributes, text?.join('').replaceAll(/[\v\0\uFFFD]/g, '')],
+				(_, field) =>
+					typeof field === 'string' ? field.replaceAll(/\s+/g, ' ').replaceAll('\0', '�').trim() : field,
+			);
+		})
+		.join('\n');
+
+// What `output` as Markdown gained over `before`, or which math and directives it changed.
+function changedSyntax(
+	before: MdastNode,
+	output: string,
+	options: object,
+): { problem: string; output: string } | undefined {
+	const after = toMdast(output, { ...options, syntax });
+	const nodes = syntaxNodes(before);
+	const problem = gained(before, after) ?? (nodes === syntaxNodes(after) ? undefined : 'changed ' + nodes);
+
+	// Comments pair the brackets in labels.
+	return problem && !/^gained (?:html:<!--[[\]]+-->(?:, )?)+$/.test(problem) ? { problem, output } : undefined;
+}
+
+// Puts math and directives in a tree of `flow`. Tables stay as they are, as blocks in their cells give way to text.
+function addSyntax(random: Random, node: MdastNode): MdastNode {
+	const x = random();
+	const value = () => tokens(random, SYNTAX_TOKENS, 4).join('');
+
+	if (node.type === 'table' || node.type === 'tableRow' || node.type === 'tableCell') {
+		return node;
+	}
+
+	if (node.type === 'code' && x < 0.5) {
+		return { type: 'math', meta: x < 0.1 ? value().replaceAll(/^\s+|[\r\n]/g, '') || null : null, value: value() };
+	}
+
+	if (node.type === 'code') {
+		return { ...node, value: value() };
+	}
+
+	if ((node.type === 'text' && x < 0.3) || node.type === 'inlineCode') {
+		return { type: 'inlineMath', value: value() };
+	}
+
+	if (node.type === 'text') {
+		return { type: 'text', value: value() };
+	}
+
+	const children = node.children?.map((child) => addSyntax(random, child));
+
+	if (node.type !== 'blockquote' || x < 0.3) {
+		return children ? { ...node, children } : node;
+	}
+
+	const attributes = x < 0.5 ? { class: value(), 'data-x': value() } : {};
+
+	if (x < 0.8) {
+		const content = phrasing(random, 2).map((child) => addSyntax(random, child));
+
+		// Without references, as ones that can't find their definition become other text.
+		if (!JSON.stringify(content).includes('Reference"')) {
+			children!.unshift({ type: 'paragraph', data: { directiveLabel: true }, children: content });
+		}
+	}
+
+	return { type: 'containerDirective', name: 'a', attributes, children };
+}
+
 export const fuzzers: Record<string, Fuzzer> = {
 	/** toMarkdown of Markdown with random style options. */
 	markdown: {
@@ -646,6 +774,71 @@ export const fuzzers: Record<string, Fuzzer> = {
 			return problem ? { problem, output: JSON.stringify(tree) } : undefined;
 		},
 	},
+	/** Math and directives: both paths of toHtml agree, and toMarkdown keeps them and is idempotent. */
+	syntax: {
+		generate(random) {
+			const parts = tokens(random, SYNTAX_TOKENS, 14);
+
+			if (random() < 0.3) {
+				const content = tokens(random, SYNTAX_TOKENS, 5).filter((part) => !/[\r\n]/.test(part));
+
+				parts.splice(Math.floor(random() * parts.length), 0, '\n\n:::a[', ...content, ']\n');
+			}
+
+			return { ...markdownCase(random), parts };
+		},
+		check(input, options) {
+			const tree = {
+				gfm: options.gfm as boolean | undefined,
+				frontmatter: options.frontmatter as boolean | undefined,
+			};
+			const direct = toHtml(input, { ...tree, syntax });
+
+			if (toHtml(input, { ...tree, syntax, plugins: [noop] }) !== direct) {
+				return { problem: 'the plugin path differs', output: direct };
+			}
+
+			const output = toMarkdown(input, { ...options, syntax });
+
+			// Whitespace next to a comment that pairs brackets needs no encoding the second time.
+			if (!/<!--[[\]]+-->/.test(output) && toMarkdown(output, { ...options, syntax }) !== output) {
+				return { problem: 'written differently by a second pass', output };
+			}
+
+			return changedSyntax(toMdast(input, { ...tree, syntax }), output, tree);
+		},
+	},
+	/** Math and directives from plugins, with any values. */
+	syntaxTrees: {
+		generate: (random) => ({
+			parts: [
+				JSON.stringify({
+					type: 'root',
+					children: [...flow(random, 0).map((node) => addSyntax(random, node)), ...definitions()],
+				}),
+			],
+			options: styles(random),
+		}),
+		check(input, options) {
+			const tree = JSON.parse(input) as MdastNode;
+			const plugin: Plugin = { name: 'tree', root: (root, ctx) => ctx.replace(root.children[0], tree.children!) };
+
+			return changedSyntax(tree, toMarkdown('x', { ...options, syntax, plugins: [plugin] }), {});
+		},
+	},
+	/** Text in HTML never becomes math or directives. */
+	syntaxHtml: {
+		generate(random) {
+			const { parts, options } = htmlCase(random);
+
+			return {
+				parts: parts.flatMap((part) => (random() < 0.3 ? [part, pick(random, SYNTAX)] : [part])),
+				options,
+			};
+		},
+		check: (input, options) =>
+			changedSyntax(htmlToMdast(input, { position: false }), htmlToMarkdown(input, { ...options, syntax }), {}),
+	},
 	/** Every entry point on hostile strings: only the documented `RangeError` may be thrown. */
 	exceptions: {
 		generate: (random) => {
@@ -744,7 +937,8 @@ export function fuzz(name: string, seed: number, count: number, fast = false): (
 		}
 
 		const kind = result.problem.split(' ')[0];
-		const input = fast || name === 'trees' ? parts.join('') : minimize(fuzzer, parts, options, kind);
+		const input =
+			fast || name.toLowerCase().endsWith('trees') ? parts.join('') : minimize(fuzzer, parts, options, kind);
 
 		failures.push({ index, input, options, ...(run(fuzzer, input, options) ?? result) });
 	}

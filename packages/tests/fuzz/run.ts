@@ -17,6 +17,9 @@ const COUNTS: Record<string, number> = {
 	idempotent: 50_000,
 	lineEndings: 60_000,
 	positions: 300_000,
+	syntax: 50_000,
+	syntaxTrees: 20_000,
+	syntaxHtml: 40_000,
 	exceptions: 10_000,
 	speed: 300,
 };

@@ -19,7 +19,7 @@ Markdown → HTML runs with GFM and raw HTML on, in each library's fastest docum
 | Library | What it is | Version |
 | --- | --- | ---: |
 | picomark | `toHtml` from `@picomark/node` | this repository |
-| picomark lite | the same `toHtml` from `@picomark/node/lite` (and `htmlToMarkdown` from `@picomark/node/html/lite`), without plugin support, for faster imports and smaller bundles | this repository |
+| picomark lite | the same `toHtml` from `@picomark/node/lite` (and `htmlToMarkdown` from `@picomark/node/html/lite`), with syntax plugins only, for faster imports and smaller bundles | this repository |
 | unified + picomark | unified as below, with picomark's parser (`@picomark/node/compat`) in place of remark-parse and remark-gfm | this repository |
 | Sätteri (Rust) | Rust parser, run as a native Node.js addon | 0.11.7 |
 | markdown-exit | TypeScript rewrite of markdown-it | 2.1.3 |

@@ -36,6 +36,7 @@ export const MAX_HEADING_LEVEL = 6;
 export const MAX_ORDERED_DIGITS = 9;
 export const MIN_RULE_MARKERS = 3;
 export const MIN_FENCE_LENGTH = 3;
+export const MIN_MATH_FENCE_LENGTH = 2;
 export const TAB_WIDTH = 4;
 
 // Like micromark, a leading byte order mark isn't content and doesn't count toward offsets.

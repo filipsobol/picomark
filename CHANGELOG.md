@@ -4,6 +4,11 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+- **Math:** write formulas as `$x^2$` in text, or as blocks between `$$` lines. Add `@picomark/plugin-math` to turn it on, and KaTeX or MathJax to display the formulas. It replaces `remark-math`.
+- **Callouts and other custom blocks:** wrap content in `:::note` and `:::` to make a note, a warning or any other block, and choose the HTML for each. Add `@picomark/plugin-directives` to turn it on. It replaces `remark-directive`.
+
+Both are off by default. Turn them on with the new `syntax` option: `toHtml(markdown, { syntax: [math(), directives()] })`.
+
 ## 0.2.0
 
 The first release.

@@ -31,7 +31,8 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 | `@picomark/core` | All shared parsing, arena, plugin, and serialization logic. Not meant for direct use. | none |
 | `@picomark/node` | Entry points for servers and tools (`.`, `./lite`, `./html`, `./html/lite`, `./compat`) using `entities` and `parse5`. | `@picomark/core`, `entities`, `parse5` |
 | `@picomark/browser` | Browser entry points (`.`, `./lite`, `./html`, `./html/lite`, `./compat`) using native DOM APIs. | `@picomark/core` |
-| `@picomark/plugin-*` | First-party plugins, one per package. They work with both `@picomark/node` and `@picomark/browser`. | `@picomark/core` |
+| `@picomark/plugin-math`, `@picomark/plugin-directives` | Extra Markdown syntax that users turn on with the `syntax` option. They use `@picomark/core/internal`, a private API described in `packages/core/src/common/syntax.ts`, so only first-party packages can add syntax. | `@picomark/core` |
+| Other `@picomark/plugin-*` | First-party plugins, one per package. They work with both `@picomark/node` and `@picomark/browser`. | `@picomark/core` |
 | `@picomark/tests` | Private test suite (CommonMark, GFM, trees, Markdown, HTML → Markdown, browser, pathological, fuzz). | — |
 | `bench/` | Private benchmark suite (`picomark-bench`). | — |
 

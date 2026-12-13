@@ -1,16 +1,12 @@
 # Plugins
 
-Plugins for picomark's `plugins` option. They work with both `@picomark/node` and `@picomark/browser`. To write your own, see [writing plugins](writing-plugins.md). To find the plugin that covers one you use now, see the [migration guide](migrating.md#plugins).
-
-```ts
-import { toHtml } from '@picomark/node';
-import { headingIds } from '@picomark/plugin-heading-ids';
-import { toc } from '@picomark/plugin-toc';
-
-toHtml(markdown, { plugins: [headingIds({ autolink: true }), toc()] });
-```
+Ready-made plugins for picomark. They work with both `@picomark/node` and `@picomark/browser`. To write your own, see [writing plugins](writing-plugins.md). To find the plugin that covers one you use now, see the [migration guide](migrating.md#plugins).
 
 ## First-party plugins
+
+### Document plugins
+
+These change the parsed document. Pass them in the `plugins` option:
 
 | Package | What it does |
 | --- | --- |
@@ -21,6 +17,37 @@ toHtml(markdown, { plugins: [headingIds({ autolink: true }), toc()] });
 | [`@picomark/plugin-breaks`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-breaks#readme) | Turns line breaks inside paragraphs into `<br />`, as in GitHub comments |
 | [`@picomark/plugin-alerts`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-alerts#readme) | Renders GitHub-style alerts (`> [!NOTE]`) as callout boxes |
 
-## Third-party plugins
+```ts
+import { toHtml } from '@picomark/node';
+import { headingIds } from '@picomark/plugin-heading-ids';
+import { toc } from '@picomark/plugin-toc';
 
-None yet. To list your plugin here, open a pull request.
+toHtml(markdown, {
+	plugins: [
+		headingIds({ autolink: true }),
+		toc()
+	]
+});
+```
+
+### Syntax plugins
+
+These add new Markdown syntax. Pass them in the `syntax` option:
+
+| Package | What it does |
+| --- | --- |
+| [`@picomark/plugin-math`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-math#readme) | Adds math: formulas in text (`$x^2$`) and in blocks between `$$` lines, for KaTeX or MathJax to display |
+| [`@picomark/plugin-directives`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-directives#readme) | Adds custom blocks, such as notes and warnings, between `:::note` and `:::` lines. You choose the HTML for each. |
+
+```ts
+import { toHtml } from '@picomark/node';
+import { directives } from '@picomark/plugin-directives';
+import { math } from '@picomark/plugin-math';
+
+toHtml(markdown, {
+	syntax: [
+		math(),
+		directives()
+	]
+});
+```

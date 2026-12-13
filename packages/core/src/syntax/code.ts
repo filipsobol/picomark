@@ -1,7 +1,7 @@
-import { GRAVE_ACCENT } from '../common/chars.ts';
-import { FENCE, NEWLINE } from '../common/kinds.ts';
+import { DOLLAR_SIGN, TILDE } from '../common/chars.ts';
+import { FENCE, MATH, NEWLINE } from '../common/kinds.ts';
 import { unescapeMarkdown } from './character-reference.ts';
-import { MIN_FENCE_LENGTH, escapeHtml, skipRun, skipSpace } from './shared.ts';
+import { MIN_FENCE_LENGTH, MIN_MATH_FENCE_LENGTH, escapeHtml, skipRun, skipSpace } from './shared.ts';
 import type { Block } from '../parse/block-data.ts';
 import type { Blocks } from '../parse/block.ts';
 import type { HtmlRenderer } from '../render/tree.ts';
@@ -20,14 +20,15 @@ function trimStart(value: string): string {
 export function fenceStart(blocks: Blocks, parentDepth: number, first: number, end: number, code: number): boolean {
 	const source = blocks.source;
 	const stop = skipRun(source, first);
+	const math = code === DOLLAR_SIGN;
 
-	if (stop - first < MIN_FENCE_LENGTH) {
+	if (stop - first < (math ? MIN_MATH_FENCE_LENGTH : MIN_FENCE_LENGTH) || (math && !blocks.syntax?.[MATH])) {
 		return false;
 	}
 
 	const info = source.slice(stop, end);
 
-	if (code === GRAVE_ACCENT && info.includes('`')) {
+	if (code !== TILDE && info.includes(source[first])) {
 		return false;
 	}
 

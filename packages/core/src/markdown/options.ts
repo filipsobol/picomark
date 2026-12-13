@@ -1,4 +1,4 @@
-import { describe } from '../tree/mdast.ts';
+import { describe } from '../common/describe.ts';
 
 /**
  * Formatting options of `toMarkdown` and `htmlToMarkdown`, with the same names and defaults as in remark-stringify and

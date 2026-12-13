@@ -17,6 +17,7 @@ import type { HastRoot } from './tree/to-hast.ts';
 import type { Plugin } from './tree/visit.ts';
 
 export { frontmatter, type Frontmatter } from './parse/frontmatter.ts';
+export type { Syntax } from './common/syntax.ts';
 export type { EntityDecoder } from './syntax/character-reference.ts';
 
 export type { Position } from './tree/arena.ts';
@@ -50,7 +51,7 @@ export function toHtml(markdown: string, options: Options | undefined, decode: E
 
 	setEntityDecoder(decode);
 
-	const document = parse(markdown, options?.gfm ?? true, options?.frontmatter ?? true, false, true);
+	const document = parse(markdown, options, false, true);
 
 	runPlugins(document, plugins);
 
@@ -77,14 +78,14 @@ function mdast(
 	setEntityDecoder(decode);
 
 	const position = options?.position ?? true;
-	const document = parse(markdown, options?.gfm ?? true, options?.frontmatter ?? true, position);
+	const document = parse(markdown, options, position);
 
 	runPlugins(document, options?.plugins, position);
 
 	return { root: toMdastNode(document.tree, document.root, position) as MdastRoot, budget: document.tree.budget };
 }
 
-/** Options of `toMarkdown`: the formatting options, plus `gfm`, `frontmatter` and `plugins`. */
+/** Options of `toMarkdown`: the formatting options, plus `gfm`, `frontmatter`, `syntax` and `plugins`. */
 export type MarkdownOptions = MarkdownStyle & BaseOptions;
 
 export function toMarkdown(markdown: string, options: MarkdownOptions | undefined = {}, decode: EntityDecoder): string {
@@ -93,7 +94,7 @@ export function toMarkdown(markdown: string, options: MarkdownOptions | undefine
 	const gfm = options.gfm ?? true;
 	const frontmatter = options.frontmatter ?? true;
 	const settings = markdownSettings(options);
-	const document = parse(markdown, gfm, frontmatter, false);
+	const document = parse(markdown, options, false);
 
 	runPlugins(document, options.plugins);
 

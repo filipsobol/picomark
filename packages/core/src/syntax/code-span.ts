@@ -1,5 +1,4 @@
 import { LINE_FEED, SPACE } from '../common/chars.ts';
-import { INLINE_CODE } from '../common/kinds.ts';
 import { RUN } from '../parse/inline-scan.ts';
 import { escapeHtml, skipRun, spaces } from './shared.ts';
 import type { InlineScan } from '../parse/inline-scan.ts';
@@ -8,32 +7,39 @@ import type { HtmlRenderer } from '../render/tree.ts';
 
 const CHANGED = /[\0\n"&<>]/;
 
-// Returns the start of the backtick run of `size` that closes a code span opened before `start`, or -1. The first scan
-// that finds none records the last run of each size from `start` on, so later ones that would fail return at once,
-// and spans stay linear. Spans start in order, so the record covers every later `start`.
-function codeEnd(scan: InlineScan, text: string, start: number, size: number): number {
-	if (scan.ticks !== undefined && (scan.ticks.get(size) ?? -1) < start) {
+// Returns the start of the run of `size` `marker`s, backticks or dollar signs, that closes a span opened before `start`,
+// or -1. The first scan that finds none records the last run of each size from `start` on, so later ones that would fail
+// return at once, and spans stay linear. Spans start in order, so the record covers every later `start`.
+function codeEnd(scan: InlineScan, text: string, start: number, marker: string, size: number): number {
+	if (scan.runs !== undefined && (scan.runs.get(marker + size) ?? -1) < start) {
 		return -1;
 	}
 
-	const run = nextRun(text, start, size, undefined);
+	const run = nextRun(text, start, marker, size, undefined);
 
-	if (run === -1 && scan.ticks === undefined) {
-		scan.ticks = new Map();
-		nextRun(text, start, -1, scan.ticks);
+	if (run === -1 && scan.runs === undefined) {
+		scan.runs = new Map();
+		nextRun(text, start, '`', -1, scan.runs);
+		nextRun(text, start, '$', -1, scan.runs);
 	}
 
 	return run;
 }
 
-function nextRun(text: string, start: number, size: number, ticks: Map<number, number> | undefined): number {
+function nextRun(
+	text: string,
+	start: number,
+	marker: string,
+	size: number,
+	runs: Map<string, number> | undefined,
+): number {
 	let i = start;
 
-	while ((i = text.indexOf('`', i)) !== -1) {
+	while ((i = text.indexOf(marker, i)) !== -1) {
 		const run = i;
 
 		i = skipRun(text, run);
-		ticks?.set(i - run, run);
+		runs?.set(marker + (i - run), run);
 
 		if (i - run === size) {
 			return run;
@@ -47,10 +53,11 @@ function lineSpace(code: number): boolean {
 	return code === SPACE || code === LINE_FEED;
 }
 
-export function parseCodeSpan(inline: Inline, text: string, start: number): number {
+// Also for inline math, which differs only in its marker.
+export function parseCodeSpan(inline: Inline, text: string, start: number, kind: number): number {
 	const i = skipRun(text, start);
 	const size = i - start;
-	const close = codeEnd(inline.scan, text, i, size);
+	const close = codeEnd(inline.scan, text, i, text[start], size);
 
 	if (close < 0) {
 		inline.slot(RUN, start, i);
@@ -65,7 +72,7 @@ export function parseCodeSpan(inline: Inline, text: string, start: number): numb
 	}
 
 	// `escapeHtml` does this without a tree.
-	inline.leaf(INLINE_CODE, start, close + size, inline.tree ? value.replaceAll('\0', '\uFFFD') : value);
+	inline.leaf(kind, start, close + size, inline.tree ? value.replaceAll('\0', '\uFFFD') : value);
 
 	return close + size;
 }

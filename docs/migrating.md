@@ -34,9 +34,9 @@ It takes the [options](../README.md#options) of `toMdast`. If your pipeline didn
 
 Known limits:
 
-- Plugins that extend remark's parser, such as `remark-math` and `remark-directive`, have no effect on picomark's. Keep `remark-parse` if you need them.
+- Plugins that extend remark's parser have no effect on picomark's. To parse math and directives, use the [picomark packages](#plugins) instead of `remark-math` and `remark-directive`, as in `.use(picomarkParse, { syntax: [math(), directives()] })`.
 - Don't add `remark-parse` after `picomarkParse`, as it would replace the parser again.
-- If you write Markdown with `remark-stringify`, also add `remark-gfm` and `remark-frontmatter` (with `['yaml', 'toml']`) after `picomarkParse`.
+- If your pipeline ends with `remark-stringify`, it still needs the remark plugins to know how to write each syntax. After `picomarkParse`, add the ones for the syntax you use: `remark-gfm`, `remark-frontmatter` (with `['yaml', 'toml']`), `remark-math` and `remark-directive`.
 
 ## Step 2: replace the pipeline
 
@@ -84,6 +84,8 @@ These first-party [plugins](plugins.md) cover plugins of unified, markdown-it an
 | `rehype-external-links`, `remark-external-links`, `markdown-it-link-attributes` | [`@picomark/plugin-external-links`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-external-links#readme) |
 | `remark-breaks`, `breaks: true` in markdown-it and marked | [`@picomark/plugin-breaks`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-breaks#readme) |
 | `remark-github-blockquote-alert`, `remark-github-alerts`, `markdown-it-github-alerts`, `@mdit/plugin-alert`, `marked-alert` | [`@picomark/plugin-alerts`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-alerts#readme) |
+| `remark-math` | [`@picomark/plugin-math`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-math#readme) |
+| `remark-directive` | [`@picomark/plugin-directives`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-directives#readme) |
 
 What to check when you switch:
 
@@ -92,4 +94,6 @@ What to check when you switch:
 - **Code highlighting:** you pass a `highlight` function that calls the highlighter you already use. Nothing loads or detects languages for you.
 - **External links:** `remark-external-links` added `target: '_blank'` and `rel: ['nofollow', 'noopener', 'noreferrer']` by default. To keep that output, pass those options.
 - **Alerts:** only GitHub's syntax works, so no custom types or titles.
+- **Math:** you still need KaTeX or MathJax to display formulas. A single `$` can always start a formula, as there's no `singleDollarTextMath` option, so write prices as `\$5`.
+- **Directives:** the plugin you wrote to turn directives into HTML becomes the `html` option.
 - **Options:** some options of the plugins above have no equivalent. Check the picomark plugin's README for the ones it supports.

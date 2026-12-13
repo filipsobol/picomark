@@ -192,7 +192,7 @@ test("plugins without inline visitors render the same HTML, building inline node
 		},
 	};
 	// `toHtml` with plugins parses like this: paragraphs start unbuilt.
-	const { tree } = parse('a *b*', true, true, false, true);
+	const { tree } = parse('a *b*', undefined, false, true);
 
 	expect(tree.kind(2)).toBe(arena.PARAGRAPH);
 	expect(tree.pending(2)).not.toBe(0);
@@ -1496,8 +1496,11 @@ test('node kinds are the indices of their types', () => {
 		'IMAGE_REF',
 		'FOOTNOTE_REF',
 		'BREAK',
+		'INLINE_MATH',
 		'YAML',
 		'TOML',
+		'MATH',
+		'DIRECTIVE',
 	] as const;
 
 	expect(kinds.map((name) => arena[name])).toStrictEqual(arena.TYPES.map((_, kind) => kind));

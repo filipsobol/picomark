@@ -141,7 +141,7 @@ export const markdown = {
 
 		return toHtml;
 	},
-	// picomark's README, "Without plugins": the same call from the plugin-free entry.
+	// The same call from the entry without document plugins.
 	async 'picomark-lite'() {
 		const { toHtml } = await importDist('@picomark/node/lite');
 

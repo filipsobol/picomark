@@ -10,7 +10,6 @@ import { autolink } from '../syntax/autolink.ts';
 import { isLineEnding, isSpace, spaces, whitespace } from '../syntax/shared.ts';
 import {
 	ROOT,
-	QUOTE,
 	LIST,
 	ITEM,
 	PARAGRAPH,
@@ -20,19 +19,23 @@ import {
 	TABLE,
 	ROW,
 	CELL,
-	FOOTNOTE,
 	BREAK,
 	TEXT,
 	EMPHASIS,
 	STRONG,
 	DELETE,
 	INLINE_CODE,
+	INLINE_MATH,
+	MATH,
+	DIRECTIVE,
+	LABEL,
 	IMAGE,
 	IMAGE_REF,
 	LINK,
 	LINK_REF,
 	UNCHECKED,
 	CHECKED,
+	containerKind,
 	phrasingKind,
 	attentionKind,
 } from '../tree/arena.ts';
@@ -72,7 +75,7 @@ function reshape(tree: Tree, root: number): number[] {
 			wrapRuns(tree, n, (child) => tree.kind(child) !== ROW, ROW);
 		} else if (kind === ROW) {
 			wrapRuns(tree, n, (child) => tree.kind(child) !== CELL, CELL);
-		} else if (kind === ROOT || kind === QUOTE || kind === ITEM || kind === FOOTNOTE) {
+		} else if (kind === ROOT || containerKind(kind)) {
 			unwrapCells(tree, n);
 			wrapRuns(
 				tree,
@@ -111,10 +114,13 @@ function dropEmpty(tree: Tree, contexts: number[], gfm: boolean): void {
 			continue;
 		}
 
+		const parent = tree.parent(n);
 		// A task item keeps its paragraph for the checkbox, which only GFM writes.
-		const task = gfm && tree.flags(tree.parent(n)) & (CHECKED | UNCHECKED) && tree.kind(tree.parent(n)) === ITEM;
+		const task = gfm && tree.flags(parent) & (CHECKED | UNCHECKED) && tree.kind(parent) === ITEM;
+		// Empty brackets also make a label, which only the first child can be.
+		const label = tree.flags(n) === LABEL && tree.kind(parent) === DIRECTIVE && tree.first(parent) === n;
 
-		if (attentionKind(kind) || (kind === PARAGRAPH && !task)) {
+		if (attentionKind(kind) || (kind === PARAGRAPH && !task && !label)) {
 			tree.unlink(n);
 		}
 	}
@@ -271,6 +277,9 @@ function readsAsAutolink(value: string): boolean {
 	return value.startsWith('<') && autolink(spaces(value).replaceAll('\\|', '|'), 0) !== 0;
 }
 
+// Kept where phrasing goes: `handle` writes them as they are, or as inline code and math.
+const BLOCK_LEAVES = [HTML, CODE, MATH];
+
 // Blocks inside phrasing (from HTML such as `<b><blockquote>` or `<h2><ul>`) give way to their content, with spaces
 // around it: written as blocks, their line endings would end the paragraph, heading or table row and turn escaped
 // text into markup. Unlike remark-stringify, in a table cell breaks go around it instead, which a cell writes as
@@ -288,7 +297,7 @@ function flatten(tree: Tree, n: number): void {
 	for (let child = tree.first(n); child;) {
 		const next = tree.next(child);
 		const kind = tree.kind(child);
-		const value = kind === HTML || kind === TEXT || codeKind(kind) ? tree.value(child) : null;
+		const value = kind === HTML || kind === TEXT || codeKind(kind) || mathKind(kind) ? tree.value(child) : null;
 
 		// Empty text, HTML and code go too: they would hide what follows a `<` from its escaping, neighbors from
 		// `joinNeighbors`, and that `n` writes nothing from `dropEmpty`. Empty code would also be a run of backticks, which
@@ -301,7 +310,7 @@ function flatten(tree: Tree, n: number): void {
 
 		const inside = nested(tree, n, kind);
 
-		if (!inside && (phrasingKind(kind) || kind === HTML || kind === CODE)) {
+		if (!inside && (phrasingKind(kind) || BLOCK_LEAVES.includes(kind))) {
 			child = next;
 			continue;
 		}
@@ -381,6 +390,10 @@ function codeKind(kind: number): boolean {
 	return kind === CODE || kind === INLINE_CODE;
 }
 
+function mathKind(kind: number): boolean {
+	return kind === MATH || kind === INLINE_MATH;
+}
+
 // Code spans next to each other would share their backtick runs, which could open a span that never closes and leave
 // the code as Markdown, and the markers of spans of one kind would read as one run. They join, and so does text that
 // plugins leave next to text, as `1` and `.` need an escape only together.
@@ -397,6 +410,11 @@ function joinNeighbors(tree: Tree, parent: number): void {
 			tree.moveChildren(next, child);
 			tree.unlink(next);
 		} else {
+			// Math would share its markers too, but joined it could mean something else.
+			if (mathKind(kind) && mathKind(nextKind)) {
+				tree.link(parent, child, next, tree.make(HTML, 0, '<!---->', null, null, -1, -1));
+			}
+
 			child = next;
 		}
 	}

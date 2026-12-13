@@ -13,6 +13,9 @@ const COUNTS: Record<string, number> = {
 	idempotent: 500,
 	lineEndings: 1500,
 	positions: 2500,
+	syntax: 1500,
+	syntaxTrees: 400,
+	syntaxHtml: 1000,
 	exceptions: 300,
 };
 

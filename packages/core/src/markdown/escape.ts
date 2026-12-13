@@ -13,8 +13,10 @@ import {
 	TAB,
 	TILDE,
 } from '../common/chars.ts';
+import { DIRECTIVE, INLINE_MATH } from '../common/kinds.ts';
 import { codePointBefore, punctuation } from '../parse/inline-scan.ts';
 import { digit, isLineEnding, isPunctuation, whitespace } from '../syntax/shared.ts';
+import type { SyntaxHooks } from '../common/syntax.ts';
 
 // Constructs, as mdast-util-to-markdown names them on its stack. Bits of a mask of the active ones, so checking for one
 // is a bit test rather than a search of the stack.
@@ -32,6 +34,7 @@ export const LABEL = 1024;
 // The destination and title of a link or image.
 export const RESOURCE = 2048;
 export const TABLE_CELL = 4096;
+export const DIRECTIVE_LABEL = 8192;
 
 // `characters` are unsafe where `before` (after a line ending and white space, if `atBreak`) and `after`, as regex
 // sources, match around them, inside any construct of the mask `inside` (-1 for everywhere) and none of `outside`.
@@ -97,6 +100,7 @@ const GFM = [
 	pattern(':', { atBreak: true, after: '-' }),
 	pattern('-', { atBreak: true, after: '[:|-]' }),
 ];
+const DIRECTIVES = [pattern(':', { atBreak: true, after: '::' }), pattern(']', { inside: DIRECTIVE_LABEL })];
 const FRONTMATTER = [pattern('-', { atBreak: true, after: '-' }), pattern('+', { atBreak: true, after: '\\+' })];
 
 // Kinds of ASCII characters in a scope, by their patterns: one that always matches, one that needs certain characters
@@ -119,8 +123,14 @@ export class Unsafe {
 	// Built once per mask, as `safe` runs for every text.
 	private readonly scopes = new Map<number, Scope>();
 
-	constructor(gfm: boolean, frontmatter: boolean) {
-		this.patterns = [...BASE, ...(gfm ? GFM : []), ...(frontmatter ? FRONTMATTER : [])];
+	constructor(gfm: boolean, frontmatter: boolean, syntax?: SyntaxHooks) {
+		this.patterns = [
+			...BASE,
+			...(gfm ? GFM : []),
+			...(frontmatter ? FRONTMATTER : []),
+			...(syntax?.[INLINE_MATH] ? [pattern('$', { inside: PHRASING, outside: FULL_PHRASING_SPANS })] : []),
+			...(syntax?.[DIRECTIVE] ? DIRECTIVES : []),
+		];
 	}
 
 	// Whether `safe` could change `input`: it has a backslash, a character with a pattern that matches it there, or a line

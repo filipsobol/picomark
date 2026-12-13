@@ -1,3 +1,4 @@
+import { propertyName } from '../common/attributes.ts';
 import { unescapeMarkdown } from '../syntax/character-reference.ts';
 import { footnoteKey } from '../syntax/footnote.ts';
 import { labelOf, normalizeLabel } from '../syntax/link.ts';
@@ -7,6 +8,11 @@ import {
 	ITEM,
 	HEADING,
 	CODE,
+	INLINE_MATH,
+	MATH,
+	DIRECTIVE,
+	PARAGRAPH,
+	LABEL,
 	HTML,
 	TABLE,
 	FOOTNOTE,
@@ -33,6 +39,7 @@ import {
 	definitionKind,
 	hasChildren,
 } from './arena.ts';
+import type { SyntaxHooks } from '../common/syntax.ts';
 import type { Tree, Position } from './arena.ts';
 import type { Document } from './build.ts';
 
@@ -54,8 +61,6 @@ export const ALIGN: Record<string, 'left' | 'center' | 'right' | null> = {
 	r: 'right',
 	n: null,
 };
-
-const MAX_DESCRIBED_LENGTH = 100;
 
 // V8 copies slices shorter than this instead of keeping a reference to the parent string.
 const SLICED_STRING_MIN_LENGTH = 13;
@@ -95,7 +100,16 @@ export function textContent(tree: Tree, n: number): string {
 	for (let node = n; node; node = tree.following(node, n, true)) {
 		const kind = tree.kind(node);
 
-		if (kind === TEXT || kind === INLINE_CODE || kind === HTML || kind === CODE || kind === YAML || kind === TOML) {
+		if (
+			kind === TEXT ||
+			kind === INLINE_CODE ||
+			kind === HTML ||
+			kind === CODE ||
+			kind === INLINE_MATH ||
+			kind === MATH ||
+			kind === YAML ||
+			kind === TOML
+		) {
 			text += tree.value(node);
 		}
 	}
@@ -110,10 +124,14 @@ export function fields(tree: Tree, n: number, node: MdastNode): void {
 	switch (kind) {
 		case TEXT:
 		case INLINE_CODE:
+		case INLINE_MATH:
 		case HTML:
 		case YAML:
 		case TOML:
 			node.value = own(tree.value(n));
+			break;
+		case DIRECTIVE:
+			Object.assign(node, tree.syntax![DIRECTIVE]!.fields(tree.value(n)));
 			break;
 		case HEADING:
 			node.depth = flags;
@@ -132,6 +150,8 @@ export function fields(tree: Tree, n: number, node: MdastNode): void {
 			break;
 		case CODE:
 			node.lang = ownOrNull(tree.extra(n));
+		// falls through
+		case MATH:
 			node.meta = ownOrNull(tree.label(n));
 			node.value = own(tree.value(n));
 			break;
@@ -182,12 +202,17 @@ export function fields(tree: Tree, n: number, node: MdastNode): void {
 export function nodeData(tree: Tree, n: number): MdastNode['data'] {
 	const hName = tree.hNames?.get(n);
 	const attributes = tree.attributes?.get(n);
+	const label = tree.kind(n) === PARAGRAPH && tree.flags(n) === LABEL;
 
-	if (hName === undefined && !attributes) {
+	if (hName === undefined && !attributes && !label) {
 		return undefined;
 	}
 
 	const data: MdastNode['data'] = hName === undefined ? {} : { hName };
+
+	if (label) {
+		data.directiveLabel = true;
+	}
 
 	if (!attributes) {
 		return data;
@@ -229,7 +254,12 @@ export function toMdastNode(tree: Tree, root: number, position: boolean): MdastN
 			node.position = at;
 		}
 
-		const data = nodeData(tree, n);
+		const set = nodeData(tree, n);
+		const syntax = tree.syntax?.[kind as keyof SyntaxHooks]?.data(tree.value(n));
+		const data =
+			syntax && set
+				? { ...syntax, ...set, hProperties: { ...syntax.hProperties, ...set.hProperties } }
+				: (syntax ?? set);
 
 		if (data) {
 			node.data = data;
@@ -282,25 +312,6 @@ export type Content =
 	| { type: string; children?: readonly Content[]; [field: string]: unknown };
 export const VIEW_ID: unique symbol = Symbol('picomark node');
 
-/** A short description of a value for error messages, never the whole of an object. */
-export function describe(value: unknown): string {
-	if (typeof value === 'string') {
-		return value.length > MAX_DESCRIBED_LENGTH
-			? JSON.stringify(value.slice(0, MAX_DESCRIBED_LENGTH)) + '…'
-			: JSON.stringify(value);
-	}
-
-	if (typeof value === 'function') {
-		return 'a function';
-	}
-
-	if (value === null || typeof value !== 'object') {
-		return String(value);
-	}
-
-	return Array.isArray(value) ? 'an array' : 'an object';
-}
-
 export function article(type: string): string {
 	return (/^[aeiou]/.test(type) ? 'an ' : 'a ') + type;
 }
@@ -308,21 +319,6 @@ export function article(type: string): string {
 // Like remark-rehype, an item without a boolean `spread` is loose when it has more than one child.
 export function itemLoose(item: MdastNode): boolean {
 	return typeof item.spread === 'boolean' ? item.spread : Array.isArray(item.children) && item.children.length > 1;
-}
-
-// hast property names whose HTML attribute name doesn't follow from the `data*` and `aria*` rules, like property-information.
-export const ATTRIBUTE_NAMES: Map<string, string> = new Map([
-	['className', 'class'],
-	['htmlFor', 'for'],
-	['httpEquiv', 'http-equiv'],
-	['acceptCharset', 'accept-charset'],
-]);
-
-const PROPERTY_NAMES = new Map([...ATTRIBUTE_NAMES].map(([property, attribute]) => [attribute, property]));
-
-// The hast property name of an HTML attribute name. Like remark-rehype with `hProperties`, other names are kept as given.
-export function propertyName(name: string): string {
-	return PROPERTY_NAMES.get(name) ?? name;
 }
 
 export function indexDefinitions(document: Document): void {

@@ -1,6 +1,7 @@
 import {
 	ASTERISK,
 	COLON,
+	DOLLAR_SIGN,
 	EQUALS_SIGN,
 	GRAVE_ACCENT,
 	GREATER_THAN_SIGN,
@@ -16,6 +17,7 @@ import {
 } from '../common/chars.ts';
 import {
 	CODE,
+	DIRECTIVE,
 	FENCE,
 	FOOTNOTE,
 	HTML,
@@ -27,6 +29,7 @@ import {
 	TABLE,
 	containerKind,
 } from '../common/kinds.ts';
+import { unescapeMarkdown } from '../syntax/character-reference.ts';
 import { fenceStart } from '../syntax/code.ts';
 import { stripDefinitions } from '../syntax/definition.ts';
 import { footnoteStart } from '../syntax/footnote.ts';
@@ -40,6 +43,7 @@ import { thematicBreakStart } from '../syntax/thematic-break.ts';
 import { continueContainers, skipLines, skipQuoteMarker } from './block-continue.ts';
 import { BLANK, BlockData, ROOT_BLOCK } from './block-data.ts';
 import { addAnchors, parseLastLine, stamp } from './block-tree.ts';
+import type { SyntaxHooks } from '../common/syntax.ts';
 import type { Reference } from '../syntax/link.ts';
 import type { Block } from './block-data.ts';
 
@@ -72,6 +76,7 @@ export class Blocks {
 	readonly source: string;
 	readonly gfm: boolean;
 	readonly tree: boolean;
+	readonly syntax: SyntaxHooks | undefined;
 	readonly refs: Map<string, Reference> = new Map();
 	readonly footnotes: Map<string, Block> = new Map();
 	readonly data: BlockData;
@@ -88,6 +93,8 @@ export class Blocks {
 	// Per line: the last list item it opened has no content yet, so a blank rest of the line doesn't mark it as blank.
 	emptyItem = false;
 	readonly quotes: number[] = [];
+	// The positions of the open directives on the stack.
+	readonly directives: number[] = [];
 	// The tip after the last blank line: the only block on the stack that can have `BLANK` set. The root, whose flags
 	// nothing reads, if none has.
 	blankTip: Block = ROOT_BLOCK;
@@ -99,10 +106,11 @@ export class Blocks {
 	readonly stamps: number[] = [0];
 	readonly definitions: Definition[] = [];
 
-	constructor(source: string, gfm: boolean, tree = false) {
+	constructor(source: string, gfm: boolean, tree = false, syntax?: SyntaxHooks) {
 		this.source = source;
 		this.gfm = gfm;
 		this.tree = tree;
+		this.syntax = syntax;
 		this.data = new BlockData(source);
 	}
 
@@ -162,6 +170,9 @@ export class Blocks {
 			switch (data.kind(block)) {
 				case QUOTE:
 					this.quotes.pop();
+					break;
+				case DIRECTIVE:
+					this.directives.pop();
 					break;
 				case PARAGRAPH:
 					this.closeParagraph(block);
@@ -308,6 +319,11 @@ export class Blocks {
 		let depth = continueContainers(this);
 
 		if (depth !== 0) {
+			// Unlike out of block quotes, paragraphs don't continue lazily out of a directive.
+			if (this.directives.length !== 0 && this.directives.at(-1)! >= depth) {
+				this.close(depth);
+			}
+
 			depth = this.openBlocks(depth);
 		}
 
@@ -419,6 +435,7 @@ export class Blocks {
 				return atxHeadingStart(this, parentDepth, first, end) ? LINE_DONE : 0;
 			case GRAVE_ACCENT:
 			case TILDE:
+			case DOLLAR_SIGN:
 				return fenceStart(this, parentDepth, first, end, code) ? LINE_DONE : 0;
 			case LESS_THAN_SIGN: {
 				// A type 7 start can't interrupt a paragraph, also not one this line would continue lazily (spec, laziness).
@@ -426,6 +443,8 @@ export class Blocks {
 
 				return htmlBlockStart(this, parentDepth, first, end, interrupt || lazy) ? LINE_LEAF : 0;
 			}
+			case COLON:
+				return this.syntax?.[DIRECTIVE]?.start(this, parentDepth, unescapeMarkdown) ? LINE_DONE : 0;
 			case EQUALS_SIGN:
 			case HYPHEN_MINUS:
 				if (interrupt && isSetextUnderline(source, first, end)) {
@@ -515,7 +534,7 @@ export class Blocks {
 			data.setFlag(last, BLANK);
 		}
 
-		if (kind !== QUOTE && kind !== FENCE && !this.emptyItem) {
+		if (kind !== QUOTE && kind !== FENCE && kind !== DIRECTIVE && !this.emptyItem) {
 			data.setFlag(block, BLANK);
 			this.blankTip = block;
 		}
