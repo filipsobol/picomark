@@ -25,7 +25,7 @@ unified is a general-purpose content compilation ecosystem, and picomark is fast
 
 ## API
 
-- **One function per job, no processor.** `markdownToHtml(markdown, options)` replaces `unified().use(...).processSync()`, and likewise `markdownToMdast`, `markdownToHast`, `markdownToMarkdown`, `htmlToMarkdown`, and `htmlToMdast`. Functions accept a string (or a DOM node in `@picomark/browser/html`); none accepts an mdast or hast tree directly. There is no `VFile` and no message log.
+- **One function per job, no processor object.** `markdownToHtml(markdown, options)` replaces `unified().use(...).processSync()`, and likewise `markdownToMdast`, `markdownToHast`, `markdownToMarkdown`, `htmlToMarkdown`, and `htmlToMdast`. Functions accept a string (or a DOM node in `@picomark/browser/html`); none accepts an mdast or hast tree directly. There is no `VFile` and no message log.
 - **Synchronous only.** All functions and plugins run synchronously.
 - **picomark plugins vs. unified plugins.** picomark plugins receive read-only node views and edit the mdast tree via a context object (see [writing-plugins.md](writing-plugins.md)). Visitors of all plugins interleave per node rather than running one plugin over the whole tree at a time. There is no separate hast plugin stage; plugins can set `data.hName` and `data.hProperties` as in `remark-rehype`, while `hChildren` throws and other `data` fields are dropped. To run existing remark or rehype plugins:
   - use `@picomark/node/compat` as the parser in a unified pipeline, or

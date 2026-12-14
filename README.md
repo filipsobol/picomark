@@ -4,7 +4,7 @@
 
 # picomark
 
-A fast Markdown parser for JavaScript. Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown.
+A fast Markdown processor for JavaScript. Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown.
 
 It follows the CommonMark and GFM specs, and it's all TypeScript, with no native binaries or WebAssembly. Runs in Node.js 22.12+ and modern browsers (ESM only).
 
@@ -25,7 +25,7 @@ picomark doesn't sanitize HTML. [Sanitize the output](#security) before showing 
 
 ## Why picomark?
 
-- **Fast and lean:** in our [benchmarks](https://github.com/filipsobol/picomark/blob/main/docs/benchmarks.md), 2–6× faster than other JavaScript parsers, 20–70× faster than unified with ~3× less peak memory, and close to native Rust once warmed up.
+- **Fast and lean:** in our [benchmarks](https://github.com/filipsobol/picomark/blob/main/docs/benchmarks.md), 2–6× faster than other JavaScript Markdown libraries, 20–70× faster than unified with ~3× less peak memory, and close to native Rust once warmed up.
 - **Follows the specs:** passes every CommonMark 0.31.2 and GFM 0.29 spec test.
 - **Pure TypeScript, small in browsers:** no native binaries or WebAssembly, so it runs in Node.js and browsers. In browsers, ~15 kB (minified and gzipped) for Markdown to HTML with `/lite` and ~28 kB with document plugins, with no third-party dependencies in `@picomark/browser` (and only `entities` and `parse5` in `@picomark/node`).
 - **Works both ways:** Markdown to HTML, syntax trees or cleaned-up Markdown, and HTML or live DOM nodes to Markdown.
@@ -188,10 +188,10 @@ How many times faster picomark's `markdownToHtml` is across real-world Markdown 
 
 \* TanStack Markdown implements a smaller subset of CommonMark and GFM by design, and ships a smaller bundle (~7 kB gzipped).
 
-- **Markdown → HTML:** `markdownToHtml` is 2–6× faster than other JavaScript parsers and 20–70× faster than unified, as in the table above.
+- **Markdown → HTML:** `markdownToHtml` is 2–6× faster than other JavaScript Markdown libraries and 20–70× faster than unified, as in the table above.
 - **Markdown → Markdown:** `markdownToMarkdown` is 25–30× faster than unified.
 - **HTML → Markdown:** `htmlToMarkdown` is 5–10× faster than unified, and 1.5–4× faster than turndown (measured without turndown's GFM plugin).
-- **Streaming AI chat:** ~2.5–5× faster than other JavaScript parsers (and ~30× faster than unified) when re-rendering a growing answer in our synthetic chat benchmark.
+- **Streaming AI chat:** ~2.5–5× faster than other JavaScript Markdown libraries (and ~30× faster than unified) when re-rendering a growing answer in our synthetic chat benchmark.
 
 These numbers are for Markdown processing only, not whole site builds. See the [benchmarks](https://github.com/filipsobol/picomark/blob/main/docs/benchmarks.md) for all results, memory numbers and bundle sizes.
 
