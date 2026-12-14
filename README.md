@@ -170,9 +170,7 @@ Moving from remark and rehype takes two steps:
 1. **Replace only the parser** with the one from `compat`, and keep your pipeline and plugins. In our benchmarks, that made Markdown processing 6–9× faster.
 2. **Replace the whole pipeline** with picomark's functions and plugins. This is where you get the best results: Markdown processing was 20–70× faster, with ~3× less peak memory.
 
-The plugins you keep take as long as before.
-
-The first step is there to make migrating easier, not as the place to stay. See the [migration guide](https://github.com/filipsobol/picomark/blob/main/docs/migrating.md) and the [differences from unified](https://github.com/filipsobol/picomark/blob/main/docs/compatibility.md).
+See the [migration guide](https://github.com/filipsobol/picomark/blob/main/docs/migrating.md) and the [differences from unified](https://github.com/filipsobol/picomark/blob/main/docs/compatibility.md).
 
 ## Performance
 
@@ -220,7 +218,6 @@ See [security and limits](https://github.com/filipsobol/picomark/blob/main/docs/
 - Everything is synchronous.
 - The `plugins` option takes picomark plugins, not remark or rehype plugins.
 - Your own plugins can change the parsed document, but can't add new Markdown syntax.
-- CJK-friendly emphasis and a streaming API aren't supported yet, but are planned for later releases. MDX isn't supported.
 
 ## More
 
