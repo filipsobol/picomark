@@ -1,6 +1,6 @@
 {
 	"name": "@picomark/plugin-external-links",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"description": "picomark plugin that adds attributes such as target and rel to external links.",
 	"keywords": [
 		"external",

@@ -4,6 +4,8 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+## 0.4.0
+
 ### Breaking changes
 
 - `@picomark/plugin-breaks` is deprecated and gets no new releases. Use the `breaks` option instead. The only difference in the output is that a line ending written as a character reference, such as `&#10;`, stays text.
