@@ -89,6 +89,7 @@ import {
 } from './text.ts';
 import type { Budget } from '../common/budget.ts';
 import type { ColonLine } from '../common/syntax.ts';
+import type { SyntaxOptions } from '../lite.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 import type { Settings } from './options.ts';
@@ -147,9 +148,9 @@ const UNSAFE = [
 	/* @__PURE__ */ new Unsafe(true, true),
 ];
 
-// `frontmatter` accepts yaml and toml nodes, and escapes text that would read as frontmatter.
-export function renderMarkdown(document: Document, gfm: boolean, frontmatter: boolean, settings: Settings): string {
-	return new MarkdownWriter(document, gfm, frontmatter, settings).write();
+// The `frontmatter` option accepts yaml and toml nodes, and escapes text that would read as frontmatter.
+export function renderMarkdown(document: Document, settings: Settings, options?: SyntaxOptions): string {
+	return new MarkdownWriter(document, settings, options).write();
 }
 
 class MarkdownWriter {
@@ -169,7 +170,10 @@ class MarkdownWriter {
 	// The lines that could end a directive around them.
 	private readonly colonLines: ColonLine[] = [];
 
-	constructor(document: Document, gfm: boolean, frontmatter: boolean, settings: Settings) {
+	constructor(document: Document, settings: Settings, options?: SyntaxOptions) {
+		const gfm = options?.gfm ?? true;
+		const frontmatter = options?.frontmatter ?? true;
+
 		this.tree = document.tree;
 		this.root = document.root;
 		this.budget = document.tree.budget;

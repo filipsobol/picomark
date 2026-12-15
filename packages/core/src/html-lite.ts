@@ -37,7 +37,7 @@ export function hastToMarkdown(
 
 	// Text is escaped as with frontmatter on, which `markdownToHtml` detects by default, so `+++` and `---` in text
 	// can't turn the document into frontmatter. Without remark-frontmatter, remark-stringify doesn't escape them.
-	return document.tree.budget.check(renderMarkdown(document, true, true, settings));
+	return document.tree.budget.check(renderMarkdown(document, settings));
 }
 
 export function fromHast(
@@ -51,7 +51,7 @@ export function fromHast(
 
 	minifyWhitespace(hast);
 
-	const tree = new Tree(budget, source, undefined, syntax);
+	const tree = new Tree(budget, source, syntax);
 	const root = new Converter(hast, tree).root();
 	const document = { tree, root, definitions: new Map(), footnotes: new Map(), stale: false, lazy: undefined };
 

@@ -53,6 +53,7 @@ export class Inline {
 	readonly tree: Tree | undefined;
 	readonly footnotes: Map<string, number>;
 	readonly syntax: SyntaxHooks | undefined;
+	private readonly breaks: boolean;
 	private readonly special: RegExp;
 	readonly scan: InlineScan;
 	readonly delimiters: Delimiters;
@@ -90,11 +91,14 @@ export class Inline {
 	// Opening slots of email literals inside brackets, unlinked when a bracket around them becomes a link.
 	private readonly bracketLiterals: number[] = [];
 	readonly emails: number[] = [];
+	// Slots of soft breaks (the `breaks` option), which are text again when a bracket around them becomes an image.
+	private readonly softBreaks: number[] = [];
 
 	constructor(blocks: Blocks, tree?: Tree) {
 		this.tree = tree;
 		this.footnotes = blocks.footnotes;
 		this.syntax = blocks.syntax;
+		this.breaks = blocks.breaks;
 		this.special = specialFor(blocks);
 		this.scan = new InlineScan(blocks.gfm, blocks.refs);
 		this.delimiters = new Delimiters();
@@ -111,6 +115,10 @@ export class Inline {
 
 		if (this.emails.length !== 0) {
 			this.emails.length = 0;
+		}
+
+		if (this.softBreaks.length !== 0) {
+			this.softBreaks.length = 0;
 		}
 
 		this.scan.reset();
@@ -229,10 +237,10 @@ export class Inline {
 		return true;
 	}
 
-	// Returns where scanning goes on, or -1 if the line ending at `i` stays in the pending text. With spaces around it,
-	// it's a RUN slot of its own.
+	// Returns where scanning goes on, or -1 if the line ending at `i` stays in the pending text. With spaces around it, or
+	// with `breaks`, it gets a slot of its own.
 	private lineEnding(text: string, begin: number, i: number): number {
-		if (!isSpace(text.charCodeAt(i - 1)) && !isSpace(text.charCodeAt(i + 1))) {
+		if (!this.breaks && !isSpace(text.charCodeAt(i - 1)) && !isSpace(text.charCodeAt(i + 1))) {
 			return -1;
 		}
 
@@ -248,6 +256,9 @@ export class Inline {
 
 		if (text.charCodeAt(i - 1) === SPACE && text.charCodeAt(i - 2) === SPACE) {
 			this.leaf(BREAK, cut, i + 1, '');
+		} else if (this.breaks) {
+			this.softBreaks.push(this.slots);
+			this.leaf(BREAK, i, i + 1, '');
 		} else {
 			this.slot(RUN, i, i + 1);
 		}
@@ -454,7 +465,13 @@ export class Inline {
 		this.nodeFlags[slot] = direct ? 0 : scan.referenceType;
 		this.to[slot] = next;
 
-		if (!image) {
+		if (image) {
+			const breaks = this.softBreaks;
+
+			while (breaks.length !== 0 && breaks[breaks.length - 1] > slot) {
+				this.slotKind[breaks.pop()!] = RUN;
+			}
+		} else {
 			this.lastLink = close;
 
 			const literals = this.bracketLiterals;

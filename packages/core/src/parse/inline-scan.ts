@@ -19,13 +19,14 @@ const SPECIALS = new Map<string, RegExp>();
 // `www.`, `://` and `@`. V8 scans for the first two slower than for single characters, but stopping at every `.` and `:`
 // costs more. They and `![`, the only place where `!` matters, are in inline content only where the source has them: they
 // have no line break, and what's stripped from the source (container prefixes) only precedes lines. A line feed matters
-// only after a space or tab, as paragraph lines don't start with one. Most documents lack some, and each stop costs.
+// only with the `breaks` option or after a space or tab, as paragraph lines don't start with one. Most documents lack
+// some, and each stop costs.
 export function specialFor(blocks: Blocks): RegExp {
 	const { gfm, source } = blocks;
 	const images = source.includes('![');
 	const pattern =
 		'[\\0"&*<>[\\\\\\]_`' +
-		(blocks.lineSpace ? '\\n' : '') +
+		(blocks.lineSpace || blocks.breaks ? '\\n' : '') +
 		(gfm ? '~@' : '') +
 		(blocks.syntax?.[INLINE_MATH] ? '$' : '') +
 		(images ? '!' : '') +

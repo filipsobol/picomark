@@ -8,6 +8,7 @@ import { renderRawHtml } from '../syntax/raw-html.ts';
 import { escapeHtml } from '../syntax/shared.ts';
 import type { Budget } from '../common/budget.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
+import type { LiteOptions } from '../lite.ts';
 import type { Inline } from '../parse/inline.ts';
 
 // Separate from `Inline`, so that entries without HTML output don't load it.
@@ -26,10 +27,10 @@ export class InlineRenderer {
 	private readonly nodes: number[] = [];
 	private readonly kinds: number[] = [];
 
-	constructor(inline: Inline, tagFilter: boolean, budget: Budget) {
+	constructor(inline: Inline, budget: Budget, options: LiteOptions | undefined) {
 		this.inline = inline;
 		this.syntax = inline.syntax;
-		this.tagFilter = tagFilter;
+		this.tagFilter = options?.tagFilter ?? false;
 		this.budget = budget;
 		this.notes = new FootnoteRefs(() => inline.footnotes.keys());
 	}

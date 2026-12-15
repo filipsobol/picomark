@@ -4,14 +4,20 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+### Breaking changes
+
+- `@picomark/plugin-breaks` is deprecated and gets no new releases. Use the `breaks` option instead. The only difference in the output is that a line ending written as a character reference, such as `&#10;`, stays text.
+
+### New `breaks` option
+
+`markdownToHtml(markdown, { breaks: true })` turns line breaks in text into `<br />`, as in GitHub comments and chat messages. It's off by default, and also works in `/lite`, `markdownToMdast`, `markdownToHast` and `markdownToMarkdown`.
+
+### Performance
+
+- `markdownToHtml` takes 45–60% less time with the `breaks` option than with `@picomark/plugin-breaks`.
+- `directives` is faster: documents made up mostly of directives without labels take 23–34% less time to render. Pages with only a few gain little.
+
 ## 0.3.0
-
-### New syntax plugins
-
-- **Math:** write formulas as `$x^2$` in text, or as blocks between `$$` lines. Add `@picomark/plugin-math` to turn it on, and KaTeX or MathJax to display the formulas. It replaces `remark-math`.
-- **Callouts and other custom blocks:** wrap content in `:::note` and `:::` to make a note, a warning or any other block, and choose the HTML for each. Add `@picomark/plugin-directives` to turn it on. It replaces `remark-directive`.
-
-Both are off by default. Turn them on with the new `syntax` option: `markdownToHtml(markdown, { syntax: [math(), directives()] })`.
 
 ### Breaking changes
 
@@ -34,6 +40,13 @@ Both are off by default. Turn them on with the new `syntax` option: `markdownToH
 - **Types only:** TypeScript now knows the fields of each node type, so `node.depth` in a `heading` visitor is a number and needs no cast. If your code reads fields of a node whose type it doesn't know, such as one from `node.children`, check `node.type` first. `ctx.set` now checks field names and values, too.
 - `node.data` is frozen, like the arrays of a node. Copy it before you change it.
 - `externalLinks` now marks reference links after the walk, so it overrides a `rel` or `target` that your own `linkReference` visitor sets. Set them in `after` instead, in a plugin that comes after `externalLinks()`.
+
+### New syntax plugins
+
+- **Math:** write formulas as `$x^2$` in text, or as blocks between `$$` lines. Add `@picomark/plugin-math` to turn it on, and KaTeX or MathJax to display the formulas. It replaces `remark-math`.
+- **Callouts and other custom blocks:** wrap content in `:::note` and `:::` to make a note, a warning or any other block, and choose the HTML for each. Add `@picomark/plugin-directives` to turn it on. It replaces `remark-directive`.
+
+Both are off by default. Turn them on with the new `syntax` option: `markdownToHtml(markdown, { syntax: [math(), directives()] })`.
 
 ### Plugin API
 

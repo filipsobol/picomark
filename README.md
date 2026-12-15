@@ -129,6 +129,7 @@ Pass options as the second argument: `markdownToHtml(markdown, { gfm: false })`.
 | --- | --- | --- | --- |
 | `gfm` | `true` | GitHub Flavored Markdown: tables, task lists, strikethrough, literal autolinks (bare URLs and `www.`) and footnotes | `markdownToHtml`, `markdownToMarkdown`, `markdownToMdast`, `markdownToHast` |
 | `frontmatter` | `true` | Recognizes YAML (`---`) and TOML (`+++`) frontmatter. `markdownToHtml` leaves it out of the HTML. | `markdownToHtml`, `markdownToMarkdown`, `markdownToMdast`, `markdownToHast` |
+| `breaks` | `false` | Turns soft line breaks in text into `<br />` | `markdownToHtml`, `markdownToMarkdown`, `markdownToMdast`, `markdownToHast` |
 | `plugins` | none | [Document plugins](#plugins) to run, in order | Everything except `lite`, `html/lite` and `frontmatter()` |
 | `syntax` | none | Extra Markdown syntax to turn on | Everything except `htmlToMdast` and `frontmatter()` |
 | `tagFilter` | `false` | GFM's tag filter: escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags. It isn't a sanitizer. | `markdownToHtml` |

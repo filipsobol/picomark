@@ -29,6 +29,7 @@ import {
 	TABLE,
 	containerKind,
 } from '../common/kinds.ts';
+import { mergeSyntax } from '../common/syntax.ts';
 import { unescapeMarkdown } from '../syntax/character-reference.ts';
 import { fenceStart } from '../syntax/code.ts';
 import { stripDefinitions } from '../syntax/definition.ts';
@@ -43,6 +44,7 @@ import { thematicBreakStart } from '../syntax/thematic-break.ts';
 import { continueContainers, skipLines, skipQuoteMarker } from './block-continue.ts';
 import { BLANK, BlockData, ROOT_BLOCK } from './block-data.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
+import type { SyntaxOptions } from '../lite.ts';
 import type { Reference } from '../syntax/link.ts';
 import type { Block } from './block-data.ts';
 import type { BlockTree } from './block-tree.ts';
@@ -68,6 +70,7 @@ export class Blocks {
 	// Only for trees.
 	readonly tree: BlockTree | undefined;
 	readonly syntax: SyntaxHooks | undefined;
+	readonly breaks: boolean;
 	readonly refs: Map<string, Reference> = new Map();
 	readonly footnotes: Map<string, Block> = new Map();
 	readonly data: BlockData;
@@ -94,11 +97,12 @@ export class Blocks {
 	lineBlank = false;
 	lineBlocks: Block = ROOT_BLOCK;
 
-	constructor(source: string, gfm: boolean, tree: BlockTree | undefined, syntax?: SyntaxHooks) {
+	constructor(source: string, options: SyntaxOptions | undefined, tree?: BlockTree) {
 		this.source = source;
-		this.gfm = gfm;
+		this.gfm = options?.gfm ?? true;
 		this.tree = tree;
-		this.syntax = syntax;
+		this.syntax = mergeSyntax(options?.syntax);
+		this.breaks = options?.breaks ?? false;
 		this.data = new BlockData(source);
 	}
 

@@ -14,7 +14,6 @@ These change the parsed document. Pass them in the `plugins` option:
 | [`@picomark/plugin-toc`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-toc#readme) | Builds a table of contents under a heading such as `## Contents`, or returns its entries to you |
 | [`@picomark/plugin-highlight`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-highlight#readme) | Highlights code blocks with the highlighter of your choice, such as Shiki or highlight.js |
 | [`@picomark/plugin-external-links`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-external-links#readme) | Adds `rel` and `target` to links that leave your site |
-| [`@picomark/plugin-breaks`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-breaks#readme) | Turns line breaks inside paragraphs into `<br />`, as in GitHub comments |
 | [`@picomark/plugin-alerts`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-alerts#readme) | Renders GitHub-style alerts (`> [!NOTE]`) as callout boxes |
 
 ```ts

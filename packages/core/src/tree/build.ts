@@ -1,7 +1,6 @@
 import { Budget } from '../common/budget.ts';
 import { CARRIAGE_RETURN, DOLLAR_SIGN, LINE_FEED } from '../common/chars.ts';
 import { describe } from '../common/describe.ts';
-import { mergeSyntax } from '../common/syntax.ts';
 import { ROOT_BLOCK } from '../parse/block-data.ts';
 import { BlockTree } from '../parse/block-tree.ts';
 import { Blocks } from '../parse/block.ts';
@@ -77,14 +76,13 @@ export function parse(
 	const source = withoutBom(markdown);
 	const matter = (options?.frontmatter ?? true) ? scanFrontmatter(source) : null;
 	const budget = new Budget(markdown.length);
-	const syntax = mergeSyntax(options?.syntax);
 	const blockTree = new BlockTree();
-	const blocks = new Blocks(source, options?.gfm ?? true, blockTree, syntax);
+	const blocks = new Blocks(source, options, blockTree);
 	const lines = positions ? [0] : undefined;
 
 	blocks.parse(matter ? matter.content : 0, lines);
 
-	const tree = new Tree(budget, source, lazy ? takeData() : undefined, syntax);
+	const tree = new Tree(budget, source, blocks.syntax, lazy ? takeData() : undefined);
 
 	tree.lines = lines;
 

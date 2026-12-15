@@ -179,7 +179,7 @@ function parse(line: string, unescape: (text: string) => string): Head | undefin
 		return undefined;
 	}
 
-	const { close } = brackets(line[name.length] === '[' ? line.slice(name.length) : '');
+	const close = line[name.length] === '[' ? brackets(line.slice(name.length)).close : -1;
 	const label: Head['label'] = close === -1 ? undefined : [name.length + 1, name.length + close];
 	const rest = label === undefined ? name.length : label[1] + 1;
 	const attributes: Record<string, string> = {};

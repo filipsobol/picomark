@@ -324,19 +324,6 @@ importers:
         specifier: workspace:*
         version: link:../node
 
-  packages/plugin-breaks:
-    dependencies:
-      '@picomark/core':
-        specifier: workspace:^
-        version: link:../core
-    devDependencies:
-      '@picomark/browser':
-        specifier: workspace:*
-        version: link:../browser
-      '@picomark/node':
-        specifier: workspace:*
-        version: link:../node
-
   packages/plugin-directives:
     dependencies:
       '@picomark/core':

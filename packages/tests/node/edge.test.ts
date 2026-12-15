@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { frontmatter, markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
+import { markdownToHtml as liteToHtml } from '@picomark/node/lite';
 import { renderBoth } from './helpers.ts';
+import type { Plugin } from '@picomark/node';
 
 test('an interrupting list item can start with indented code', () => {
 	expect(markdownToHtml('a\n-     b\n')).toBe('<p>a</p>\n<ul>\n<li>\n<pre><code>b\n</code></pre>\n</li>\n</ul>\n');
@@ -332,4 +334,77 @@ test.each([
 	['*\fa*', '<p>*\fa*</p>\n'],
 ])('markdownToHtml renders %j', (markdown, html) => {
 	expect(renderBoth(markdown)).toBe(html);
+});
+
+test('breaks option turns soft line breaks into hard breaks across all outputs', () => {
+	const noop = { name: 'noop' };
+
+	const html = (markdown: string): string => {
+		const direct = markdownToHtml(markdown, { breaks: true });
+
+		expect(liteToHtml(markdown, { breaks: true })).toBe(direct);
+		expect(markdownToHtml(markdown, { breaks: true, plugins: [noop] })).toBe(direct);
+
+		return direct;
+	};
+
+	expect(html('a \n  b\r\nc\rd')).toBe('<p>a<br />\nb<br />\nc<br />\nd</p>\n');
+	expect(html('Foo\nbar\n===\n\n> *a\n> b* [c\nd](u)\n\n- e\n  f')).toBe(
+		'<h1>Foo<br />\nbar</h1>\n<blockquote>\n<p><em>a<br />\nb</em> <a href="u">c<br />\nd</a></p>\n</blockquote>\n<ul>\n<li>e<br />\nf</li>\n</ul>\n',
+	);
+	expect(html('a&#10;b')).toBe('<p>a\nb</p>\n');
+	expect(html('a\nb ![c](u)')).toBe('<p>a<br />\nb <img src="u" alt="c" /></p>\n');
+	// Breaks of an earlier paragraph must not turn escaped text in this image description into source.
+	expect(html('a\nb\n\n![" onerror=x](u)')).toBe(
+		'<p>a<br />\nb</p>\n<p><img src="u" alt="&quot; onerror=x" /></p>\n',
+	);
+	expect(html('![a\n![b\nc](u)\nd](v)\ne [f\ng]')).toBe(
+		'<p><img src="v" alt="a\nb\nc\nd" /><br />\ne [f<br />\ng]</p>\n',
+	);
+
+	const untouched = '```\na\nb\n```\n\n<div>\na\nb\n</div>\n\n`a\nb` <span\nid="x"> ![a\nb](u) c\\\nd  \ne';
+
+	expect(html(untouched)).toBe(markdownToHtml(untouched));
+	expect(markdownToMdast('*a*\nb\n*c*', { breaks: true, position: false }).children).toEqual([
+		{
+			type: 'paragraph',
+			children: [
+				{ type: 'emphasis', children: [{ type: 'text', value: 'a' }] },
+				{ type: 'break' },
+				{ type: 'text', value: 'b' },
+				{ type: 'break' },
+				{ type: 'emphasis', children: [{ type: 'text', value: 'c' }] },
+			],
+		},
+	]);
+	expect(markdownToMdast('a \r\n b', { breaks: true }).children[0].children).toMatchObject([
+		{ type: 'text', position: { start: { offset: 0 }, end: { offset: 1 } } },
+		{ type: 'break', position: { start: { offset: 2 }, end: { offset: 4 } } },
+		{ type: 'text', position: { start: { offset: 5 }, end: { offset: 6 } } },
+	]);
+	expect(markdownToMarkdown('a\nb', { breaks: true })).toBe('a\\\nb\n');
+	expect(markdownToHast('a\nb', { breaks: true }).children[0]).toMatchObject({
+		children: [
+			{ type: 'text', value: 'a' },
+			{ type: 'element', tagName: 'br' },
+			{ type: 'text', value: '\n' },
+			{ type: 'text', value: 'b' },
+		],
+	});
+
+	// Plugins see break nodes when they inspect children or run inline visitors.
+	const types: string[] = [];
+	const inspect: Plugin = {
+		name: 'inspect',
+		after(root, ctx) {
+			for (const heading of ctx.descendants(root, 'heading')) {
+				types.push(heading.children.map((child) => child.type).join());
+			}
+		},
+	};
+
+	expect(markdownToHtml('A\nb\n===\n\nc\nd', { breaks: true, plugins: [inspect] })).toBe(
+		'<h1>A<br />\nb</h1>\n<p>c<br />\nd</p>\n',
+	);
+	expect(types).toEqual(['text,break,text']);
 });

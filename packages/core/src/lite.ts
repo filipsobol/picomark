@@ -1,5 +1,4 @@
 import { Budget } from './common/budget.ts';
-import { mergeSyntax } from './common/syntax.ts';
 import { ROOT_BLOCK } from './parse/block-data.ts';
 import { Blocks } from './parse/block.ts';
 import { scanFrontmatter } from './parse/frontmatter.ts';
@@ -20,12 +19,22 @@ export type SyntaxOptions = {
 	 * footnotes. Default: `true`.
 	 */
 	gfm?: boolean;
+
 	/**
 	 * Recognizes YAML (`---`) and TOML (`+++`) frontmatter at the start, as a `yaml` or `toml` node. `markdownToHtml`
 	 * leaves it out of the HTML, and `markdownToMarkdown` writes it back. Default: `true`.
 	 */
 	frontmatter?: boolean;
-	/** Syntax beyond CommonMark and GFM, such as `math()` of `@picomark/plugin-math`. Default: none. */
+
+	/**
+	 * Turns soft line breaks in text into `<br />`, as in GitHub comments. Code, raw HTML and image alt text stay as
+	 * written, and so does a line ending written as a character reference, such as `&#10;`. Default: `false`.
+	 */
+	breaks?: boolean;
+
+	/**
+	 * Syntax beyond CommonMark and GFM, such as `math()` of `@picomark/plugin-math`. Default: none.
+	 */
 	syntax?: readonly Syntax[];
 };
 
@@ -41,14 +50,13 @@ export type LiteOptions = SyntaxOptions & {
 export function markdownToHtml(markdown: string, options: LiteOptions | undefined, decode: EntityDecoder): string {
 	setEntityDecoder(decode);
 
-	const gfm = options?.gfm ?? true;
 	const source = withoutBom(markdown);
 	const budget = new Budget(markdown.length);
-	const blocks = new Blocks(source, gfm, undefined, mergeSyntax(options?.syntax));
+	const blocks = new Blocks(source, options);
 
 	blocks.parse((options?.frontmatter ?? true) ? (scanFrontmatter(source)?.content ?? 0) : 0);
 
-	const inline = new InlineRenderer(new Inline(blocks), options?.tagFilter ?? false, budget);
+	const inline = new InlineRenderer(new Inline(blocks), budget, options);
 	let html = renderBlocks(blocks.data, inline, blocks.data.next(ROOT_BLOCK), blocks.data.size);
 
 	if (blocks.footnotes.size !== 0) {

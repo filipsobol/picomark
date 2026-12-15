@@ -50,6 +50,7 @@ import { indexDefinitions } from '../tree/mdast.ts';
 import { CLOSE_TAGS, InlineRenderer, OPEN_TAGS } from './inline.ts';
 import type { AttributeValue } from '../common/attributes.ts';
 import type { NodeSyntax, SyntaxHooks } from '../common/syntax.ts';
+import type { LiteOptions } from '../lite.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 
@@ -78,8 +79,8 @@ const VOID_ELEMENTS = new Set([
 ]);
 
 // Renders a tree to the same HTML as the direct path renders from the parser.
-export function renderTree(document: Document, tagFilter: boolean): string {
-	return new HtmlRenderer(document, tagFilter).render();
+export function renderTree(document: Document, options: LiteOptions | undefined): string {
+	return new HtmlRenderer(document, options).render();
 }
 
 export class HtmlRenderer {
@@ -95,10 +96,10 @@ export class HtmlRenderer {
 	// `data.hName` of nodes; plugins have run, so it no longer changes.
 	readonly names: Map<number, string> | undefined;
 
-	constructor(document: Document, tagFilter: boolean) {
+	constructor(document: Document, options: LiteOptions | undefined) {
 		this.tree = document.tree;
 		this.document = document;
-		this.tagFilter = tagFilter;
+		this.tagFilter = options?.tagFilter ?? false;
 		this.names = document.tree.hNames;
 
 		// Edited definitions: pending content must resolve its references against the tree.
@@ -109,7 +110,7 @@ export class HtmlRenderer {
 		const lazy = document.lazy;
 
 		if (lazy !== undefined) {
-			this.inline = new InlineRenderer(lazy.direct, tagFilter, document.tree.budget);
+			this.inline = new InlineRenderer(lazy.direct, document.tree.budget, options);
 		}
 
 		this.notes = this.inline?.notes ?? new FootnoteRefs(() => this.document.footnotes.keys());

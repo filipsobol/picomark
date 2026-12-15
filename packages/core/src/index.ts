@@ -59,7 +59,7 @@ export function markdownToHtml(
 
 	runPlugins(document, plugins);
 
-	const html = renderTree(document, options?.tagFilter ?? false);
+	const html = renderTree(document, options);
 
 	releaseData(document.tree);
 
@@ -87,7 +87,7 @@ function parseTree(markdown: string, options: TreeOptions | undefined, decode: E
 	return document;
 }
 
-/** Options of `markdownToMarkdown`: the formatting options, plus `gfm`, `frontmatter`, `syntax` and `plugins`. */
+/** Options of `markdownToMarkdown`: the formatting options, plus `gfm`, `frontmatter`, `breaks`, `syntax` and `plugins`. */
 export type MarkdownToMarkdownOptions = MarkdownStyle & BaseOptions;
 
 export function markdownToMarkdown(
@@ -97,14 +97,12 @@ export function markdownToMarkdown(
 ): string {
 	setEntityDecoder(decode);
 
-	const gfm = options.gfm ?? true;
-	const frontmatter = options.frontmatter ?? true;
 	const settings = markdownSettings(options);
 	const document = parse(markdown, options, false);
 
 	runPlugins(document, options.plugins);
 
-	return document.tree.budget.check(renderMarkdown(document, gfm, frontmatter, settings));
+	return document.tree.budget.check(renderMarkdown(document, settings, options));
 }
 
 export function markdownToHast(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): HastRoot {

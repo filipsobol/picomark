@@ -82,7 +82,7 @@ These first-party [plugins](plugins.md) cover plugins of unified, markdown-it an
 | `remark-toc`, `mdast-util-toc`, `markdown-it-toc-done-right` | [`@picomark/plugin-toc`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-toc#readme) |
 | `@shikijs/rehype`, `rehype-pretty-code`, `rehype-highlight`, `rehype-prism-plus`, `marked-highlight` | [`@picomark/plugin-highlight`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-highlight#readme) |
 | `rehype-external-links`, `remark-external-links`, `markdown-it-link-attributes` | [`@picomark/plugin-external-links`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-external-links#readme) |
-| `remark-breaks`, `breaks: true` in markdown-it and marked | [`@picomark/plugin-breaks`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-breaks#readme) |
+| `remark-breaks`, `breaks: true` in markdown-it and marked | Built-in `breaks: true` option |
 | `remark-github-blockquote-alert`, `remark-github-alerts`, `markdown-it-github-alerts`, `@mdit/plugin-alert`, `marked-alert` | [`@picomark/plugin-alerts`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-alerts#readme) |
 | `remark-math` | [`@picomark/plugin-math`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-math#readme) |
 | `remark-directive` | [`@picomark/plugin-directives`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-directives#readme) |

@@ -177,7 +177,7 @@ const mdast = markdownToMdast('# Hello', { position: false });
 const hast = markdownToHast('# Hello');
 ```
 
-- `markdownToMdast(markdown, { gfm, frontmatter, syntax, plugins, position })` returns the mdast tree that `remark-parse` + `remark-gfm` + `remark-frontmatter` (`['yaml', 'toml']`) produces, apart from a few [differences](compatibility.md#api). Pass `position: false` to omit `position` objects (both in the returned tree and in plugin views) for faster parsing.
+- `markdownToMdast(markdown, { gfm, frontmatter, breaks, syntax, plugins, position })` returns the mdast tree that `remark-parse` + `remark-gfm` + `remark-frontmatter` (`['yaml', 'toml']`) produces, apart from a few [differences](compatibility.md#api). Pass `position: false` to omit `position` objects (both in the returned tree and in plugin views) for faster parsing.
 - `markdownToHast(markdown, options)` returns the hast tree that `remark-rehype` builds with `allowDangerousHtml: true`.
 
 ## Existing remark and rehype plugins

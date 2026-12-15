@@ -83,8 +83,8 @@ export class Tree {
 	constructor(
 		budget: Budget,
 		source: string,
-		data: Int32Array<ArrayBuffer> = new Int32Array(INITIAL_NODES * STRIDE),
 		syntax?: SyntaxHooks,
+		data: Int32Array<ArrayBuffer> = new Int32Array(INITIAL_NODES * STRIDE),
 	) {
 		this.budget = budget;
 		this.source = source;
