@@ -160,6 +160,16 @@ export const markdown = {
 
 		return (source) => markdownToHtml(source, { features: SATTERI_FEATURES }).html;
 	},
+	// md4x@0.0.30 README, "NAPI (Node.js native)": `renderToHtml(source)`, one native call. `init` loads the addon, which the
+	// first render would otherwise do, so it counts as import time, as for Sätteri. GFM, footnotes and raw HTML are always
+	// on, and so are its other extensions: its only options are `full`, `headingIds`, `heal` and `highlighter`, all off.
+	async md4x() {
+		const { init, renderToHtml } = await import('md4x');
+
+		await init();
+
+		return (source) => renderToHtml(source);
+	},
 	// markdown-exit@2.1.3 README, "Usage": one `createMarkdownExit` instance, reused.
 	async 'markdown-exit'() {
 		const { createMarkdownExit } = await import('markdown-exit');

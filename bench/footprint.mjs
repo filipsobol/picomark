@@ -9,6 +9,7 @@ import { footprintTables } from './report.mjs';
 
 const BENCH = fileURLToPath(new URL('.', import.meta.url));
 const ENTRY = join(BENCH, '__footprint_entry.js');
+const PLATFORM = `${process.platform}-${process.arch}`;
 
 const comark = (plugins) => `
 import { createMarkdownParser } from "comark/core";
@@ -74,6 +75,15 @@ const CONTENDERS = [
 		core: {
 			roots: ['satteri'],
 			entry: `import { markdownToHtml } from "satteri";\nexport const render = (source) => markdownToHtml(source).html;`,
+		},
+	},
+	{
+		// Its browser entry has the WebAssembly binary inlined, so this bundle is complete.
+		name: 'md4x',
+		wasm: true,
+		core: {
+			roots: ['md4x'],
+			entry: `import { init, renderToHtml } from "md4x";\nawait init();\nexport const render = renderToHtml;`,
 		},
 	},
 	{
@@ -348,11 +358,12 @@ async function bundle(entry, external) {
 	return { min: Buffer.byteLength(code), gzip: gzipSync(code, { level: 9 }).length };
 }
 
-const nativeBinaries = (dirs) =>
+// The addon for this platform: md4x's package has one for each platform.
+const nativeBinary = (dirs) =>
 	dirs
 		.flatMap((dir) =>
 			readdirSync(dir, { recursive: true })
-				.filter((file) => file.endsWith('.node'))
+				.filter((file) => file.endsWith('.node') && file.includes(PLATFORM) && !file.includes('musl'))
 				.map((file) => join(dir, file)),
 		)
 		.reduce((sum, file) => sum + statSync(file).size, 0);
@@ -365,7 +376,7 @@ export async function footprint() {
 	const markdown = [];
 	const html = [];
 
-	for (const { name, native, external, core, gfm = core } of CONTENDERS) {
+	for (const { name, native, wasm, external, core, gfm = core } of CONTENDERS) {
 		const coreInstall = install(core.roots);
 		const gfmInstall = install(gfm.roots);
 		const coreBundle = await bundle(core.entry, external);
@@ -374,13 +385,14 @@ export async function footprint() {
 		markdown.push({
 			name,
 			native: Boolean(native),
+			wasm: Boolean(wasm),
 			corePackages: coreInstall.packages,
 			gfmPackages: gfmInstall.packages,
 			installBytes: gfmInstall.bytes,
 			coreMin: coreBundle.min,
 			coreGzip: coreBundle.gzip,
 			gfmGzip: gfmBundle.gzip,
-			binaryBytes: native ? nativeBinaries(gfmInstall.dirs) : 0,
+			binaryBytes: native || wasm ? nativeBinary(gfmInstall.dirs) : 0,
 		});
 	}
 

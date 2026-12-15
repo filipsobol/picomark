@@ -2,7 +2,7 @@
 
 picomark is written in plain TypeScript with no native addons or WebAssembly. It aims to come close to the speed and memory use of native Rust parsers on V8 while staying small in browser bundles.
 
-See [benchmarks.md](benchmarks.md) for current numbers against Sätteri, markdown-exit, markdown-it, marked, TanStack Markdown, Comark, unified, turndown, and node-html-markdown.
+See [benchmarks.md](benchmarks.md) for current numbers against Sätteri, md4x, markdown-exit, markdown-it, marked, TanStack Markdown, Comark, unified, turndown, and node-html-markdown.
 
 ## Design tradeoffs: Node vs. browser
 

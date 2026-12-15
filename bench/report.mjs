@@ -6,7 +6,7 @@ import { suites } from './lib/contenders.mjs';
 
 const MIB = 1024;
 const PICOMARK = new Set(['picomark', 'picomark-lite', 'picomark-compat']);
-const NATIVE = new Set(['satteri']);
+const NATIVE = new Set(['satteri', 'md4x']);
 const HIGH_CV = 0.05;
 const VARIATION_NOTE = '† varied by more than 5% between runs (coefficient of variation).\n';
 // Ratios within this factor read as "level with".
@@ -40,6 +40,12 @@ const CONTENDERS = {
 		about: "unified as below, with picomark's parser (`@picomark/node/compat`) in place of remark-parse and remark-gfm",
 	},
 	satteri: { name: 'Sätteri (Rust)', package: 'satteri', about: 'Rust parser, run as a native Node.js addon' },
+	md4x: {
+		// `‡` refers to a footnote under the contenders table.
+		name: 'md4x (Zig)‡',
+		package: 'md4x',
+		about: 'Zig parser with component syntax, run as a native Node.js addon',
+	},
 	'markdown-exit': { name: 'markdown-exit', package: 'markdown-exit', about: 'TypeScript rewrite of markdown-it' },
 	'markdown-it': { name: 'markdown-it', package: 'markdown-it', about: 'pluggable parser' },
 	marked: { name: 'marked', package: 'marked', about: 'parser built for speed' },
@@ -440,12 +446,13 @@ function fixtureSections(runs, charts) {
 const kb = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
 const mb = (bytes) => `${(bytes / 1e6).toFixed(2)} MB`;
 
-// Footprint entries by package name, with TanStack Markdown's footnote mark.
-const tableName = (name) => (name === '@tanstack/markdown' ? `${name}\\*` : name);
+// Marks of the footnotes under the contenders table, by package name.
+const FOOTNOTE_MARKS = { '@tanstack/markdown': '\\*', md4x: '‡' };
+const tableName = (name) => `${name}${FOOTNOTE_MARKS[name] ?? ''}`;
 
 /** The tables of `footprint.mjs`'s results. */
 export function footprintTables({ markdown, html, both = [] }) {
-	const js = (native) => (native ? ' (JS only)' : '');
+	const note = ({ native, wasm }) => (native && ' (JS only)') || (wasm && ' (with WASM)') || '';
 
 	return [
 		table(
@@ -464,10 +471,10 @@ export function footprintTables({ markdown, html, both = [] }) {
 				row.corePackages,
 				row.gfmPackages,
 				mb(row.installBytes),
-				kb(row.coreMin) + js(row.native),
-				kb(row.coreGzip) + js(row.native),
-				kb(row.gfmGzip) + js(row.native),
-				row.native ? mb(row.binaryBytes) : 'none',
+				kb(row.coreMin) + note(row),
+				kb(row.coreGzip) + note(row),
+				kb(row.gfmGzip) + note(row),
+				row.binaryBytes ? mb(row.binaryBytes) : 'none',
 			]),
 		),
 		'',
@@ -494,12 +501,13 @@ const FOOTPRINT_LABELS = {
 	'@picomark/browser': 'picomark (browser)',
 	'@picomark/browser/lite': 'picomark lite (browser)',
 	satteri: 'Sätteri (Rust)',
+	md4x: 'md4x (Zig)‡',
 	'@tanstack/markdown': 'tanstack-markdown\\*',
 };
 
 function footprintSection({ markdown, html, both = [] }, charts) {
-	const rows = (entries, value) =>
-		entries.map((row) => ({ label: FOOTPRINT_LABELS[row.name] ?? row.name, value: value(row) }));
+	const rows = (entries, value, labels = FOOTPRINT_LABELS) =>
+		entries.map((row) => ({ label: labels[row.name] ?? row.name, value: value(row) }));
 
 	return [
 		'## Install and bundle size\n',
@@ -512,6 +520,7 @@ function footprintSection({ markdown, html, both = [] }, charts) {
 			rows(
 				markdown.filter(({ name, native }) => !native && !name.startsWith('@picomark/node')),
 				(row) => row.gfmGzip / 1000,
+				{ ...FOOTPRINT_LABELS, md4x: 'md4x (Zig, WASM)‡' },
 			),
 			false,
 		),
@@ -586,17 +595,23 @@ function contendersSection(byType, env) {
 					'\\* Supports only part of CommonMark and GFM, by design: in our tests, it rendered about half of the npm READMEs and 1 in 10 Node.js docs pages visibly differently from unified.\n',
 				]
 			: []),
+		...(contenders.has('md4x')
+			? [
+					"‡ Its extensions, such as component syntax, math and alerts, can't be turned off, and it handles some autolinks and empty table cells differently. In our tests, it rendered 30 of the 79 npm READMEs (19 of them only because it styles alerts such as `[!NOTE]`) and 36 of the 67 Node.js docs pages (all showing the backslash of `{string\\[]}`) visibly differently from unified.\n",
+				]
+			: []),
 		'These libraries optimize for different goals:',
 		'',
 		'* **unified** is a general-purpose, micro-packaged ecosystem with async plugins, custom syntax extensions, and a separate hast pipeline;',
 		'* **markdown-it**, **markdown-exit**, and **marked** support custom syntax extensions and mature plugin ecosystems (and marked ships a small ~18 kB gzipped bundle);',
 		'* **Comark** focuses on component syntax and AI streaming auto-close (disabled here for equal work);',
 		'* **Sätteri** is native Rust (faster on raw parsing and cold starts, at the cost of platform-specific binaries or WASM);',
+		'* **md4x** is native Zig, with the same trade-offs, and also writes terminal output and plain text;',
 		'* **turndown** is a tiny (4.2 kB gzipped) rule-based HTML converter whose speed benchmark runs without GFM tables or task lists.\n',
 	];
 }
 
-// The fastest library other than picomark's and Sätteri (native) by the median of `metric`, lowest first.
+// The fastest library other than picomark's and the native ones by the median of `metric`, lowest first.
 function fastestOtherJs(runs, metric) {
 	return medianRows(
 		runs.filter(({ contender }) => !PICOMARK.has(contender) && !NATIVE.has(contender)),
@@ -663,8 +678,8 @@ function summarySection(byType) {
 		}
 
 		lines.push(
-			`- **Static site build:** picomark renders ${names} in **${ms('picomark', buildTotal)}**, import included: ${compared.slice(0, -1).join(', ')} and ${compared.at(-1)}. Sätteri (Rust) takes ${ms('satteri', buildTotal)}.`,
-			`- **Long-running server:** **${ms('picomark', serverPass)}** per pass: ${fastest(serverPass).map(faster(serverPass)).join(' and ')}, ${fastestNote(fastest(serverPass))}. ${comparison}.`,
+			`- **Static site build:** picomark renders ${names} in **${ms('picomark', buildTotal)}**, import included: ${compared.slice(0, -1).join(', ')} and ${compared.at(-1)}. Of the native libraries, ${label('md4x')} takes ${ms('md4x', buildTotal)} and Sätteri (Rust) ${ms('satteri', buildTotal)}.`,
+			`- **Long-running server:** **${ms('picomark', serverPass)}** per pass: ${fastest(serverPass).map(faster(serverPass)).join(' and ')}, ${fastestNote(fastest(serverPass))}. ${comparison}, and ${label('md4x')} takes ${ms('md4x', serverPass)}.`,
 			`- **Already on unified:** swapping in only picomark's parser makes the static build ${timesSpan(ratios('unified', 'picomark-compat', buildTotal))} faster and the server ${timesSpan(ratios('unified', 'picomark-compat', serverPass))} faster, with the same HTML.`,
 		);
 	}
@@ -676,7 +691,7 @@ function summarySection(byType) {
 		const others = fastest(coldTotal);
 
 		lines.push(
-			`- **One file in a fresh process:** **${ms('picomark', coldTotal)}** for picomark, ${others.map((contender) => `${ms(contender, coldTotal)} for ${label(contender)}`).join(' and ')}, ${fastestNote(others)}, and ${ms('satteri', coldTotal)} for Sätteri (Rust).`,
+			`- **One file in a fresh process:** **${ms('picomark', coldTotal)}** for picomark, ${others.map((contender) => `${ms(contender, coldTotal)} for ${label(contender)}`).join(' and ')}, ${fastestNote(others)}, ${ms('md4x', coldTotal)} for ${label('md4x')} and ${ms('satteri', coldTotal)} for Sätteri (Rust).`,
 		);
 	}
 
@@ -719,7 +734,7 @@ function summarySection(byType) {
 		const slowest = medianFor(chat, 'picomark', (run) => run.p99Ms);
 
 		lines.push(
-			`- **Streaming chat:** re-rendering a streaming answer takes picomark ${num(medianFor(chat, 'picomark', perUpdate))} ms per update on average, against ${num(medianFor(chat, other, perUpdate))} ms for ${label(other)}, the fastest other JavaScript library, and ${num(medianFor(chat, 'satteri', perUpdate))} ms for Sätteri (Rust). Its slowest 1% of updates take ${num(slowest)} ms, ${slowest < FRAME_MS ? 'within' : 'more than'} a ${FRAME_MS} ms frame.`,
+			`- **Streaming chat:** re-rendering a streaming answer takes picomark ${num(medianFor(chat, 'picomark', perUpdate))} ms per update on average, against ${num(medianFor(chat, other, perUpdate))} ms for ${label(other)}, the fastest other JavaScript library, ${num(medianFor(chat, 'md4x', perUpdate))} ms for ${label('md4x')} and ${num(medianFor(chat, 'satteri', perUpdate))} ms for Sätteri (Rust). Its slowest 1% of updates take ${num(slowest)} ms, ${slowest < FRAME_MS ? 'within' : 'more than'} a ${FRAME_MS} ms frame.`,
 		);
 	}
 
