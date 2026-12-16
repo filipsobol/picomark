@@ -109,8 +109,11 @@ test.each(['browser/index.js', 'browser/html.js', 'browser/html-lite.js'])("%s d
 	expect(loads(entry).filter((id) => id.includes('entities'))).toStrictEqual([]);
 });
 
-test('@picomark/node loads entities', () => {
-	expect(loads('node/index.js')).toContain('entities/decode');
+test('@picomark/node loads its own table of entities', () => {
+	const modules = loads('node/index.js');
+
+	expect(modules).toContain('node/src/entities.ts');
+	expect(modules).not.toContain('entities/decode');
 });
 
 // Top-level names declared in `code`, as a bundler renders them.

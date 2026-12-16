@@ -64,7 +64,6 @@
 	},
 	"dependencies": {
 		"@picomark/core": "workspace:*",
-		"entities": "^9.0.0",
 		"parse5": "8.1.1"
 	},
 	"engines": {

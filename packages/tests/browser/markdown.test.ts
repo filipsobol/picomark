@@ -3,7 +3,8 @@ import * as browser from '@picomark/browser';
 import picomarkParse from '@picomark/browser/compat';
 import * as node from '@picomark/node';
 import { decodeEntity as decodeInBrowser } from '../../browser/src/entity.ts';
-import { decodeEntity as decodeWithEntities } from '../../node/src/entity.ts';
+import { ENTITIES } from '../../node/src/entities.ts';
+import { decodeEntity as decodeInNode } from '../../node/src/entity.ts';
 import footnotes from '../fixtures/footnotes.json' with { type: 'json' };
 import gfm from '../fixtures/gfm-spec.json' with { type: 'json' };
 import spec from '../fixtures/spec.json' with { type: 'json' };
@@ -20,8 +21,8 @@ test('@picomark/browser decodes in a page with an element named createElement', 
 	}
 });
 
-// @picomark/browser decodes named character references with the browser's HTML parser and @picomark/node with entities; the
-// rest is the same code, so their output must be the same.
+// @picomark/browser decodes named character references with the browser's HTML parser and @picomark/node with its own table;
+// the rest is the same code, so their output must be the same.
 const examples = Object.entries({ 'spec.json': spec, 'gfm-spec.json': gfm, 'footnotes.json': footnotes }).flatMap(
 	([file, list]) => list.map(({ markdown }, i) => ({ name: `${file} ${i}`, markdown })),
 );
@@ -52,15 +53,30 @@ test('@picomark/browser converts generated Markdown as @picomark/node does', () 
 });
 
 // Names the HTML parser could decode differently: without their semicolon, a known name followed by more characters,
-// other cases of known names, the longest name and names that decode to two code points.
+// other cases of known names, the longest name and names that decode to two code points. Objects have `constructor`.
 const NAMES = ['amp', 'AMP', 'Amp', 'ampx', 'not', 'notit', 'notin', 'copysr', 'semi', 'nbsp', 'lt', 'LTx', 'a1', '1'];
 
-NAMES.push('CounterClockwiseContourIntegral', 'NotNestedGreaterGreater', 'fjlig', 'ThickSpace');
+NAMES.push('CounterClockwiseContourIntegral', 'NotNestedGreaterGreater', 'fjlig', 'ThickSpace', 'constructor');
 
-test.each(NAMES)('&%s; decodes in the browser as with entities', (name) => {
+test.each(NAMES)('&%s; decodes in the browser as in Node.js', (name) => {
 	const text = `&${name};`;
 
-	expect(decodeInBrowser(text, 1, text.length - 1)).toBe(decodeWithEntities(text, 1, text.length - 1));
+	expect(decodeInBrowser(text, 1, text.length - 1)).toBe(decodeInNode(text, 1, text.length - 1));
+});
+
+test('the table of entities has the names and values of the browser', () => {
+	const entities = ENTITIES.flatMap((names, index) => {
+		const list = names ? names.split(' ') : [];
+		const letter = String.fromCharCode('A'.charCodeAt(0) + index);
+
+		return list.flatMap((name, i) => (i % 2 ? [] : [[letter + name, list[i + 1]]]));
+	});
+
+	expect(entities).toHaveLength(2125);
+
+	for (const [name, value] of entities) {
+		expect(decodeInBrowser(name, 0, name.length), name).toBe(value);
+	}
 });
 
 test('@picomark/browser/compat sets the parser of a unified processor', () => {

@@ -29,7 +29,7 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 | Package | Role | Runtime deps |
 | --- | --- | --- |
 | `@picomark/core` | All shared parsing, arena, plugin, and serialization logic. Not meant for direct use. | none |
-| `@picomark/node` | Entry points for servers and tools (`.`, `./lite`, `./html`, `./html/lite`, `./compat`) using `entities` and `parse5`. | `@picomark/core`, `entities`, `parse5` |
+| `@picomark/node` | Entry points for servers and tools (`.`, `./lite`, `./html`, `./html/lite`, `./compat`) using `parse5`. | `@picomark/core`, `parse5` |
 | `@picomark/browser` | Browser entry points (`.`, `./lite`, `./html`, `./html/lite`, `./compat`) using native DOM APIs. | `@picomark/core` |
 | `@picomark/plugin-math`, `@picomark/plugin-directives` | Extra Markdown syntax that users turn on with the `syntax` option. They use `@picomark/core/internal`, a private API described in `packages/core/src/common/syntax.ts`, so only first-party packages can add syntax. | `@picomark/core` |
 | Other `@picomark/plugin-*` | First-party plugins, one per package. They work with both `@picomark/node` and `@picomark/browser`. | `@picomark/core` |
@@ -44,7 +44,7 @@ Package READMEs use absolute URLs, as npm can't show relative links or images.
 
 Enforced by `packages/tests/node/entries.test.ts`:
 
-- Only `@picomark/node/html` and `@picomark/node/html/lite` may import `parse5`, and only `@picomark/node` may import `entities`.
+- Only `@picomark/node/html` and `@picomark/node/html/lite` may import `parse5`, and only `@picomark/node` may load the table of named character references.
 - Other entry points must never pull in `parse5` or the HTML converter.
 - `/lite` entry points must never pull in the tree arena, visitor walker, or Markdown serializer.
 - `/html/lite` entry points must never pull in the plugin runner.

@@ -307,9 +307,6 @@ importers:
       '@picomark/core':
         specifier: workspace:*
         version: link:../core
-      entities:
-        specifier: ^9.0.0
-        version: 9.0.0
       parse5:
         specifier: 8.1.1
         version: 8.1.1

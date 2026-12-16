@@ -6,7 +6,7 @@ See [benchmarks.md](benchmarks.md) for current numbers against Sätteri, md4x, m
 
 ## Design tradeoffs: Node vs. browser
 
-- **`@picomark/node`** optimizes for **speed**. It uses `entities` (fast trie-based HTML entity decoding) and `parse5` (spec-compliant HTML parsing in `/html`). It's for servers and tools.
+- **`@picomark/node`** optimizes for **speed**. It decodes named character references with its own table, built on first use, and parses HTML in `/html` with `parse5`, which follows the spec. It's for servers and tools.
 - **`@picomark/browser`** optimizes for **bundle size**. It leaves HTML parsing to the browser's `DOMParser`, and decoding named character references to a `<template>` element, so it ships with **no third-party dependencies**.
 
 ## Why it's fast
