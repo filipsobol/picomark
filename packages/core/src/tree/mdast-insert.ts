@@ -50,8 +50,10 @@ import type { Tree } from './arena.ts';
 import type { Document } from './build.ts';
 import type { Content, MdastNode } from './mdast.ts';
 
-const KINDS = new Map<string, number>(TYPES.map((type, kind) => [type, kind]));
-const ALIGN_CODES = new Map<string | null, string>(Object.entries(ALIGN).map(([code, align]) => [align, code]));
+const KINDS = /* @__PURE__ */ new Map<string, number>(/* @__PURE__ */ TYPES.map((type, kind) => [type, kind]));
+const ALIGN_CODES = /* @__PURE__ */ new Map<string | null, string>(
+	/* @__PURE__ */ Object.entries(ALIGN).map(([code, align]) => [align, code]),
+);
 
 // Content waiting to be built, with the node it goes into (0 for a root) and that node's kind.
 type Pending = { node: Content; parent: number; kind: number };

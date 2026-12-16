@@ -1,5 +1,6 @@
-import { markdownToMdast } from './index.ts';
-import type { TreeOptions } from './index.ts';
+import { markdownToMdast } from '@picomark/core';
+import { decodeEntity } from './entity.ts';
+import type { TreeOptions } from '@picomark/core';
 
 /**
  * A unified parser plugin that replaces remark-parse, remark-gfm and remark-frontmatter, so an existing pipeline can
@@ -11,5 +12,5 @@ import type { TreeOptions } from './index.ts';
  * ```
  */
 export default function picomarkParse(this: { parser?: unknown }, options?: TreeOptions): undefined {
-	this.parser = (document: string) => markdownToMdast(document, options);
+	this.parser = (document: string) => markdownToMdast(document, options, decodeEntity);
 }

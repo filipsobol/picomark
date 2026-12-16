@@ -47,8 +47,8 @@ Enforced by `packages/tests/node/entries.test.ts`:
 - Only `@picomark/node/html` and `@picomark/node/html/lite` may import `parse5`, and only `@picomark/node` may load the table of named character references.
 - Other entry points must never pull in `parse5` or the HTML converter.
 - `/lite` entry points must never pull in the tree arena, visitor walker, or Markdown serializer.
-- `/html/lite` entry points must never pull in the plugin runner.
-- Module-level code in `markdownToMarkdown`'s modules must stay side-effect free so bundlers tree-shake unused functions.
+- Bundles of `/html/lite` must never include the plugin runner or the Markdown parser, and bundles of `/compat` the HTML renderer or the Markdown serializer. Without a bundler, they do load that code: core is built into few files, as each one adds to the startup time in Node.js.
+- Module-level code in core must stay side-effect free, so bundlers can drop the unused functions of those files.
 
 ## Building and testing
 

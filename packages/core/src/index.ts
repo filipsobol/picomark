@@ -1,20 +1,19 @@
 import { markdownToHtml as liteToHtml } from './lite.ts';
 import { markdownSettings } from './markdown/options.ts';
 import { renderMarkdown } from './markdown/writer.ts';
+import { parseTree } from './mdast.ts';
 import { renderTree } from './render/tree.ts';
 import { setEntityDecoder } from './syntax/character-reference.ts';
 import { parse } from './tree/build.ts';
-import { toMdast } from './tree/mdast.ts';
 import { toHast } from './tree/to-hast.ts';
 import { runPlugins } from './tree/visit.ts';
-import type { LiteOptions, SyntaxOptions } from './lite.ts';
+import type { LiteOptions } from './lite.ts';
 import type { MarkdownStyle } from './markdown/options.ts';
+import type { BaseOptions, TreeOptions } from './mdast.ts';
 import type { EntityDecoder } from './syntax/character-reference.ts';
-import type { Document } from './tree/build.ts';
-import type { MdastRoot } from './tree/mdast.ts';
-import type { Plugin } from './tree/plugin.ts';
 import type { HastRoot } from './tree/to-hast.ts';
 
+export { markdownToMdast, type TreeOptions } from './mdast.ts';
 export { frontmatter, type Frontmatter } from './parse/frontmatter.ts';
 export type { Syntax } from './common/syntax.ts';
 export type { EntityDecoder } from './syntax/character-reference.ts';
@@ -23,20 +22,6 @@ export type { Position } from './tree/arena.ts';
 export type { Content, MdastNode, MdastRoot } from './tree/mdast.ts';
 export type { HastNode, HastRoot } from './tree/to-hast.ts';
 export type { Plugin, Context, NodeView, Visitor } from './tree/plugin.ts';
-
-type BaseOptions = SyntaxOptions & {
-	/** Plugins to run, in order. For each node, the visitors of all plugins run before the walk moves on. */
-	plugins?: Plugin[];
-};
-
-/** Options of `markdownToMdast`, `markdownToHast` and the unified parser plugin of `/compat`. */
-export type TreeOptions = BaseOptions & {
-	/**
-	 * Adds source positions to the nodes of the result and the nodes plugins see. Turn it off for more speed. Default:
-	 * `true`.
-	 */
-	position?: boolean;
-};
 
 /** Options of `markdownToHtml`. */
 export type MarkdownToHtmlOptions = BaseOptions & LiteOptions;
@@ -59,21 +44,6 @@ export function markdownToHtml(
 	runPlugins(document, plugins);
 
 	return document.tree.budget.check(renderTree(document, options));
-}
-
-export function markdownToMdast(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): MdastRoot {
-	return toMdast(parseTree(markdown, options, decode), options?.position ?? true);
-}
-
-function parseTree(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): Document {
-	setEntityDecoder(decode);
-
-	const position = options?.position ?? true;
-	const document = parse(markdown, options);
-
-	runPlugins(document, options?.plugins, position);
-
-	return document;
 }
 
 /** Options of `markdownToMarkdown`: the formatting options, plus `gfm`, `frontmatter`, `breaks`, `syntax` and `plugins`. */

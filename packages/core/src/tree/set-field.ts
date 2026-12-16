@@ -32,7 +32,7 @@ import type { Tree } from './arena.ts';
 // Nodes that render as no element of their own.
 export const NO_ELEMENT: ReadonlySet<number> = new Set([ROOT, TEXT, HTML, DEFINITION, FOOTNOTE, YAML, TOML]);
 
-const SETTABLE = new Map<string, readonly number[]>([
+const SETTABLE = /* @__PURE__ */ new Map<string, readonly number[]>([
 	['value', [TEXT, INLINE_CODE, HTML, CODE, INLINE_MATH, MATH, YAML, TOML]],
 	['url', [LINK, IMAGE, DEFINITION]],
 	['title', [LINK, IMAGE, DEFINITION]],
@@ -44,7 +44,7 @@ const SETTABLE = new Map<string, readonly number[]>([
 	['depth', [HEADING]],
 	['checked', [ITEM]],
 	['start', [LIST]],
-	['hName', TYPES.map((_, kind) => kind).filter((kind) => !NO_ELEMENT.has(kind))],
+	['hName', /* @__PURE__ */ TYPES.map((_, kind) => kind).filter((kind) => !NO_ELEMENT.has(kind))],
 ]);
 
 export function setField(tree: Tree, n: number, field: string, value: unknown): void {

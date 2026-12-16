@@ -10,6 +10,7 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 - `markdownToHtml` with plugins takes up to 10% less time, `markdownToMdast` up to 9% and `markdownToHast` up to 15%.
 - `markdownToMarkdown` takes up to 14% less time for small documents, but up to 9% more for very large ones.
 - `markdownToHtml` without plugins takes up to 19% less time for documents with Windows line endings (CRLF).
+- `@picomark/node` starts 2–3 times as fast. Importing it and converting a first short document takes 6 ms instead of 15 ms, and 4 ms instead of 12 ms with `/lite`. `/html` starts about 15% faster.
 
 ### Other changes
 

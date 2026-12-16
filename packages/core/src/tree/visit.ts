@@ -42,7 +42,7 @@ import type { Context, NodeView, Plugin, Visitor } from './plugin.ts';
 const FINISHED =
 	'picomark: node views and the context can only be used while plugins run on their own document, not after the conversion returns';
 // What a plugin can have besides its `name`: two hooks, then a visitor for each kind.
-const KEYS = (['before', 'after'] as ('before' | 'after' | NodeType)[]).concat(TYPES);
+const KEYS = /* @__PURE__ */ (['before', 'after'] as ('before' | 'after' | NodeType)[]).concat(TYPES);
 const HOOKS = 2;
 const MAX_PASSES = 100;
 // After two passes, the tree may grow by this many nodes plus this many times its size: a visitor that always replaces a
@@ -74,8 +74,12 @@ const FIELDS = [
 	'attributes',
 ];
 
+// Bundlers must be able to drop `View` from `/html/lite`, which has no plugins. So its getters are defined on first use,
+// not in a static block, and `[VIEW_ID]` is only declared, as esbuild keeps classes with computed fields.
+let viewReady = false;
+
 class View {
-	readonly [VIEW_ID]: number;
+	declare readonly [VIEW_ID]: number;
 	readonly #walk: Walk;
 	// The node's fields and `data`, so repeated reads build and copy them once.
 	#fields: MdastNode | undefined = undefined;
@@ -175,7 +179,7 @@ class View {
 		return this.#data;
 	}
 
-	static {
+	static init(): void {
 		for (const name of FIELDS) {
 			Object.defineProperty(View.prototype, name, {
 				get(this: View) {
@@ -684,6 +688,11 @@ function inTextKind(kind: number): boolean {
 
 export function runPlugins(document: Document, plugins: Plugin[] | undefined, positions = true): void {
 	if (plugins?.length) {
+		if (!viewReady) {
+			viewReady = true;
+			View.init();
+		}
+
 		new Walk(document, positions).run(plugins);
 	}
 }

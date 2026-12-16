@@ -1,4 +1,5 @@
-// Plugins and mdast live in `@picomark/core/html-mdast`, so the `/html/lite` entries never load the plugin runner.
+// Plugins and mdast live in `@picomark/core/html-mdast`, so bundles of the `/html/lite` entries don't include the plugin
+// runner.
 
 import { Budget } from './common/budget.ts';
 import { mergeSyntax } from './common/syntax.ts';

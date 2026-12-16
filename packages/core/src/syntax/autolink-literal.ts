@@ -17,11 +17,9 @@ import { alphanumeric, asciiSpace, letter } from './shared.ts';
 import type { Inline } from '../parse/inline.ts';
 
 const LITERAL_BEFORE = /[\s*_~(]/;
-const LITERAL_TRAILING = new Uint8Array(ASCII_SIZE);
-
-for (const char of '?!.,:*_~\'"') {
-	LITERAL_TRAILING[char.charCodeAt(0)] = 1;
-}
+const LITERAL_TRAILING = /* @__PURE__ */ Uint8Array.from({ length: ASCII_SIZE }, (_, code) =>
+	Number('?!.,:*_~\'"'.includes(String.fromCharCode(code))),
+);
 
 // Domains with underscores in their last two segments still link when this long, as in cmark-gfm.
 const MAX_UNDERSCORE_DOTS = 10;
