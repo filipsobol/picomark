@@ -141,16 +141,16 @@ type PhrasingRun = {
 // A thematic break check over a line: its marker so far, or -1 when it can't be one, and how many there are.
 type RuleCheck = { marker: number; count: number };
 
-const UNSAFE = [
-	/* @__PURE__ */ new Unsafe(false, false),
-	/* @__PURE__ */ new Unsafe(true, false),
-	/* @__PURE__ */ new Unsafe(false, true),
-	/* @__PURE__ */ new Unsafe(true, true),
-];
+// By options, built on first use.
+const UNSAFE: Unsafe[] = [];
 
 // The `frontmatter` option accepts yaml and toml nodes, and escapes text that would read as frontmatter.
 export function renderMarkdown(document: Document, settings: Settings, options?: SyntaxOptions): string {
-	return new MarkdownWriter(document, settings, options).write();
+	const markdown = new MarkdownWriter(document, settings, options).write();
+
+	document.tree.release();
+
+	return markdown;
 }
 
 class MarkdownWriter {
@@ -189,7 +189,7 @@ class MarkdownWriter {
 		this.#settings = settings;
 		this.#unsafe = this.#tree.syntax
 			? new Unsafe(gfm, frontmatter, this.#tree.syntax)
-			: UNSAFE[(gfm ? 1 : 0) + (frontmatter ? 2 : 0)];
+			: (UNSAFE[(gfm ? 1 : 0) + (frontmatter ? 2 : 0)] ??= new Unsafe(gfm, frontmatter));
 	}
 
 	write(): string {

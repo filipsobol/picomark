@@ -1,4 +1,5 @@
 import { FULL_STOP, HYPHEN_MINUS, LOW_LINE, PLUS_SIGN } from '../common/chars.ts';
+import { closeCount, dropDelimiters, lastOpen, slotFrom, slotKind, slotTo } from '../parse/inline-delimiters.ts';
 import { DELIMITER, OPEN, OPEN_NODE, RUN, VALUE, delimiterFlags } from '../parse/inline-scan.ts';
 import { unescapeMarkdown } from './character-reference.ts';
 import { alphanumeric, letter, matchEnd, skipRun } from './shared.ts';
@@ -47,13 +48,13 @@ function ambiguousLocal(text: string, start: number, at: number): boolean {
 }
 
 function joinsLocal(inline: Inline, text: string, slot: number): boolean {
-	switch (inline.slotKind[slot]) {
+	switch (slotKind[slot]) {
 		case RUN:
 			return true;
 		case VALUE:
 			return inline.value[slot].length === 1 && localCharacter(inline.value[slot].charCodeAt(0));
 		case DELIMITER:
-			return text.charCodeAt(inline.from[slot]) === LOW_LINE;
+			return text.charCodeAt(slotFrom[slot]) === LOW_LINE;
 		default:
 			return false;
 	}
@@ -76,8 +77,8 @@ export function parseEmailLiteral(inline: Inline, text: string, at: number, begi
 
 	while (start === edge && first > 0 && joinsLocal(inline, text, first - 1)) {
 		first--;
-		edge = inline.from[first];
-		start = inline.slotKind[first] === VALUE ? edge : localStart(text, edge, inline.to[first]);
+		edge = slotFrom[first];
+		start = slotKind[first] === VALUE ? edge : localStart(text, edge, slotTo[first]);
 	}
 
 	const run = text.charCodeAt(start) === LOW_LINE ? skipRun(text, start) : start;
@@ -89,7 +90,7 @@ export function parseEmailLiteral(inline: Inline, text: string, at: number, begi
 
 	// The email replaces the slots of its local part, except for a `_` run that may open emphasis.
 	inline.slots = first;
-	inline.delimiters.drop(first);
+	dropDelimiters(first);
 
 	if (run > start && inline.delimiterRun(text, edge, start, run, LOW_LINE)) {
 		edge = start = run;
@@ -123,7 +124,7 @@ function addEmail(inline: Inline, text: string, edge: number, localPart: number,
 // Once emphasis is paired, settles the emails next to a `_` run: an unpaired run before one is part of it, and one after
 // it makes it text.
 export function resolveEmailLiterals(inline: Inline, text: string): void {
-	const { from, to, value, slotKind, lastOpen, closeCount } = inline;
+	const { value } = inline;
 
 	for (const open of inline.emails) {
 		const before = open - 1;
@@ -134,11 +135,15 @@ export function resolveEmailLiterals(inline: Inline, text: string): void {
 			continue;
 		}
 
-		if (text.charCodeAt(to[open]) === LOW_LINE && closeCount[after] === 0) {
+		if (text.charCodeAt(slotTo[open]) === LOW_LINE && closeCount[after] === 0) {
 			inline.unlink(open);
-		} else if (text.charCodeAt(from[open] - 1) === LOW_LINE && lastOpen[before] === 0 && closeCount[before] === 0) {
-			from[open] = from[open + 1] = to[before] = from[before];
-			value[open + 1] = unescapeMarkdown(text.slice(from[open], to[open]));
+		} else if (
+			text.charCodeAt(slotFrom[open] - 1) === LOW_LINE &&
+			lastOpen[before] === 0 &&
+			closeCount[before] === 0
+		) {
+			slotFrom[open] = slotFrom[open + 1] = slotTo[before] = slotFrom[before];
+			value[open + 1] = unescapeMarkdown(text.slice(slotFrom[open], slotTo[open]));
 			value[open] = 'mailto:' + value[open + 1];
 		}
 	}

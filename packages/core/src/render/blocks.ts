@@ -23,6 +23,7 @@ import { renderHtmlBlock } from '../syntax/raw-html.ts';
 import { renderTable } from '../syntax/table.ts';
 import { TASK_ITEM_CLASS, taskInput } from '../syntax/task-list.ts';
 import type { Block, BlockData } from '../parse/block-data.ts';
+import type { Blocks } from '../parse/block.ts';
 import type { InlineRenderer } from './inline.ts';
 
 // Separate from `Blocks`, so that entries without HTML output don't load it.
@@ -162,4 +163,26 @@ function rendered(data: BlockData, block: Block, end: Block): Block {
 	}
 
 	return sibling;
+}
+
+export function renderFootnotes(blocks: Blocks, inline: InlineRenderer): string {
+	const data = blocks.data;
+
+	return inline.notes.section(
+		(key) => {
+			const block = blocks.footnotes.get(key)!;
+
+			return renderBlocks(data, inline, data.next(block), data.end(block));
+		},
+		(key) => {
+			let last = data.last(blocks.footnotes.get(key)!);
+
+			while (last !== 0 && definitionKind(data.kind(last))) {
+				last = data.prev(last);
+			}
+
+			return last !== 0 && data.kind(last) === PARAGRAPH;
+		},
+		inline.budget,
+	);
 }

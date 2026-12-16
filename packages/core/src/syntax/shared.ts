@@ -74,20 +74,13 @@ export function asciiSpace(code: number): boolean {
 
 // Like trim-lines: spaces and tabs around line endings go.
 export function trimLines(value: string): string {
-	const parts = value.split(/(\r\n|\r|\n)/);
-	const last = parts.length - 1;
+	// Most text is one line, and this test is much faster than the search below.
+	if (!/[\r\n]/.test(value)) {
+		return value;
+	}
 
-	return parts
-		.map((part, i) => {
-			if (i % 2) {
-				return part;
-			}
-
-			const start = i === 0 ? 0 : skipSpace(part, 0);
-
-			return part.slice(start, i === last ? part.length : trimEnd(part, start, part.length));
-		})
-		.join('');
+	// The lookbehind keeps it linear: only the start of a run is tried.
+	return value.replaceAll(/(?<=[\r\n])[ \t]+|(?<![ \t])[ \t]+(?=[\r\n])/g, '');
 }
 
 export function letter(code: number): boolean {

@@ -33,7 +33,7 @@ export const TYPES = [
 	'containerDirective',
 ] as const;
 export type NodeType = (typeof TYPES)[number];
-// Numeric kinds, the index of each type in `TYPES`. `TEXT` to `INLINE_MATH` stay contiguous for `phrasingKind`.
+// Numeric kinds, the index of each type in `TYPES`. The predicates below rely on their order.
 export const ROOT = 0;
 export const QUOTE = 1;
 export const LIST = 2;
@@ -73,41 +73,20 @@ export function phrasingKind(kind: number): boolean {
 	return kind >= TEXT && kind <= INLINE_MATH;
 }
 
-// Kind predicates as bits, so hot walks test a kind with one lookup instead of a chain of comparisons.
-const PARENT_BIT = 1;
-const CONTAINER_BIT = 2;
-const ATTENTION_BIT = 4;
 // An image's description is its `alt`, not children.
-const LEAVES = [
-	TEXT,
-	INLINE_CODE,
-	HTML,
-	CODE,
-	RULE,
-	BREAK,
-	IMAGE,
-	IMAGE_REF,
-	DEFINITION,
-	FOOTNOTE_REF,
-	INLINE_MATH,
-	YAML,
-	TOML,
-	MATH,
-];
-const KIND_BITS = Uint8Array.from(
-	{ length: FENCE + 1 },
-	(_, kind) =>
-		(LEAVES.includes(kind) ? 0 : PARENT_BIT) |
-		([QUOTE, LIST, ITEM, FOOTNOTE, DIRECTIVE].includes(kind) ? CONTAINER_BIT : 0) |
-		([EMPHASIS, STRONG, DELETE].includes(kind) ? ATTENTION_BIT : 0),
-);
-
 export function hasChildren(kind: number): boolean {
-	return (KIND_BITS[kind] & PARENT_BIT) !== 0;
+	return (
+		kind <= HEADING ||
+		(kind >= TABLE && kind <= FOOTNOTE) ||
+		attentionKind(kind) ||
+		kind === LINK ||
+		kind === LINK_REF ||
+		kind === DIRECTIVE
+	);
 }
 
 export function containerKind(kind: number): boolean {
-	return (KIND_BITS[kind] & CONTAINER_BIT) !== 0;
+	return (kind >= QUOTE && kind <= ITEM) || kind === FOOTNOTE || kind === DIRECTIVE;
 }
 
 // Kinds that only the `syntax` option makes.
@@ -120,7 +99,7 @@ export function definitionKind(kind: number): boolean {
 }
 
 export function attentionKind(kind: number): boolean {
-	return (KIND_BITS[kind] & ATTENTION_BIT) !== 0;
+	return kind >= EMPHASIS && kind <= DELETE;
 }
 
 // Text: needs no HTML escaping. A bit apart from the per-kind flags below.

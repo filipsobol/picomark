@@ -1,5 +1,15 @@
 import { EMPHASIS, INLINE_CODE, IMAGE, BREAK, HTML, INLINE_MATH } from '../common/kinds.ts';
-import { trimShared } from '../parse/inline-delimiters.ts';
+import {
+	closeCount,
+	lastOpen,
+	matchKind,
+	matchOlder,
+	nodeKind,
+	slotFrom,
+	slotKind,
+	slotTo,
+	trimShared,
+} from '../parse/inline-delimiters.ts';
 import { CLOSE_NODE, DELIMITER, LEAF, OPEN_NODE, RUN, VALUE } from '../parse/inline-scan.ts';
 import { renderCodeSpan } from '../syntax/code-span.ts';
 import { FootnoteRefs, renderFootnoteReference } from '../syntax/footnote.ts';
@@ -41,10 +51,9 @@ export class InlineRenderer {
 
 		inline.collect(text);
 
-		const { slotKind, from, to, value, nodeKind, closeCount, lastOpen, matchKind, matchOlder } = inline;
+		const { value } = inline;
 		const nodes = this.nodes;
 		const kinds = this.kinds;
-		const delimiters = inline.delimiters;
 		// Inside image descriptions, which render as plain text.
 		let alt = 0;
 		let html = before;
@@ -58,21 +67,14 @@ export class InlineRenderer {
 				}
 			}
 
-			const start = from[slot];
-
 			switch (slotKind[slot]) {
 				case RUN:
-					html += text.slice(start, to[slot]);
+				case DELIMITER:
+					html += text.slice(slotFrom[slot], slotTo[slot]);
 					break;
 				case VALUE:
 					html += escapeHtml(value[slot]);
 					break;
-				case DELIMITER: {
-					const id = inline.delimiterOf[slot];
-
-					html += text.slice(start + delimiters.closeUsed[id], to[slot] - delimiters.openUsed[id]);
-					break;
-				}
 				case LEAF:
 					html += this.leaf(nodeKind[slot], value[slot], alt);
 					break;
@@ -137,7 +139,7 @@ export class InlineRenderer {
 		const inline = this.inline;
 		const url = urlHtml(inline.value[slot]);
 
-		return inline.nodeKind[slot] === IMAGE
+		return nodeKind[slot] === IMAGE
 			? '<img src="' + url + '" alt="'
 			: '<a href="' + url + '"' + titleAttribute(inline.extra[slot]) + '>';
 	}

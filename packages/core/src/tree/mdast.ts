@@ -261,10 +261,22 @@ export function mdastData(tree: Tree, n: number): MdastNode['data'] {
 		: (syntax ?? set);
 }
 
+export function toMdast({ tree, root }: Document, position: boolean): MdastRoot {
+	const result = toMdastNode(tree, root, position) as MdastRoot;
+
+	tree.release();
+
+	return result;
+}
+
 export function toMdastNode(tree: Tree, root: number, position: boolean): MdastNode {
 	const convert = (n: number): MdastNode => {
 		const kind = tree.kind(n);
-		const node: MdastNode = { type: TYPES[kind] };
+		// V8 gives `{}` room for four fields, and other literals only for the ones they have.
+		const node = {} as MdastNode;
+
+		node.type = TYPES[kind];
+
 		const at = position ? positionOf(tree, n) : undefined;
 
 		fields(tree, n, node);
@@ -295,16 +307,17 @@ export function toMdastNode(tree: Tree, root: number, position: boolean): MdastN
 
 	const ids = [root];
 	const parents = [result];
+	const children: MdastNode[] = [];
 
 	while (ids.length !== 0) {
 		const n = ids.pop()!;
 		const parent = parents.pop()!;
-		const children: MdastNode[] = [];
+		let count = 0;
 
 		for (let c = tree.first(n); c; c = tree.next(c)) {
 			const node = convert(c);
 
-			children.push(node);
+			children[count++] = node;
 
 			if (node.children) {
 				ids.push(c);
@@ -313,7 +326,7 @@ export function toMdastNode(tree: Tree, root: number, position: boolean): MdastN
 		}
 
 		// A copy of their exact size, as pushing leaves most arrays with 17 slots.
-		parent.children = children.slice();
+		parent.children = children.slice(0, count);
 	}
 
 	return result;

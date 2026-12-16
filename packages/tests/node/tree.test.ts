@@ -5,8 +5,10 @@ import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { describe, expect, test } from 'vitest';
 import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
+import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import * as arena from '../../core/src/tree/arena.ts';
 import { parse } from '../../core/src/tree/build.ts';
+import { toMdast } from '../../core/src/tree/mdast.ts';
 import { examples, fixtures, noop, plain, renderBoth } from './helpers.ts';
 import type { Content, Context, HastNode, MdastNode, NodeView, Plugin, Visitor } from '@picomark/node';
 
@@ -181,6 +183,19 @@ test('the plugin path renders the same HTML as the direct path', () => {
 	}
 });
 
+// Only sources without `\r` take the fast paths of the block parser.
+test("line endings don't change trees, positions or HTML", () => {
+	for (const { name, markdown } of inputs) {
+		const lf = markdown.replaceAll(/\r\n?/g, '\n');
+		const html = markdownToHtml(lf);
+
+		// `\r` keeps the offsets, unlike `\r\n`.
+		expect(markdownToMdast(lf.replaceAll('\n', '\r')), name).toStrictEqual(markdownToMdast(lf));
+		expect(markdownToHtml(lf.replaceAll('\n', '\r\n')), name).toBe(html);
+		expect(markdownToHtml(lf.replaceAll('\n', '\r\n'), { plugins: [noop] }), name).toBe(html);
+	}
+});
+
 test("plugins without inline visitors render the same HTML, building inline nodes only where they're read", () => {
 	let count = 0;
 	const blocks: Plugin = { name: 'blocks', paragraph() {}, heading() {} };
@@ -198,7 +213,7 @@ test("plugins without inline visitors render the same HTML, building inline node
 		},
 	};
 	// `markdownToHtml` with plugins parses like this: paragraphs start unbuilt.
-	const { tree } = parse('a *b*', undefined, false, true);
+	const { tree } = parse('a *b*', undefined, true);
 
 	expect(tree.kind(2)).toBe(arena.PARAGRAPH);
 	expect(tree.pending(2)).not.toBe(0);
@@ -274,6 +289,59 @@ test('a visitor can call markdownToHtml with plugins without affecting its own d
 			'<h1 title="&lt;p&gt;&lt;em&gt;x&lt;/em&gt; y&lt;/p&gt;\n&lt;p&gt;z&lt;/p&gt;\n">a <em>b</em></h1>\n<p>c <code>d</code></p>\n',
 		);
 	}
+});
+
+// Every conversion through a tree leaves its node storage for the next one, which a nested or failed one must not break.
+test.each<[string, (markdown: string, options?: { plugins: Plugin[] }) => unknown]>([
+	['markdownToHtml', markdownToHtml],
+	['markdownToMdast', markdownToMdast],
+	['markdownToHast', markdownToHast],
+	['markdownToMarkdown', markdownToMarkdown],
+	['htmlToMarkdown', (_, options) => htmlToMarkdown('<h1>a <em>b</em></h1><p>c <code>d</code></p>', options)],
+	['htmlToMdast', (_, options) => htmlToMdast('<h1>a <em>b</em></h1><p>c <code>d</code></p>', options)],
+])('a visitor can call every conversion during %s, also before it throws', (_, convert) => {
+	const markdown = '# a *b*\n\nc `d`\n';
+	const others = () => [
+		markdownToMdast('1. x\n\n| y |\n| - |\n'),
+		markdownToHast('1. x\n\n| y |\n| - |\n'),
+		markdownToMarkdown('1. x\n\n| y |\n| - |\n'),
+		htmlToMarkdown('<ul><li>x</ul>'),
+		htmlToMdast('<ul><li>x</ul>'),
+		// Last, as shared storage would otherwise send the walk around this call into an endless loop.
+		markdownToHtml('> *x*\n\n- y\n', { plugins: [noop] }),
+	];
+	const expected = convert(markdown, { plugins: [noop] });
+	const expectedOthers = others();
+	const nested = edit('heading', () => expect(others()).toStrictEqual(expectedOthers));
+	const failing = edit('heading', () => {
+		others();
+
+		throw new Error('stop');
+	});
+
+	for (let i = 0; i < 2; i++) {
+		expect(convert(markdown, { plugins: [nested] })).toStrictEqual(expected);
+		expect(() => convert(markdown, { plugins: [failing] })).toThrow('stop');
+		expect(others()).toStrictEqual(expectedOthers);
+	}
+});
+
+test("a tree that's used after its release can't change the next document", () => {
+	const { tree, root } = parse('a *b*\n', undefined);
+	const n = tree.first(root);
+
+	tree.release();
+	tree.release();
+
+	const next = parse('a *b*\n', undefined);
+	const expected = toMdast(parse('a *b*\n', undefined), true);
+
+	tree.setFlags(n, -1);
+	tree.append(root, tree.makeNode(arena.RULE));
+	tree.unlink(n);
+
+	expect(tree.following(n, root, true)).toBe(0);
+	expect(toMdast(next, true)).toStrictEqual(expected);
 });
 
 test('a visitor can call the plugin-free functions, also before it throws', () => {
@@ -367,9 +435,15 @@ test.each<[Type, string, string]>([
 	expect(JSON.stringify(markdownToHast(markdown, { plugins }))).toContain('"tagName":"x-y"');
 });
 
+test('ctx.set names no fields for a node that has none', () => {
+	expect(() => markdownToHtml('a', { plugins: [set('root', 'value', 'b')] })).toThrow(
+		"picomark: `value` can't be set on a root node. Replace the node for other changes.",
+	);
+});
+
 test('ctx.set rejects hName for nodes without an element and for invalid tag names', () => {
 	expect(() => markdownToHtml('a', { plugins: [set('text', 'hName', 'b')] })).toThrow(
-		"`hName` can't be set on a text node",
+		"picomark: `hName` can't be set on a text node, only `value`. Replace the node for other changes.",
 	);
 	expect(() => markdownToHtml('a', { plugins: [set('paragraph', 'hName', 'b onclick=x')] })).toThrow(
 		'must be an HTML tag name',
@@ -475,6 +549,20 @@ describe('ctx.definition', () => {
 
 		expect(found).toStrictEqual(['/2', '/x', '/y']);
 		expect(urls('[a]\n\n[a]: /1', (root, ctx) => ctx.remove(root.children[1]))).toStrictEqual([undefined]);
+	});
+
+	test('a lookup after removing the definition updates content that no plugin read', () => {
+		const plugin: Plugin = {
+			name: 'late',
+			after(root, ctx) {
+				const [reference] = ctx.descendants(root, 'linkReference');
+
+				ctx.remove(root.children[2]);
+				expect(ctx.definition(reference)).toBeNull();
+			},
+		};
+
+		expect(markdownToHtml('[a]\n\n[a] x\n\n[a]: /u', { plugins: [plugin] })).toBe('<p>a</p>\n<p>a x</p>\n');
 	});
 
 	test('the HTML has edits from before and after a lookup', () => {

@@ -79,7 +79,11 @@ export function toHast(document: Document, positions: boolean): HastRoot {
 		indexDefinitions(document);
 	}
 
-	return new HastBuilder(document, positions).run();
+	const result = new HastBuilder(document, positions).run();
+
+	document.tree.release();
+
+	return result;
 }
 
 class HastBuilder {
@@ -199,7 +203,9 @@ class HastBuilder {
 	}
 
 	#element(n: number, tagName: string, properties: Record<string, unknown>, children: HastNode[]): HastNode {
-		return this.#finish(n, element(tagName, properties, children));
+		const position = this.#positions ? positionOf(this.#tree, n) : undefined;
+
+		return applyData(mdastData(this.#tree, n), element(tagName, properties, children, position));
 	}
 
 	#handle({ n, results }: Frame, outer: Frame | undefined): Result {
@@ -603,8 +609,19 @@ class HastBuilder {
 	}
 }
 
-function element(tagName: string, properties: Record<string, unknown>, children: HastNode[]): HastNode {
-	return { type: 'element', tagName, properties, children };
+function element(
+	tagName: string,
+	properties: Record<string, unknown>,
+	content: HastNode[],
+	position?: Position,
+): HastNode {
+	// A copy of their exact size, as pushing leaves most arrays with 17 slots.
+	const children = content.slice();
+
+	// Literals with all the fields, as adding one later takes more memory.
+	return position
+		? { type: 'element', tagName, properties, children, position }
+		: { type: 'element', tagName, properties, children };
 }
 
 function add(results: HastNode[], result: HastNode | HastNode[]): void {

@@ -45,7 +45,7 @@ import {
 	NO_ALT,
 	TYPES,
 } from '../tree/arena.ts';
-import { buildPending, renderPending } from '../tree/build.ts';
+import { renderPending } from '../tree/build.ts';
 import { indexDefinitions } from '../tree/mdast.ts';
 import { CLOSE_TAGS, InlineRenderer, OPEN_TAGS } from './inline.ts';
 import type { AttributeValue } from '../common/attributes.ts';
@@ -80,7 +80,12 @@ const VOID_ELEMENTS = new Set([
 
 // Renders a tree to the same HTML as the direct path renders from the parser.
 export function renderTree(document: Document, options: LiteOptions | undefined): string {
-	return new HtmlRenderer(document, options).render();
+	const html = new HtmlRenderer(document, options).render();
+
+	document.tree.release();
+	document.lazy?.blocks.release();
+
+	return html;
 }
 
 export class HtmlRenderer {
@@ -104,13 +109,13 @@ export class HtmlRenderer {
 
 		// Edited definitions: pending content must resolve its references against the tree.
 		if (document.stale) {
-			buildPending(document, document.root);
+			document.lazy?.build(document.root);
 		}
 
 		const lazy = document.lazy;
 
 		if (lazy !== undefined) {
-			this.#inline = new InlineRenderer(lazy.direct, document.tree.budget, options);
+			this.#inline = new InlineRenderer(lazy.inline.direct(), document.tree.budget, options);
 		}
 
 		this.notes = this.#inline?.notes ?? new FootnoteRefs(() => this.document.footnotes.keys());

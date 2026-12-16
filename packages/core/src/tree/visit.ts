@@ -20,7 +20,6 @@ import {
 	looseList,
 	positionOf,
 } from './arena.ts';
-import { buildPending } from './build.ts';
 import { fromMdast, setAttribute } from './mdast-insert.ts';
 import {
 	VIEW_ID,
@@ -35,7 +34,6 @@ import {
 } from './mdast.ts';
 import { NO_ELEMENT, setField } from './set-field.ts';
 import { childrenWeight, fieldsWeight, weight } from './weight.ts';
-import type { AttributeValue } from '../common/attributes.ts';
 import type { NodeType, Position, Tree } from './arena.ts';
 import type { Document } from './build.ts';
 import type { Content, MdastNode } from './mdast.ts';
@@ -43,6 +41,9 @@ import type { Context, NodeView, Plugin, Visitor } from './plugin.ts';
 
 const FINISHED =
 	'picomark: node views and the context can only be used while plugins run on their own document, not after the conversion returns';
+// What a plugin can have besides its `name`: two hooks, then a visitor for each kind.
+const KEYS = (['before', 'after'] as ('before' | 'after' | NodeType)[]).concat(TYPES);
+const HOOKS = 2;
 const MAX_PASSES = 100;
 // After two passes, the tree may grow by this many nodes plus this many times its size: a visitor that always replaces a
 // node with two of its type would run out of memory long before the last pass.
@@ -250,19 +251,82 @@ class Walk {
 		this.#readsLeft = BASE_READS + READS_PER_CHARACTER * document.tree.budget.size;
 		this.#context = {
 			source: document.tree.source,
-			parent: (node) => this.parent(node),
+			parent: (node) => {
+				const n = this.check(node);
+
+				return n === this.#document.root ? null : (this.view(this.tree.parent(n)) as unknown as NodeView);
+			},
 			descendants: (node, type) => this.descendants(node, type),
 			definition: (reference) => this.definition(reference),
-			textContent: (node) => this.textContent(node),
-			replace: (node, content) => this.replace(node, content),
-			remove: (node) => this.remove(node),
-			insertBefore: (node, content) => this.insertBefore(node, content),
-			insertAfter: (node, content) => this.insertAfter(node, content),
-			prepend: (node, content) => this.prepend(node, content),
-			append: (node, content) => this.append(node, content),
-			set: (node, field, value) => this.set(node, field, value),
-			setAttribute: (node, name, value) => this.setAttribute(node, name, value),
-			getAttribute: (node, name) => this.getAttribute(node, name),
+			textContent: (node) => textContent(this.tree, this.expand(this.check(node))),
+			replace: (node, content) => {
+				const n = this.#target(node, 'replace');
+				const tree = this.tree;
+
+				this.#place(tree.parent(n), tree.prev(n), n, content);
+				this.#unlink(n);
+			},
+			remove: (node) => {
+				this.#unlink(this.#target(node, 'remove'));
+			},
+			insertBefore: (node, content) => {
+				const n = this.#target(node, 'insert before');
+				const tree = this.tree;
+
+				this.#place(tree.parent(n), tree.prev(n), n, content);
+			},
+			insertAfter: (node, content) => {
+				const n = this.#target(node, 'insert after');
+				const tree = this.tree;
+
+				this.#place(tree.parent(n), n, tree.next(n), content);
+			},
+			prepend: (node, content) => {
+				const n = this.#container(node);
+
+				this.#place(n, 0, this.tree.first(n), content);
+			},
+			append: (node, content) => {
+				const n = this.#container(node);
+
+				this.#place(n, this.tree.last(n), 0, content);
+			},
+			set: (node, field, value) => {
+				const n = this.check(node);
+				const kind = this.tree.kind(n);
+
+				// Only what the edit can change, as the rest of the node can be long. `alt` is in children.
+				const measure = field === 'alt' ? childrenWeight : fieldsWeight;
+				const before = measure(this.#document, n);
+
+				setField(this.tree, n, field, value);
+				this.#added += measure(this.#document, n) - before;
+				View.update(node as unknown as View, field, value);
+
+				// Pending content renders with the parsed definitions. The definition maps stay right, as labels can't change.
+				if (kind === DEFINITION && this.#document.lazy !== undefined) {
+					this.#document.stale = true;
+				}
+			},
+			setAttribute: (node, name, value) => {
+				const n = this.check(node);
+				const kind = this.tree.kind(n);
+
+				if (NO_ELEMENT.has(kind)) {
+					throw new TypeError(
+						`picomark: ${article(TYPES[kind])} node has no element to set attribute ${describe(name)} on`,
+					);
+				}
+
+				this.#added += setAttribute(this.tree, n, name, value);
+				View.forgetData(node as unknown as View);
+			},
+			getAttribute: (node, name) => {
+				const n = this.check(node);
+				const html = attributeName(name);
+
+				return this.tree.attributes?.get(n)?.get(html);
+			},
 		};
 	}
 
@@ -275,7 +339,7 @@ class Walk {
 
 		// Visitors of inline nodes need them all.
 		if (this.#handlers.some((list, kind) => list !== undefined && inTextKind(kind))) {
-			buildPending(this.#document, this.#document.root);
+			this.#document.lazy?.build(this.#document.root);
 		}
 
 		try {
@@ -309,7 +373,7 @@ class Walk {
 		}
 
 		for (const key of Object.keys(plugin)) {
-			if (key !== 'name' && key !== 'before' && key !== 'after' && !TYPES.includes(key as NodeType)) {
+			if (key !== 'name' && !KEYS.includes(key as NodeType)) {
 				throw new TypeError(
 					`picomark: plugin ${plugin.name} has an unknown key ${describe(key)}; keys must be \`name\`, \`before\`, \`after\` or mdast node types`,
 				);
@@ -317,7 +381,8 @@ class Walk {
 		}
 
 		// Property reads rather than own keys, so that methods of class instances count.
-		for (const key of ['before', 'after', ...TYPES] as const) {
+		for (let i = 0; i < KEYS.length; i++) {
+			const key = KEYS[i];
 			const visit = plugin[key];
 
 			if (visit === undefined) {
@@ -330,8 +395,12 @@ class Walk {
 				);
 			}
 
-			if (key !== 'before' && key !== 'after') {
-				(this.#handlers[TYPES.indexOf(key)] ??= []).push({ plugin, visit: visit as Visitor });
+			const handler = { plugin, visit: visit as Visitor };
+			const kind = i - HOOKS;
+
+			// An array literal, as pushing to an empty array makes room for 17.
+			if (kind >= 0 && !this.#handlers[kind]?.push(handler)) {
+				this.#handlers[kind] = [handler];
 			}
 		}
 	}
@@ -426,7 +495,7 @@ class Walk {
 			this.read(1 + (this.tree.value(node).length >> 8));
 		}
 
-		buildPending(this.#document, n);
+		this.#document.lazy?.build(n);
 
 		return n;
 	}
@@ -467,12 +536,6 @@ class Walk {
 		return n;
 	}
 
-	parent(node: NodeView): NodeView | null {
-		const n = this.check(node);
-
-		return n === this.#document.root ? null : (this.view(this.tree.parent(n)) as unknown as NodeView);
-	}
-
 	descendants<T extends NodeType>(node: NodeView, type: T | undefined): IterableIterator<NodeView<T>> {
 		const root = this.check(node);
 		const tree = this.tree;
@@ -499,11 +562,11 @@ class Walk {
 			}
 		}
 
-		return this.alive(found) as IterableIterator<NodeView<T>>;
+		return this.#alive(found) as IterableIterator<NodeView<T>>;
 	}
 
 	// A generator, so that nodes removed after the call are skipped.
-	private *alive(nodes: number[]): Generator<NodeView> {
+	*#alive(nodes: number[]): Generator<NodeView> {
 		for (const n of nodes) {
 			if (this.#done) {
 				throw new Error(FINISHED);
@@ -527,55 +590,13 @@ class Walk {
 
 		if (document.stale) {
 			// Pending content would render with the parsed definitions, and this clears `stale`.
-			buildPending(document, document.root);
+			document.lazy?.build(document.root);
 			this.read(indexDefinitions(document));
 		}
 
 		const definition = document.definitions.get(normalizeLabel(tree.label(n)!));
 
 		return definition === undefined ? null : (this.view(definition) as unknown as NodeView<'definition'>);
-	}
-
-	textContent(node: NodeView): string {
-		return textContent(this.tree, this.expand(this.check(node)));
-	}
-
-	replace(node: NodeView, content: Content | readonly Content[]): void {
-		const n = this.#target(node, 'replace');
-		const tree = this.tree;
-
-		this.#place(tree.parent(n), tree.prev(n), n, content);
-		this.#unlink(n);
-	}
-
-	remove(node: NodeView): void {
-		this.#unlink(this.#target(node, 'remove'));
-	}
-
-	insertBefore(node: NodeView, content: Content | readonly Content[]): void {
-		const n = this.#target(node, 'insert before');
-		const tree = this.tree;
-
-		this.#place(tree.parent(n), tree.prev(n), n, content);
-	}
-
-	insertAfter(node: NodeView, content: Content | readonly Content[]): void {
-		const n = this.#target(node, 'insert after');
-		const tree = this.tree;
-
-		this.#place(tree.parent(n), n, tree.next(n), content);
-	}
-
-	prepend(node: NodeView, content: Content | readonly Content[]): void {
-		const n = this.#container(node);
-
-		this.#place(n, 0, this.tree.first(n), content);
-	}
-
-	append(node: NodeView, content: Content | readonly Content[]): void {
-		const n = this.#container(node);
-
-		this.#place(n, this.tree.last(n), 0, content);
 	}
 
 	#container(node: NodeView): number {
@@ -587,45 +608,6 @@ class Walk {
 		}
 
 		return this.tree.pending(n) ? this.expand(n) : n;
-	}
-
-	set(node: NodeView, field: string, value: unknown): void {
-		const n = this.check(node);
-		const kind = this.tree.kind(n);
-
-		// Only what the edit can change, as the rest of the node can be long. `alt` is in children.
-		const measure = field === 'alt' ? childrenWeight : fieldsWeight;
-		const before = measure(this.#document, n);
-
-		setField(this.tree, n, field, value);
-		this.#added += measure(this.#document, n) - before;
-		View.update(node as unknown as View, field, value);
-
-		// Pending content renders with the parsed definitions. The definition maps stay right, as labels can't change.
-		if (kind === DEFINITION && this.#document.lazy !== undefined) {
-			this.#document.stale = true;
-		}
-	}
-
-	setAttribute(node: NodeView, name: string, value: AttributeValue | null): void {
-		const n = this.check(node);
-		const kind = this.tree.kind(n);
-
-		if (NO_ELEMENT.has(kind)) {
-			throw new TypeError(
-				`picomark: ${article(TYPES[kind])} node has no element to set attribute ${describe(name)} on`,
-			);
-		}
-
-		this.#added += setAttribute(this.tree, n, name, value);
-		View.forgetData(node as unknown as View);
-	}
-
-	getAttribute(node: NodeView, name: string): AttributeValue | undefined {
-		const n = this.check(node);
-		const html = attributeName(name);
-
-		return this.tree.attributes?.get(n)?.get(html);
 	}
 
 	#build(content: Content | readonly Content[], parentKind: number): number[] {

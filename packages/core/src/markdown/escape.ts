@@ -1,21 +1,10 @@
 // Derived from mdast-util-to-markdown and mdast-util-gfm-table (MIT, © Titus Wormer); see LICENSE.
 // Escaping for Markdown output: mdast-util-to-markdown's `unsafe` patterns and `safe`, plus the patterns of
 // mdast-util-gfm and mdast-util-frontmatter. Patterns are data that each scope compiles into regexes.
-import {
-	ASCII_SIZE,
-	ASTERISK,
-	CARRIAGE_RETURN,
-	LAST_BMP_CODE_POINT,
-	LINE_FEED,
-	LOW_LINE,
-	REVERSE_SOLIDUS,
-	SPACE,
-	TAB,
-	TILDE,
-} from '../common/chars.ts';
+import { ASTERISK, LAST_BMP_CODE_POINT, LOW_LINE, REVERSE_SOLIDUS, TILDE } from '../common/chars.ts';
 import { DIRECTIVE, INLINE_MATH } from '../common/kinds.ts';
 import { codePointBefore, punctuation } from '../parse/inline-scan.ts';
-import { digit, isLineEnding, isPunctuation, whitespace } from '../syntax/shared.ts';
+import { isLineEnding, isPunctuation, whitespace } from '../syntax/shared.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
 
 // Constructs, as mdast-util-to-markdown names them on its stack. Bits of a mask of the active ones, so checking for one
@@ -103,20 +92,9 @@ const GFM = [
 const DIRECTIVES = [pattern(':', { atBreak: true, after: '::' }), pattern(']', { inside: DIRECTIVE_LABEL })];
 const FRONTMATTER = [pattern('-', { atBreak: true, after: '-' }), pattern('+', { atBreak: true, after: '\\+' })];
 
-// Kinds of ASCII characters in a scope, by their patterns: one that always matches, one that needs certain characters
-// around it, one at a break (after a line ending and spaces, tabs or digits), right after or right before a line ending.
-const FREE = 1;
-const CONDITIONAL = 2;
-const BREAK = 4;
-const AFTER_EOL = 8;
-const BEFORE_EOL = 16;
-
-// The most characters before a match that a pattern looks at, for `[Ww]{3}`.
-const MAX_LOOKBEHIND = 3;
-
-// The patterns in scope for one mask of active constructs: a regex that finds the next match of any of them, one that
-// tests for a match at `lastIndex`, and the kinds of their characters.
-type Scope = { any: RegExp; at: RegExp; kinds: Uint8Array };
+// The patterns in scope for one mask of active constructs: a regex that finds the next match of any of them, and two that
+// together match any text that `any` could match in, and few others. `start` is for text right after a line ending.
+type Scope = { any: RegExp; some: RegExp; start: RegExp };
 
 export class Unsafe {
 	private readonly patterns: Pattern[];
@@ -133,52 +111,6 @@ export class Unsafe {
 		];
 	}
 
-	// Whether `safe` could change `input`: it has a backslash, a character with a pattern that matches it there, or a line
-	// ending (in `input` or at its edges) next to a character whose patterns need one.
-	private needsEscape(input: string, before: string, after: string, scope: Scope): boolean {
-		const kinds = scope.kinds;
-
-		for (let i = 0; i < input.length; i++) {
-			const code = input.charCodeAt(i);
-
-			if (code >= ASCII_SIZE) {
-				continue;
-			}
-
-			const kind = kinds[code];
-
-			if (kind & FREE || code === REVERSE_SOLIDUS) {
-				return true;
-			}
-
-			if (kind & CONDITIONAL && conditionalMatch(input, before, after, i, scope)) {
-				return true;
-			}
-
-			if (code !== LINE_FEED && code !== CARRIAGE_RETURN) {
-				continue;
-			}
-
-			// Around a line ending: the character before it, and a break reaching past spaces, tabs and digits after it.
-			const previous = i ? input.charCodeAt(i - 1) : before.charCodeAt(before.length - 1);
-			const crlf = previous === CARRIAGE_RETURN && code === LINE_FEED;
-
-			if (!crlf && (isLineEnding(previous) || (previous < ASCII_SIZE && kinds[previous] & BEFORE_EOL))) {
-				return true;
-			}
-
-			if (code === CARRIAGE_RETURN && input.charCodeAt(i + 1) === LINE_FEED) {
-				continue;
-			}
-
-			if (isLineEnding(input.charCodeAt(i + 1)) || breakReaches(input, i + 1, kinds)) {
-				return true;
-			}
-		}
-
-		return edgeNeedsEscape(input, before, after, kinds);
-	}
-
 	private scope(active: number): Scope {
 		let scope = this.scopes.get(active);
 
@@ -189,18 +121,17 @@ export class Unsafe {
 		const patterns = this.patterns.filter(
 			(p) => (p.inside === -1 || (p.inside & active) !== 0) && (p.outside & active) === 0,
 		);
-		const source = patterns.map(patternSource).join('|');
 
-		scope = { any: new RegExp(source, 'g'), at: new RegExp(source, 'y'), kinds: new Uint8Array(ASCII_SIZE) };
+		scope = {
+			// The character class first, as V8 then skips all other characters quickly.
+			any: new RegExp(`(?=${characterClass(patterns)})(?:${patterns.map(patternSource).join('|')})`, 'g'),
+			// Any line ending, as many patterns match only next to one.
+			some: new RegExp(
+				characterClass([...patterns.filter((p) => !p.atBreak && !nextToLineEnding(p)), pattern('\\\r\n', {})]),
+			),
+			start: new RegExp(`^(?:[\\t ]|\\d*${characterClass(patterns.filter((p) => p.atBreak))})`),
+		};
 		this.scopes.set(active, scope);
-
-		for (const p of patterns) {
-			const kind = patternKind(p);
-
-			for (const character of p.characters) {
-				scope.kinds[character.charCodeAt(0)] |= kind;
-			}
-		}
 
 		return scope;
 	}
@@ -213,8 +144,12 @@ export class Unsafe {
 	safe(active: number, input: string, before: string, after: string, encode: number): string {
 		const scope = this.scope(active);
 
-		// Most text needs no escapes, which one pass over it with the character kinds of the scope can tell.
-		if (!this.needsEscape(input, before, after, scope)) {
+		if (
+			!scope.some.test(input) &&
+			// A longer `before`, which is rare, may have the line ending anywhere.
+			!((before.length > 1 || isLineEnding(before.charCodeAt(0))) && scope.start.test(input)) &&
+			!(isLineEnding(after.charCodeAt(0)) && whitespace(input.charCodeAt(input.length - 1)))
+		) {
 			return input;
 		}
 
@@ -227,8 +162,9 @@ export class Unsafe {
 
 		any.lastIndex = start;
 
-		for (let match = any.exec(value); match && match.index < end; match = any.exec(value)) {
-			const position = match.index;
+		// Matches are one character long. `exec` would allocate an array for each.
+		while (any.test(value) && any.lastIndex <= end) {
+			const position = any.lastIndex - 1;
 			const code = value.charCodeAt(position);
 
 			if (code === LOW_LINE && value.charCodeAt(position - 1) !== LOW_LINE) {
@@ -244,6 +180,10 @@ export class Unsafe {
 			result +=
 				isPunctuation(code) && code !== encode ? '\\' + value.charAt(position) : encodeCharacterReference(code);
 			start = position + 1;
+		}
+
+		if (start === offset && !input.includes('\\')) {
+			return input;
 		}
 
 		return result + escapeBackslashes(value.slice(start, end), value.charCodeAt(end));
@@ -270,76 +210,19 @@ function intrawordEnd(value: string, start: number, offset: number, end: number)
 		: 0;
 }
 
-function patternKind(p: Pattern): number {
-	if (p.atBreak) {
-		return BREAK;
-	}
-
-	if (p.before === EOL || p.before === LF) {
-		return AFTER_EOL;
-	}
-
-	if (p.after === EOL) {
-		return BEFORE_EOL;
-	}
-
-	return !p.before && !p.after ? FREE : CONDITIONAL;
-}
-
-// Whether a pattern that needs certain characters around `input[i]` (up to three before, one after) may match there.
-function conditionalMatch(input: string, before: string, after: string, i: number, { at }: Scope): boolean {
-	// Near the edges, look at the context too.
-	const value = i < MAX_LOOKBEHIND || i + 1 >= input.length ? before + input + after : input;
-
-	at.lastIndex = value === input ? i : before.length + i;
-
-	return at.test(value);
-}
-
-// Whether a line ending in the context of `input` is next to a character of it whose patterns need one: a line ending
-// after it, or at the end of `before`.
-function edgeNeedsEscape(input: string, before: string, after: string, kinds: Uint8Array): boolean {
-	const last = input.charCodeAt(input.length - 1);
-
-	if (isLineEnding(after.charCodeAt(0)) && last < ASCII_SIZE && kinds[last] & BEFORE_EOL) {
-		return true;
-	}
-
-	return isLineEnding(before.charCodeAt(before.length - 1)) && breakReaches(input, 0, kinds);
-}
-
-// Whether a pattern for the start of a line can match at `from`, right after a line ending, or after spaces, tabs and digits.
-function breakReaches(input: string, from: number, kinds: Uint8Array): boolean {
-	for (let i = from; i < input.length; i++) {
-		const code = input.charCodeAt(i);
-
-		if (code < ASCII_SIZE && kinds[code] & (i === from ? BREAK | AFTER_EOL : BREAK)) {
-			return true;
-		}
-
-		if (!isSpaceTabOrDigit(code)) {
-			return false;
-		}
-	}
-
-	return false;
-}
-
-function isSpaceTabOrDigit(code: number): boolean {
-	return code === SPACE || code === TAB || digit(code);
+function nextToLineEnding(p: Pattern): boolean {
+	return p.characters === '\t ' && (p.before === EOL || p.after === EOL);
 }
 
 // The context before is a lookbehind after the character, so that most characters fail on the first check.
 function patternSource({ characters, atBreak, before, after }: Pattern): string {
 	const context = (atBreak ? '[\\r\\n][\\t ]*' : '') + before;
 
-	return (
-		'[' +
-		characters.replaceAll(/[\\\]]/g, '\\$&') +
-		']' +
-		(context && `(?<=${context}[^])`) +
-		(after && `(?=${after})`)
-	);
+	return characterClass([{ characters }]) + (context && `(?<=${context}[^])`) + (after && `(?=${after})`);
+}
+
+function characterClass(patterns: Pick<Pattern, 'characters'>[]): string {
+	return '[' + patterns.map((p) => p.characters.replaceAll(/[-\\\]^]/g, '\\$&')).join('') + ']';
 }
 
 // Doubles backslashes before ASCII punctuation, including a final one before `next`, so they stay literal.

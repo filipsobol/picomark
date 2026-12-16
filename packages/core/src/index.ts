@@ -3,9 +3,8 @@ import { markdownSettings } from './markdown/options.ts';
 import { renderMarkdown } from './markdown/writer.ts';
 import { renderTree } from './render/tree.ts';
 import { setEntityDecoder } from './syntax/character-reference.ts';
-import { releaseData } from './tree/arena.ts';
 import { parse } from './tree/build.ts';
-import { toMdastNode } from './tree/mdast.ts';
+import { toMdast } from './tree/mdast.ts';
 import { toHast } from './tree/to-hast.ts';
 import { runPlugins } from './tree/visit.ts';
 import type { LiteOptions, SyntaxOptions } from './lite.ts';
@@ -30,9 +29,6 @@ type BaseOptions = SyntaxOptions & {
 	plugins?: Plugin[];
 };
 
-/** Options of `markdownToHtml`. */
-export type MarkdownToHtmlOptions = BaseOptions & LiteOptions;
-
 /** Options of `markdownToMdast`, `markdownToHast` and the unified parser plugin of `/compat`. */
 export type TreeOptions = BaseOptions & {
 	/**
@@ -41,6 +37,9 @@ export type TreeOptions = BaseOptions & {
 	 */
 	position?: boolean;
 };
+
+/** Options of `markdownToHtml`. */
+export type MarkdownToHtmlOptions = BaseOptions & LiteOptions;
 
 export function markdownToHtml(
 	markdown: string,
@@ -55,32 +54,22 @@ export function markdownToHtml(
 
 	setEntityDecoder(decode);
 
-	const document = parse(markdown, options, false, true);
+	const document = parse(markdown, options, true);
 
 	runPlugins(document, plugins);
 
-	const html = renderTree(document, options);
-
-	releaseData(document.tree);
-
-	if (document.lazy) {
-		document.lazy.blocks.release();
-	}
-
-	return document.tree.budget.check(html);
+	return document.tree.budget.check(renderTree(document, options));
 }
 
 export function markdownToMdast(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): MdastRoot {
-	const document = parseTree(markdown, options, decode);
-
-	return toMdastNode(document.tree, document.root, options?.position ?? true) as MdastRoot;
+	return toMdast(parseTree(markdown, options, decode), options?.position ?? true);
 }
 
 function parseTree(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): Document {
 	setEntityDecoder(decode);
 
 	const position = options?.position ?? true;
-	const document = parse(markdown, options, position);
+	const document = parse(markdown, options);
 
 	runPlugins(document, options?.plugins, position);
 
@@ -98,7 +87,7 @@ export function markdownToMarkdown(
 	setEntityDecoder(decode);
 
 	const settings = markdownSettings(options);
-	const document = parse(markdown, options, false);
+	const document = parse(markdown, options);
 
 	runPlugins(document, options.plugins);
 

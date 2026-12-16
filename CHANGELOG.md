@@ -4,6 +4,17 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+### Performance
+
+- Browser bundles are 3–5% smaller (minified and gzipped).
+- `markdownToHtml` with plugins takes up to 10% less time, `markdownToMdast` up to 9% and `markdownToHast` up to 15%.
+- `markdownToMarkdown` takes up to 14% less time for small documents, but up to 9% more for very large ones.
+- `markdownToHtml` without plugins takes up to 19% less time for documents with Windows line endings (CRLF).
+
+### Other changes
+
+- Clearer error in plugins: when `ctx.set` can't change a field, the message now says which fields you can change on that node. For example, setting `url` on a heading tells you that only `depth` and `hName` can be set. Before, it listed the fields of every node type.
+
 ## 0.4.0
 
 ### Breaking changes

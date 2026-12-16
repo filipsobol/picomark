@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
+import { PHRASING, Unsafe } from '../../core/src/markdown/escape.ts';
 import { examples, fixtures, readJson } from './helpers.ts';
 import type { Context, MarkdownToMarkdownOptions, NodeView, Plugin } from '@picomark/node';
 
@@ -1715,4 +1716,15 @@ test.each<[string, MarkdownToMarkdownOptions, string]>([
 
 test('markdownToMarkdown escapes text after a definition in a list item', () => {
 	expect(markdownToMarkdown('- [a]: /u\n  b\\\\*\n- c')).toBe('* [a]: /u\n  b\\\\\\*\n* c\n');
+});
+
+// `safe` first tests the input alone for characters that could need an escape.
+test.each(['\n', '\n ', '\r\t', 'a\r', 'a\n '])('block syntax after %j gets an escape', (before) => {
+	const unsafe = new Unsafe(true, true);
+	const escaped = ['# a', '> a', '- a', '+ a', '1. a', '1) a', '=', '~~~'].map((value) =>
+		unsafe.safe(PHRASING, value, before, '\n', 0),
+	);
+
+	expect(escaped).toStrictEqual(['\\# a', '\\> a', '\\- a', '\\+ a', '1\\. a', '1\\) a', '\\=', '\\~\\~\\~']);
+	expect(unsafe.safe(PHRASING, 'a - b. c', before, '\n', 0)).toBe('a - b. c');
 });

@@ -13,7 +13,6 @@ import { skipSpace, withoutBom, sourceOffset } from '../syntax/shared.ts';
 import { buildTable, renderTable } from '../syntax/table.ts';
 import {
 	Tree,
-	takeData,
 	ROOT,
 	QUOTE,
 	LIST,
@@ -61,31 +60,22 @@ export type Document = {
 type Lazy = {
 	blocks: BlockData;
 	inline: InlineBuilder;
-	direct: Inline;
+	// `buildPending`, through here so that the plugin runner doesn't make HTML → Markdown load the Markdown parser.
+	build: (n: number) => void;
 };
 
-// `positions` collects line starts while parsing; without it, positions that plugins read scan the source. `lazy` leaves
-// the content of paragraphs, headings and tables unbuilt until something needs it (see `buildPending`), and reuses the
-// arena's storage, so only `markdownToHtml`, whose tree doesn't outlive the call, may set it.
-export function parse(
-	markdown: string,
-	options: SyntaxOptions | undefined,
-	positions: boolean,
-	lazy = false,
-): Document {
+// `lazy` leaves the content of paragraphs, headings and tables unbuilt until something needs it (see `buildPending`). It's
+// only for `renderTree`, as nothing else can render unbuilt content.
+export function parse(markdown: string, options: SyntaxOptions | undefined, lazy = false): Document {
 	const source = withoutBom(markdown);
 	const matter = (options?.frontmatter ?? true) ? scanFrontmatter(source) : null;
 	const budget = new Budget(markdown.length);
 	const blockTree = new BlockTree();
 	const blocks = new Blocks(source, options, blockTree);
-	const lines = positions ? [0] : undefined;
 
-	blocks.parse(matter ? matter.content : 0, lines);
+	blocks.parse(matter ? matter.content : 0);
 
-	const tree = new Tree(budget, source, blocks.syntax, lazy ? takeData() : undefined);
-
-	tree.lines = lines;
-
+	const tree = new Tree(budget, source, blocks.syntax);
 	const root = tree.makeNode(ROOT, 0, 0, source.length);
 
 	if (matter) {
@@ -99,8 +89,12 @@ export function parse(
 		definitions: new Map(),
 		footnotes: new Map(),
 		stale: false,
-		lazy: lazy ? { blocks: blocks.data, inline, direct: new Inline(blocks) } : undefined,
+		lazy: undefined,
 	};
+
+	if (lazy) {
+		document.lazy = { blocks: blocks.data, inline, build: (n) => buildPending(document, document.lazy!, n) };
+	}
 
 	buildBlocks(document, blocks, blockTree.definitions, inline);
 
@@ -114,26 +108,16 @@ export function parse(
 function buildBlocks(document: Document, blocks: Blocks, definitions: Definition[], inline: InlineBuilder): void {
 	const tree = document.tree;
 	const data = blocks.data;
-	const parents = [document.root];
-	const containers = [ROOT_BLOCK];
-	const cursors = [data.next(ROOT_BLOCK)];
+	const ends: number[] = [];
+	let parent = document.root;
 	let next = 0;
 
-	while (parents.length) {
-		const top = parents.length - 1;
-		const parent = parents[top];
-		const container = containers[top];
-		const block = cursors[top];
-		const last = block >= (container === ROOT_BLOCK ? data.size : data.end(container));
-
-		if (last) {
-			parents.pop();
-			containers.pop();
-			cursors.pop();
-			continue;
+	// Blocks are in preorder. Only the end of each open container needs a stack.
+	for (let block = data.next(ROOT_BLOCK); block < data.size; block = data.next(block)) {
+		while (ends.length && ends[ends.length - 1] === block) {
+			ends.pop();
+			parent = tree.parent(parent);
 		}
-
-		cursors[top] = data.end(block);
 
 		// Definitions go where their paragraph was. They're in source order, like the blocks here.
 		for (; definitions[next]?.block === block; next++) {
@@ -156,9 +140,8 @@ function buildBlocks(document: Document, blocks: Blocks, definitions: Definition
 			case LIST:
 			case ITEM:
 			case DIRECTIVE:
-				parents.push(n);
-				containers.push(block);
-				cursors.push(data.next(block));
+				parent = n;
+				ends.push(data.end(block));
 				break;
 			case PARAGRAPH:
 			case HEADING:
@@ -215,13 +198,7 @@ function inlineContent(tree: Tree, inline: InlineBuilder, n: number, data: Block
 
 // Builds the pending content of `n`, or of every paragraph, heading and table in its subtree. The nodes count as born with
 // their block, so a walk doesn't take them for inserted ones.
-export function buildPending(document: Document, n: number): void {
-	const lazy = document.lazy;
-
-	if (lazy === undefined) {
-		return;
-	}
-
+function buildPending(document: Document, lazy: Lazy, n: number): void {
 	const tree = document.tree;
 	const pass = tree.pass;
 

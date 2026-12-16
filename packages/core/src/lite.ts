@@ -3,10 +3,9 @@ import { ROOT_BLOCK } from './parse/block-data.ts';
 import { Blocks } from './parse/block.ts';
 import { scanFrontmatter } from './parse/frontmatter.ts';
 import { Inline } from './parse/inline.ts';
-import { renderBlocks } from './render/blocks.ts';
+import { renderBlocks, renderFootnotes } from './render/blocks.ts';
 import { InlineRenderer } from './render/inline.ts';
 import { setEntityDecoder } from './syntax/character-reference.ts';
-import { renderFootnotes } from './syntax/footnote.ts';
 import { withoutBom } from './syntax/shared.ts';
 import type { Syntax } from './common/syntax.ts';
 import type { EntityDecoder } from './syntax/character-reference.ts';
@@ -50,7 +49,8 @@ export type LiteOptions = SyntaxOptions & {
 export function markdownToHtml(markdown: string, options: LiteOptions | undefined, decode: EntityDecoder): string {
 	setEntityDecoder(decode);
 
-	const source = withoutBom(markdown);
+	// Without carriage returns, the parser takes its fast paths.
+	const source = withoutBom(markdown.includes('\r') ? markdown.replaceAll(/\r\n?/g, '\n') : markdown);
 	const budget = new Budget(markdown.length);
 	const blocks = new Blocks(source, options);
 

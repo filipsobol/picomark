@@ -171,6 +171,14 @@ test('linear on a long run of spaces before a line ending, and on a long list, i
 	expectLinear(markdownToHast, (n) => '- a\n'.repeat(n), 5000);
 });
 
+test('linear on text with and without characters to escape in markdownToMarkdown', { retry: 2 }, () => {
+	expectLinear(markdownToMarkdown, (n) => 'word '.repeat(n), 20000);
+	expectLinear(markdownToMarkdown, (n) => 'a' + '1'.repeat(n) + '-', 100_000);
+	expectLinear(markdownToMarkdown, (n) => '1'.repeat(n) + '.', 100_000);
+	expectLinear(markdownToMarkdown, (n) => 'a' + ' '.repeat(n) + '&amp; b', 100_000);
+	expectLinear(markdownToMarkdown, (n) => 'a* '.repeat(n), 10000);
+});
+
 test('linear on lines in inline HTML in markdownToMarkdown', { retry: 2 }, () => {
 	// Indented by five columns in the source, the lines of `* *` don't start a list there, but would in the output.
 	expectLinear(markdownToMarkdown, (n) => 'a <!--' + '\n     * *\nb'.repeat(n) + '\n-->', 10000);

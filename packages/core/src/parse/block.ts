@@ -512,30 +512,23 @@ export class Blocks {
 			this.lineBlank && (kind === ROOT || kind === LIST || kind === FOOTNOTE || (kind === ITEM && last !== 0));
 	}
 
-	// `lines`, if given, collects the offset where each line starts.
-	parse(from: number, lines?: number[]): void {
+	parse(from: number): void {
 		const source = this.source;
 		const cr = source.includes('\r');
-		let start = 0;
-
-		if (lines) {
-			for (let pos = lineEnd(source, 0, cr); pos !== -1 && pos < from; pos = lineEnd(source, start, cr)) {
-				start = nextLineStart(source, pos);
-				lines.push(start);
-			}
-		}
-
-		start = from;
+		let start = from;
 
 		for (let pos = lineEnd(source, from, cr); pos !== -1; pos = lineEnd(source, start, cr)) {
-			this.line(start, pos);
-			this.tree?.stamp(this, pos);
-			start = nextLineStart(source, pos);
-			lines?.push(start);
+			let end = pos;
 
-			if (this.stack.length === 2 && !this.tree && !cr) {
+			this.line(start, pos);
+			start = nextLineStart(source, pos);
+
+			if (this.stack.length === 2 && !cr) {
 				start = skipLines(this, start);
+				end = start - 1;
 			}
+
+			this.tree?.stamp(this, end);
 		}
 
 		if (start < source.length) {

@@ -51,10 +51,11 @@ export function setField(tree: Tree, n: number, field: string, value: unknown): 
 	const kind = tree.kind(n);
 
 	if (!SETTABLE.get(field)?.includes(kind)) {
+		const settable = [...SETTABLE.keys()].filter((name) => SETTABLE.get(name)!.includes(kind));
+		const only = settable.length ? `, only ${settable.map((name) => `\`${name}\``).join(', ')}` : '';
+
 		throw new TypeError(
-			`picomark: \`${field}\` can't be set on ${article(TYPES[kind])} node; settable fields are \`value\` (text, inlineCode, html, code, inlineMath, math, yaml, toml), ` +
-				'`url` and `title` (link, image, definition), `alt` (image, imageReference), `lang` (code), `meta` (code, math), `depth` (heading), ' +
-				'`checked` (listItem), `start` (ordered list), `name` and `attributes` (containerDirective), `hName` (nodes with an element). Replace the node for other changes.',
+			`picomark: \`${field}\` can't be set on ${article(TYPES[kind])} node${only}. Replace the node for other changes.`,
 		);
 	}
 

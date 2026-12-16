@@ -1,13 +1,11 @@
 import { CIRCUMFLEX_ACCENT, COLON } from '../common/chars.ts';
-import { FOOTNOTE, FOOTNOTE_REF, PARAGRAPH, definitionKind } from '../common/kinds.ts';
+import { FOOTNOTE, FOOTNOTE_REF, definitionKind } from '../common/kinds.ts';
 import { RUN } from '../parse/inline-scan.ts';
-import { renderBlocks } from '../render/blocks.ts';
 import { MAX_LABEL, foldCase, urlHtml } from './link.ts';
 import { matchEnd } from './shared.ts';
 import type { Budget } from '../common/budget.ts';
 import type { Blocks } from '../parse/block.ts';
 import type { Inline } from '../parse/inline.ts';
-import type { InlineRenderer } from '../render/inline.ts';
 import type { HtmlRenderer } from '../render/tree.ts';
 
 // Footnote labels fold like reference labels, so ids and matches equal remark's except for dotless `ı`.
@@ -22,28 +20,6 @@ export function footnoteLabel(text: string, start: number): number {
 	const end = text.charCodeAt(start + 1) === CIRCUMFLEX_ACCENT ? matchEnd(LABEL, text, start) : -1;
 
 	return end - start - 3 <= MAX_LABEL ? end : -1;
-}
-
-export function renderFootnotes(blocks: Blocks, inline: InlineRenderer): string {
-	const data = blocks.data;
-
-	return inline.notes.section(
-		(key) => {
-			const block = blocks.footnotes.get(key)!;
-
-			return renderBlocks(data, inline, data.next(block), data.end(block));
-		},
-		(key) => {
-			let last = data.last(blocks.footnotes.get(key)!);
-
-			while (last !== 0 && definitionKind(data.kind(last))) {
-				last = data.prev(last);
-			}
-
-			return last !== 0 && data.kind(last) === PARAGRAPH;
-		},
-		inline.budget,
-	);
 }
 
 export function footnoteStart(blocks: Blocks, parentDepth: number, first: number, end: number): boolean {

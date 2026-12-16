@@ -28,7 +28,21 @@ import { parseFootnoteReference } from '../syntax/footnote.ts';
 import { resolveLink } from '../syntax/link.ts';
 import { parseRawHtml } from '../syntax/raw-html.ts';
 import { isPunctuation, isSpace, skipSpace } from '../syntax/shared.ts';
-import { Delimiters, shared } from './inline-delimiters.ts';
+import {
+	bracketBottom,
+	bracketSlot,
+	closeCount,
+	lastOpen,
+	nodeFlags,
+	nodeKind,
+	pushDelimiter,
+	resetDelimiters,
+	resolveDelimiters,
+	slotFrom,
+	slotKind,
+	slotTo,
+	lastDelimiter,
+} from './inline-delimiters.ts';
 import {
 	InlineScan,
 	delimiterFlags,
@@ -41,7 +55,6 @@ import {
 	VALUE,
 } from './inline-scan.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
-import type { Anchors } from '../syntax/shared.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Blocks } from './block.ts';
 
@@ -50,41 +63,20 @@ import type { Blocks } from './block.ts';
  * turns them into tree nodes, and `InlineRenderer`, without a tree, into HTML.
  */
 export class Inline {
-	readonly tree: Tree | undefined;
+	// Cleared once nothing more goes into the tree (see `InlineBuilder.direct`).
+	tree: Tree | undefined;
 	readonly footnotes: Map<string, number>;
 	readonly syntax: SyntaxHooks | undefined;
 	private readonly breaks: boolean;
 	private readonly special: RegExp;
 	readonly scan: InlineScan;
-	readonly delimiters: Delimiters;
 
-	block: Anchors = { anchors: null };
-	base = 0;
-
-	readonly slotKind: number[] = shared.slotKind;
-	readonly from: number[] = shared.from;
-	readonly to: number[] = shared.to;
+	// The string fields of slots; inline-delimiters.ts has the others.
 	readonly value: string[] = [];
-	readonly nodeKind: number[] = shared.nodeKind;
 	readonly extra: (string | null)[] = [];
 	readonly label: (string | null)[] = [];
-	readonly nodeFlags: number[] = shared.nodeFlags;
-	readonly delimiterOf: number[] = shared.delimiterOf;
-	// Emphasis around slots, as matches from 1: the latest one that opens after a slot, linked to earlier ones by
-	// `matchOlder`, and how many close before one.
-	readonly lastOpen: number[] = shared.lastOpen;
-	readonly closeCount: number[] = shared.closeCount;
 	slots = 0;
-	// Matches: the emphasis kind, its start (before the opening delimiters) and end (after the closing ones).
-	readonly matchKind: number[] = shared.matchKind;
-	readonly matchStart: number[] = shared.matchStart;
-	readonly matchEnd: number[] = shared.matchEnd;
-	readonly matchOlder: number[] = shared.matchOlder;
 
-	private readonly bracketStart: number[] = shared.bracketStart;
-	private readonly bracketSlot: number[] = shared.bracketSlot;
-	private readonly bracketBottom: number[] = shared.bracketBottom;
-	private readonly bracketImage: boolean[] = shared.bracketImage;
 	bracketCount = 0;
 	private lastBracket = -1;
 	private lastLink = -1;
@@ -101,7 +93,6 @@ export class Inline {
 		this.breaks = blocks.breaks;
 		this.special = specialFor(blocks);
 		this.scan = new InlineScan(blocks.gfm, blocks.refs);
-		this.delimiters = new Delimiters();
 	}
 
 	private reset(): void {
@@ -122,7 +113,7 @@ export class Inline {
 		}
 
 		this.scan.reset();
-		this.delimiters.reset();
+		resetDelimiters();
 	}
 
 	collect(text: string): void {
@@ -212,7 +203,7 @@ export class Inline {
 			this.slot(RUN, begin, end);
 		}
 
-		this.delimiters.resolve(0);
+		resolveDelimiters(0);
 
 		if (this.emails.length !== 0) {
 			resolveEmailLiterals(this, text);
@@ -230,9 +221,7 @@ export class Inline {
 			this.slot(RUN, begin, start);
 		}
 
-		const slot = this.slot(DELIMITER, start, end);
-
-		this.delimiterOf[slot] = this.delimiters.push(code, end - start, flags, slot);
+		pushDelimiter(code, end - start, flags, this.slot(DELIMITER, start, end));
 
 		return true;
 	}
@@ -288,12 +277,10 @@ export class Inline {
 		const b = this.bracketCount++;
 
 		this.lastBracket = start;
-		this.bracketStart[b] = start;
-		this.bracketBottom[b] = this.delimiters.tail;
+		bracketBottom[b] = lastDelimiter;
 
-		const slot = (this.bracketSlot[b] = this.slot(RUN, i, start + 1));
+		const slot = (bracketSlot[b] = this.slot(RUN, i, start + 1));
 
-		this.bracketImage[b] = image;
 		// Brackets close in reverse order. Writing the fields of a link now keeps the arrays dense (see `slot`).
 		this.value[slot] = '';
 		this.extra[slot] = this.label[slot] = null;
@@ -380,15 +367,15 @@ export class Inline {
 	slot(kind: number, from: number, to: number): number {
 		const slot = this.slots++;
 
-		this.slotKind[slot] = kind;
-		this.from[slot] = from;
-		this.to[slot] = to;
-		this.lastOpen[slot] = this.closeCount[slot] = 0;
+		slotKind[slot] = kind;
+		slotFrom[slot] = from;
+		slotTo[slot] = to;
+		lastOpen[slot] = closeCount[slot] = 0;
 
 		// Fields that only some slots use are first written here, which keeps the shared arrays dense: a first write far
 		// past the end of an array makes V8 switch it to slow dictionary storage, which would then stay.
-		if (slot === this.nodeKind.length) {
-			this.nodeKind[slot] = this.nodeFlags[slot] = this.delimiterOf[slot] = 0;
+		if (slot === nodeKind.length) {
+			nodeKind[slot] = nodeFlags[slot] = 0;
 		}
 
 		return slot;
@@ -401,7 +388,7 @@ export class Inline {
 	leaf(kind: number, from: number, to: number, value: string): number {
 		const slot = this.slot(LEAF, from, to);
 
-		this.nodeKind[slot] = kind;
+		nodeKind[slot] = kind;
 		this.value[slot] = value;
 		this.label[slot] = null;
 
@@ -411,10 +398,10 @@ export class Inline {
 	autolink(destination: string, value: string, from: number, to: number, inset: number): number {
 		const open = this.slot(OPEN_NODE, from, to);
 
-		this.nodeKind[open] = LINK;
+		nodeKind[open] = LINK;
 		this.value[open] = destination;
 		this.extra[open] = this.label[open] = null;
-		this.nodeFlags[open] = 0;
+		nodeFlags[open] = 0;
 		this.text(from + inset, to - inset, value);
 		this.slot(CLOSE_NODE, to, to);
 
@@ -435,8 +422,9 @@ export class Inline {
 
 	private link(text: string, close: number): number {
 		const b = --this.bracketCount;
-		const start = this.bracketStart[b];
-		const image = this.bracketImage[b];
+		const slot = bracketSlot[b];
+		const start = slotTo[slot] - 1;
+		const image = start !== slotFrom[slot];
 
 		if (!image && start <= this.lastLink) {
 			return -1;
@@ -449,27 +437,26 @@ export class Inline {
 			return -1;
 		}
 
-		this.delimiters.resolve(this.bracketBottom[b]);
+		resolveDelimiters(bracketBottom[b]);
 
-		const slot = this.bracketSlot[b];
 		// Without a tree, references are resolved here.
 		const direct = scan.label === null || this.tree === undefined;
 		const next = scan.linkEnd;
 
-		this.slotKind[slot] = OPEN_NODE;
-		this.nodeKind[slot] = linkKind(image, !direct);
+		slotKind[slot] = OPEN_NODE;
+		nodeKind[slot] = linkKind(image, !direct);
 		this.value[slot] = direct ? ref.destination : '';
 
 		this.extra[slot] = direct ? ref.title : null;
 		this.label[slot] = scan.label;
-		this.nodeFlags[slot] = direct ? 0 : scan.referenceType;
-		this.to[slot] = next;
+		nodeFlags[slot] = direct ? 0 : scan.referenceType;
+		slotTo[slot] = next;
 
 		if (image) {
 			const breaks = this.softBreaks;
 
 			while (breaks.length !== 0 && breaks[breaks.length - 1] > slot) {
-				this.slotKind[breaks.pop()!] = RUN;
+				slotKind[breaks.pop()!] = RUN;
 			}
 		} else {
 			this.lastLink = close;
@@ -488,8 +475,8 @@ export class Inline {
 
 	// The text slot keeps its value, which may have decoded characters (see `parseEmailLiteral`).
 	unlink(open: number): void {
-		this.slotKind[open] = this.slotKind[open + 2] = RUN;
-		this.to[open] = this.from[open];
+		slotKind[open] = slotKind[open + 2] = RUN;
+		slotTo[open] = slotFrom[open];
 	}
 }
 

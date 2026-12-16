@@ -23,29 +23,16 @@ const PENDING = 10;
 const PASS = 11;
 const STRIDE = 12;
 const INITIAL_NODES = 256;
-// The most nodes whose storage `releaseData` keeps for the next `markdownToHtml`, so one huge document isn't retained.
+// The most nodes whose storage `release` keeps for the next tree, so one huge document isn't retained.
 const SPARE_NODES = 16384;
 
 const REMOVED = -1;
+const NO_DATA = new Int32Array(0);
 
-// Node storage of the last `markdownToHtml` tree, reused by the next one, as its trees never escape. A plugin calling
-// `markdownToHtml` while another runs finds it taken and allocates its own. `make` sets every field, so old contents
-// don't matter.
+// Node storage of the last released tree, reused by the next one. A plugin calling picomark while another runs finds it
+// taken, so its tree allocates its own, like the tree after a call that threw. `make` sets every field and nothing writes
+// to the null node, so old contents don't matter.
 let spare: Int32Array<ArrayBuffer> | undefined;
-
-export function takeData(): Int32Array<ArrayBuffer> | undefined {
-	const data = spare;
-
-	spare = undefined;
-
-	return data;
-}
-
-export function releaseData(tree: Tree): void {
-	if (tree.data.length <= SPARE_NODES * STRIDE) {
-		spare = tree.data;
-	}
-}
 
 type Point = { line: number; column: number; offset: number };
 /** Where a node is in the source, as in unist: `line` and `column` count from 1, `offset` from 0. */
@@ -75,21 +62,27 @@ export class Tree {
 	size = 1;
 	// The current visitor pass; nodes remember the pass that created them.
 	pass = 0;
-	// The offset where each line starts: collected by the block parser when positions are on, otherwise scanned on first use.
+	// The offset where each line starts, scanned on first use.
 	lines: number[] | undefined;
 	// The line of the last point that `positionOf` found.
 	line = 0;
 
-	constructor(
-		budget: Budget,
-		source: string,
-		syntax?: SyntaxHooks,
-		data: Int32Array<ArrayBuffer> = new Int32Array(INITIAL_NODES * STRIDE),
-	) {
+	constructor(budget: Budget, source: string, syntax?: SyntaxHooks) {
 		this.budget = budget;
 		this.source = source;
-		this.data = data;
+		this.data = spare ?? new Int32Array(INITIAL_NODES * STRIDE);
 		this.syntax = syntax;
+		spare = undefined;
+	}
+
+	// Once the tree is written or converted. It's empty afterwards, so that late edits can't reach the next document.
+	release(): void {
+		// Empty if it was released before.
+		if (this.data.length !== 0 && this.data.length <= SPARE_NODES * STRIDE) {
+			spare = this.data;
+		}
+
+		this.data = NO_DATA;
 	}
 
 	// oxlint-disable-next-line max-params -- one parameter per slot: an options object would allocate on every node.
@@ -268,7 +261,7 @@ export class Tree {
 			}
 		}
 
-		for (let node = n; node !== root; node = data[node * STRIDE + PARENT]) {
+		for (let node = n; node && node !== root; node = data[node * STRIDE + PARENT]) {
 			const next = data[node * STRIDE + NEXT];
 
 			if (next) {

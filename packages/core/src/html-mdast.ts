@@ -1,6 +1,6 @@
 import { fromHast, hastToMarkdown as liteHastToMarkdown } from './html-lite.ts';
 import { setEntityDecoder } from './syntax/character-reference.ts';
-import { toMdastNode } from './tree/mdast.ts';
+import { toMdast } from './tree/mdast.ts';
 import { runPlugins } from './tree/visit.ts';
 import type { HtmlToMarkdownOptions as LiteOptions, Reader } from './html-lite.ts';
 import type { EntityDecoder } from './syntax/character-reference.ts';
@@ -40,7 +40,8 @@ export function hastToMdast(
 ): MdastRoot {
 	setEntityDecoder(decode);
 
-	const document = fromHast(read, source, (parsed) => runPlugins(parsed, options.plugins));
-
-	return toMdastNode(document.tree, document.root, position) as MdastRoot;
+	return toMdast(
+		fromHast(read, source, (document) => runPlugins(document, options.plugins)),
+		position,
+	);
 }

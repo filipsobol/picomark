@@ -24,6 +24,18 @@ test('a list goes on after an inline tag that lazily continues its item, like co
 	expect(renderBoth('- a\n<b>\n- c')).toBe('<ul>\n<li>a\n<b></li>\n<li>c</li>\n</ul>\n');
 });
 
+test('only whole names of block tags start HTML blocks that can interrupt a paragraph', () => {
+	const starts = (tag: string) => markdownToHtml('a\n' + tag) === '<p>a</p>\n' + tag + '\n';
+
+	for (const tag of ['<p>', '</UL', '<Address x', '<track/>', '<h1>', '<h6>', '<PRE>', '<textarea']) {
+		expect(starts(tag), tag).toBe(true);
+	}
+
+	for (const tag of ['<h7>', '<pa>', '<p-a>', '<dd"', '<tr/', '<pre/>', '</script>', '< p>', '<>', '<a>']) {
+		expect(starts(tag), tag).toBe(false);
+	}
+});
+
 test('a percent sign is kept in URLs before two ASCII letters or digits, as in remark', () => {
 	expect(markdownToHtml('[a](%zz) [b](%2g) [c](%a) [d](%2F) [e](a%) <http://a.b/%zz> www.a.b/%zz')).toBe(
 		'<p><a href="%zz">a</a> <a href="%2g">b</a> <a href="%25a">c</a> <a href="%2F">d</a> <a href="a%25">e</a> ' +

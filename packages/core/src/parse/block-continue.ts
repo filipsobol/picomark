@@ -108,8 +108,8 @@ function continueIndented(blocks: Blocks, width: number, indent: number, blank: 
 
 // Appends the lines from `start` on that can't end the open paragraph, fence or HTML block, as `line` would one by one,
 // and returns the start of the next line that `line` must see. Each search starts where the last one stopped, so this
-// stays linear. `parse` calls it for blocks at the top level, without a tree and without `\r`, where the lines are one
-// slice of the source and `start - 1` is the line feed before `start`.
+// stays linear. `parse` calls it for blocks at the top level and without `\r`, where the lines are one slice of the
+// source, so that their positions follow from the first one's, and `start - 1` is the line feed before `start`.
 export function skipLines(blocks: Blocks, start: number): number {
 	const data = blocks.data;
 	const block = blocks.tip;

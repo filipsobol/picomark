@@ -11,13 +11,9 @@ const ATTRIBUTE_NAMES = /* @__PURE__ */ new Map([
 	['acceptCharset', 'accept-charset'],
 ]);
 
-const PROPERTY_NAMES = /* @__PURE__ */ new Map(
-	[...ATTRIBUTE_NAMES].map(([property, attribute]) => [attribute, property]),
-);
-
 // The hast property name of an HTML attribute name. Like remark-rehype with `hProperties`, other names are kept as given.
 export function propertyName(name: string): string {
-	return PROPERTY_NAMES.get(name) ?? name;
+	return [...ATTRIBUTE_NAMES].find(([, attribute]) => attribute === name)?.[0] ?? name;
 }
 
 // Tag and attribute names render as given, so they can't hold whitespace, quotes, `<`, `>`, `/`, `=` or NUL.
