@@ -27,7 +27,7 @@ picomark doesn't sanitize HTML. [Sanitize the output](#security) before showing 
 
 - **Fast and lean:** in our [benchmarks](https://github.com/filipsobol/picomark/blob/main/docs/benchmarks.md), 2–6× faster than other JavaScript Markdown libraries, 20–70× faster than unified with ~3× less peak memory, and close to native Rust once warmed up.
 - **Follows the specs:** passes every CommonMark 0.31.2 and GFM 0.29 spec test.
-- **Pure TypeScript, small in browsers:** no native binaries or WebAssembly, so it runs in Node.js and browsers. In browsers, ~15 kB (minified and gzipped) for Markdown to HTML with `/lite` and ~28 kB with document plugins, with no third-party dependencies in `@picomark/browser` (and only `parse5` in `@picomark/node`).
+- **Pure TypeScript, small in browsers:** no native binaries or WebAssembly, so it runs in Node.js and browsers. In browsers, ~15 kB (minified and gzipped) for Markdown to HTML with `/lite` and ~27 kB with document plugins, with no third-party dependencies in `@picomark/browser` (and only `parse5` in `@picomark/node`).
 - **Works both ways:** Markdown to HTML, syntax trees or cleaned-up Markdown, and HTML or live DOM nodes to Markdown.
 - **Hardened against pathological input:** linear-time parsing, no stack overflows on deeply nested Markdown, output and depth limits, fuzz-tested and mutation-tested.
 - **Easy to adopt:** [move from unified](#coming-from-unified) in two steps, starting with only the parser.
@@ -45,10 +45,10 @@ picomark doesn't sanitize HTML. [Sanitize the output](#security) before showing 
 
 | You want to | Entry point | [Document plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md#document-plugins) | [Syntax plugins](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md#syntax-plugins) | Size (node) | Size (browser) |
 | --- | --- | :---: | :---: | ---: | ---: |
-| Turn Markdown into HTML | `/lite` | ❌ | ✅ | ~28 kB | ~15 kB |
-| Turn Markdown into HTML, Markdown or syntax trees | none | ✅ | ✅ | ~42 kB | ~28 kB |
+| Turn Markdown into HTML | `/lite` | ❌ | ✅ | ~26 kB | ~15 kB |
+| Turn Markdown into HTML, Markdown or syntax trees | none | ✅ | ✅ | ~38 kB | ~27 kB |
 | Turn HTML into Markdown | `/html/lite` | ❌ | ✅ | ~64 kB | ~21 kB |
-| Turn HTML into Markdown or a syntax tree | `/html` | ✅ | ✅ | ~71 kB | ~28 kB |
+| Turn HTML into Markdown or a syntax tree | `/html` | ✅ | ✅ | ~81 kB | ~27 kB |
 | Speed up an existing [unified pipeline](#coming-from-unified) | `/compat` | ✅ | ✅ | — | — |
 
 - **Document plugins** change the parsed document, for example to add heading ids or a table of contents.
@@ -175,16 +175,16 @@ See the [migration guide](https://github.com/filipsobol/picomark/blob/main/docs/
 
 ## Performance
 
-![Static site build: Node.js docs (ms, lower is better): Sätteri (Rust) 40, picomark lite 64, picomark 66, tanstack-markdown* 153, markdown-exit 166, markdown-it 218, marked 263, unified + picomark 329, comark 340, unified 2003](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
+![Static site build: Node.js docs (ms, lower is better): md4x (Zig) 25, Sätteri (Rust) 40, picomark lite 58, picomark 60, tanstack-markdown* 153, markdown-exit 165, markdown-it 216, marked 264, unified + picomark 306, comark 334, unified 1980](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
 
 How many times faster picomark's `markdownToHtml` is across real-world Markdown corpora (Node.js docs and npm READMEs), both in a warm process and in a one-off run from a fresh process (import included):
 
 | Compared with | Warm (steady state) | One-off (incl. import) |
 | --- | ---: | ---: |
-| markdown-exit | ~3.5–4× | ~2.5× |
-| TanStack Markdown\* | ~4× | ~2× |
-| markdown-it | ~5.5× | ~3× |
-| marked | ~6× | ~3.5–4× |
+| markdown-exit | ~3.5–4× | ~3× |
+| TanStack Markdown\* | ~4× | ~2–2.5× |
+| markdown-it | ~5.5× | ~3.5× |
+| marked | ~6× | ~3.5–4.5× |
 | unified | ~70× | ~20–30× |
 
 \* TanStack Markdown implements a smaller subset of CommonMark and GFM by design, and ships a smaller bundle (~7 kB gzipped).
