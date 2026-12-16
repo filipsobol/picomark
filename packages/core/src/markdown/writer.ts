@@ -154,48 +154,48 @@ export function renderMarkdown(document: Document, settings: Settings, options?:
 }
 
 class MarkdownWriter {
-	private readonly tree: Tree;
-	private readonly root: number;
-	private readonly gfm: boolean;
-	private readonly frontmatterNodes: boolean;
-	private readonly definitions: Map<string, number>;
-	private readonly footnotes: Map<string, number>;
-	private readonly settings: Settings;
-	private readonly unsafe: Unsafe;
-	private active = 0;
-	private readonly taskParagraphs = new Map<number, [paragraph: number, index: number]>();
-	private bulletCurrent = '';
-	private bulletLastUsed = '';
-	private readonly budget: Budget;
+	readonly #tree: Tree;
+	readonly #root: number;
+	readonly #gfm: boolean;
+	readonly #frontmatterNodes: boolean;
+	readonly #definitions: Map<string, number>;
+	readonly #footnotes: Map<string, number>;
+	readonly #settings: Settings;
+	readonly #unsafe: Unsafe;
+	#active = 0;
+	readonly #taskParagraphs = new Map<number, [paragraph: number, index: number]>();
+	#bulletCurrent = '';
+	#bulletLastUsed = '';
+	readonly #budget: Budget;
 	// The lines that could end a directive around them.
-	private readonly colonLines: ColonLine[] = [];
+	readonly #colonLines: ColonLine[] = [];
 
 	constructor(document: Document, settings: Settings, options?: SyntaxOptions) {
 		const gfm = options?.gfm ?? true;
 		const frontmatter = options?.frontmatter ?? true;
 
-		this.tree = document.tree;
-		this.root = document.root;
-		this.budget = document.tree.budget;
+		this.#tree = document.tree;
+		this.#root = document.root;
+		this.#budget = document.tree.budget;
 
 		if (document.stale) {
 			indexDefinitions(document);
 		}
 
-		this.definitions = document.definitions;
-		this.footnotes = document.footnotes;
-		this.gfm = gfm;
-		this.frontmatterNodes = frontmatter;
-		this.settings = settings;
-		this.unsafe = this.tree.syntax
-			? new Unsafe(gfm, frontmatter, this.tree.syntax)
+		this.#definitions = document.definitions;
+		this.#footnotes = document.footnotes;
+		this.#gfm = gfm;
+		this.#frontmatterNodes = frontmatter;
+		this.#settings = settings;
+		this.#unsafe = this.#tree.syntax
+			? new Unsafe(gfm, frontmatter, this.#tree.syntax)
 			: UNSAFE[(gfm ? 1 : 0) + (frontmatter ? 2 : 0)];
 	}
 
 	write(): string {
-		normalize(this.tree, this.root, this.gfm);
+		normalize(this.#tree, this.#root, this.#gfm);
 
-		let result = this.handle(this.root, '\n', '\n');
+		let result = this.#handle(this.#root, '\n', '\n');
 
 		// Parsers drop a byte order mark, which would put what follows at the start of a line, unescaped for it.
 		if (result.charCodeAt(0) === ZERO_WIDTH_NO_BREAK_SPACE) {
@@ -205,24 +205,24 @@ class MarkdownWriter {
 		return result && !isLineEnding(result.charCodeAt(result.length - 1)) ? result + '\n' : result;
 	}
 
-	private safe(value: string, before: string, after: string, active = this.active, encode = 0): string {
-		return this.unsafe.safe(active, value, before, after, encode);
+	#safe(value: string, before: string, after: string, active = this.#active, encode = 0): string {
+		return this.#unsafe.safe(active, value, before, after, encode);
 	}
 
-	private text(value: string, before: string, after: string): string {
-		return escapeEmailAutolinks(this.safe(value, before, after), after);
+	#text(value: string, before: string, after: string): string {
+		return escapeEmailAutolinks(this.#safe(value, before, after), after);
 	}
 
-	private oneLine(): boolean {
-		return (this.active & (C.HEADING_ATX | C.TABLE_CELL)) !== 0;
+	#oneLine(): boolean {
+		return (this.#active & (C.HEADING_ATX | C.TABLE_CELL)) !== 0;
 	}
 
 	// Throws for nodes of options that are off, like remark-stringify without remark-gfm or remark-frontmatter, which has
 	// no handler for them.
-	private checkKind(kind: number): void {
+	#checkKind(kind: number): void {
 		const frontmatter = kind === YAML || kind === TOML;
 
-		if (frontmatter ? this.frontmatterNodes : this.gfm || !GFM_KINDS.has(kind)) {
+		if (frontmatter ? this.#frontmatterNodes : this.#gfm || !GFM_KINDS.has(kind)) {
 			return;
 		}
 
@@ -231,8 +231,8 @@ class MarkdownWriter {
 		throw new Error(`picomark: can't write "${TYPES[kind]}" nodes with \`${option}: false\``);
 	}
 
-	private handle(n: number, before: string, after: string): string {
-		const tree = this.tree;
+	#handle(n: number, before: string, after: string): string {
+		const tree = this.#tree;
 		const kind = tree.kind(n);
 
 		switch (kind) {
@@ -242,43 +242,43 @@ class MarkdownWriter {
 			case ITEM:
 			case FOOTNOTE:
 			case DIRECTIVE:
-				return this.flow(n);
+				return this.#flow(n);
 			case PARAGRAPH:
-				return this.paragraph(n, before, after);
+				return this.#paragraph(n, before, after);
 			case HEADING:
-				return this.heading(n);
+				return this.#heading(n);
 			case RULE:
-				return this.rule(n);
+				return this.#rule(n);
 			case CODE:
 				// Unlike remark-stringify, code in phrasing (from HTML such as `<td><pre>`) becomes inline code: a fence
 				// would end the table or paragraph and turn the code into Markdown.
-				return this.active & C.PHRASING ? this.inlineCode(tree.value(n)) : this.code(n);
+				return this.#active & C.PHRASING ? this.#inlineCode(tree.value(n)) : this.#code(n);
 			case HTML:
-				return this.html(n, before, after);
+				return this.#html(n, before, after);
 			case TABLE:
-				return this.table(n);
+				return this.#table(n);
 			case DEFINITION:
-				return this.definition(n);
+				return this.#definition(n);
 			case TEXT:
-				return this.text(tree.value(n), before, after);
+				return this.#text(tree.value(n), before, after);
 			case INLINE_CODE:
-				return this.inlineCode(tree.value(n));
+				return this.#inlineCode(tree.value(n));
 			case INLINE_MATH:
 			case MATH:
-				return this.math(n, kind);
+				return this.#math(n, kind);
 			case LINK:
 			case IMAGE:
-				return this.link(n);
+				return this.#link(n);
 			case LINK_REF:
 			case IMAGE_REF:
-				return this.reference(n, after);
+				return this.#reference(n, after);
 			case FOOTNOTE_REF:
-				return this.footnoteReference(n, before, after);
+				return this.#footnoteReference(n, before, after);
 			case BREAK:
-				return this.hardBreak(before);
+				return this.#hardBreak(before);
 			case YAML:
 			case TOML:
-				return this.frontmatter(n, kind);
+				return this.#frontmatter(n, kind);
 			default:
 				// Emphasis, strong and delete are written by `phrasing`, which `normalize` puts all of them in.
 				throw new Error(
@@ -287,9 +287,9 @@ class MarkdownWriter {
 		}
 	}
 
-	private frontmatter(n: number, kind: number): string {
-		const value = frontmatterBlock(kind, this.tree.value(n));
-		const first = n === this.tree.first(this.root);
+	#frontmatter(n: number, kind: number): string {
+		const value = frontmatterBlock(kind, this.#tree.value(n));
+		const first = n === this.#tree.first(this.#root);
 
 		// Its value would read back as Markdown.
 		if (!first || scanFrontmatter(value)?.end !== value.length) {
@@ -301,24 +301,26 @@ class MarkdownWriter {
 		return value;
 	}
 
-	private rule(n: number): string {
+	#rule(n: number): string {
 		// Unlike remark-stringify, `---` can't start the document, as it would open frontmatter.
-		return this.settings.rule === '-' && n === this.tree.first(this.root) ? '***' : this.settings.rule.repeat(3);
+		return this.#settings.rule === '-' && n === this.#tree.first(this.#root)
+			? '***'
+			: this.#settings.rule.repeat(3);
 	}
 
-	private html(n: number, before: string, after: string): string {
-		const tree = this.tree;
+	#html(n: number, before: string, after: string): string {
+		const tree = this.#tree;
 		const value = tree.value(n);
 
-		if (this.active & C.PHRASING) {
-			const lines = this.htmlLines(value);
+		if (this.#active & C.PHRASING) {
+			const lines = this.#htmlLines(value);
 
 			// Blank HTML, which only plugins can make, could end the paragraph with a blank line, so it's escaped as text.
 			if (/^[ \t]*$/.test(lines)) {
-				return this.text(lines, before, after);
+				return this.#text(lines, before, after);
 			}
 
-			return this.active & C.TABLE_CELL ? escapePipes(lines) : lines;
+			return this.#active & C.TABLE_CELL ? escapePipes(lines) : lines;
 		}
 
 		// Unlike remark-stringify, which keeps up to 3 spaces before flow HTML: they could move it into a list before it,
@@ -327,25 +329,25 @@ class MarkdownWriter {
 	}
 
 	// The label of reference `n`, or '' when it reads back without its `definition`.
-	private referenceLabel(n: number, definition: number | undefined): string {
-		return definition && this.label(definition) ? this.label(n) : '';
+	#referenceLabel(n: number, definition: number | undefined): string {
+		return definition && this.#label(definition) ? this.#label(n) : '';
 	}
 
-	private footnoteReference(n: number, before: string, after: string): string {
-		const label = this.referenceLabel(n, this.footnotes.get(footnoteKey(this.tree.label(n)!)));
+	#footnoteReference(n: number, before: string, after: string): string {
+		const label = this.#referenceLabel(n, this.#footnotes.get(footnoteKey(this.#tree.label(n)!)));
 
 		// Without a definition, the reference comes back as text, so it's escaped as text: remark-stringify writes
 		// `[^<b>]` as is, which comes back as HTML.
-		return label ? '[^' + label + ']' : this.text('[^' + association(this.tree, n) + ']', before, after);
+		return label ? '[^' + label + ']' : this.#text('[^' + association(this.#tree, n) + ']', before, after);
 	}
 
-	private hardBreak(before: string): string {
-		if (!this.oneLine()) {
+	#hardBreak(before: string): string {
+		if (!this.#oneLine()) {
 			return '\\\n';
 		}
 
 		// Unlike remark-stringify, which writes a space. HTML is the only line break that a cell can hold.
-		if (this.active & C.TABLE_CELL) {
+		if (this.#active & C.TABLE_CELL) {
 			return '<br>';
 		}
 
@@ -353,12 +355,12 @@ class MarkdownWriter {
 	}
 
 	// The first character that `n`, which isn't a span, serializes to, for what is written before it.
-	private peek(n: number): string {
-		switch (this.tree.kind(n)) {
+	#peek(n: number): string {
+		switch (this.#tree.kind(n)) {
 			case HTML: {
 				// Unlike remark-stringify, the actual first character: text before ` <div>` that reads as a list item
 				// with it would put the HTML at the start of the item's line.
-				const value = this.tree.value(n);
+				const value = this.#tree.value(n);
 
 				return value && value.charCodeAt(0) !== LESS_THAN_SIGN ? firstInCell(value) : '<';
 			}
@@ -366,7 +368,7 @@ class MarkdownWriter {
 			case CODE:
 				return '`';
 			case LINK:
-				return this.autolink(n) ? '<' : '[';
+				return this.#autolink(n) ? '<' : '[';
 			case IMAGE:
 			case IMAGE_REF:
 				return '!';
@@ -377,25 +379,25 @@ class MarkdownWriter {
 				// Whether `safe` escapes the first character depends on the next one at most, so a prefix saves
 				// escaping the whole text twice. A `<` may still get a backslash from `escapeEmailAutolinks`, which
 				// looks further.
-				const head = this.safe(this.tree.value(n).slice(0, PEEK_LENGTH), '', '');
+				const head = this.#safe(this.#tree.value(n).slice(0, PEEK_LENGTH), '', '');
 
 				if (head.charCodeAt(0) !== LESS_THAN_SIGN) {
 					return firstInCell(head);
 				}
 
-				return firstCharacter(this.handle(n, '', ''));
+				return firstCharacter(this.#handle(n, '', ''));
 			}
 			default:
-				return firstCharacter(this.handle(n, '', ''));
+				return firstCharacter(this.#handle(n, '', ''));
 		}
 	}
 
 	// Writes root, block quote, list, list item or footnote definition `n`, with a stack for the ones inside it instead
 	// of recursion, as their nesting is only bounded by the input. Each line gets the prefixes of all the containers
 	// around it when it's written, so a finished container is never indented again.
-	private flow(n: number): string {
-		const tree = this.tree;
-		const stack = [this.openFlow(n, undefined)];
+	#flow(n: number): string {
+		const tree = this.#tree;
+		const stack = [this.#openFlow(n, undefined)];
 
 		for (;;) {
 			const frame = stack[stack.length - 1];
@@ -406,14 +408,14 @@ class MarkdownWriter {
 
 				const kind = tree.kind(child);
 
-				this.checkKind(kind);
+				this.#checkKind(kind);
 
 				if (containerKind(kind)) {
-					stack.push(this.openFlow(child, frame));
+					stack.push(this.#openFlow(child, frame));
 					continue;
 				}
 
-				const value = this.handle(child, '\n', '\n');
+				const value = this.#handle(child, '\n', '\n');
 
 				// `normalize` drops empty leaves and strips blank HTML lines at the edges, so only containers without
 				// children start with an empty first line.
@@ -423,36 +425,36 @@ class MarkdownWriter {
 					addRule(frame.rule, value);
 				}
 
-				this.append(frame, frame.separator + value);
-				tree.syntax?.[DIRECTIVE]?.addColonLines(this.colonLines, value, frame.prefix.length);
+				this.#append(frame, frame.separator + value);
+				tree.syntax?.[DIRECTIVE]?.addColonLines(this.#colonLines, value, frame.prefix.length);
 			} else {
 				stack.pop();
 
-				const value = this.closeFlow(frame);
+				const value = this.#closeFlow(frame);
 
 				if (!stack.length) {
 					return value;
 				}
 
-				this.appendFlow(stack[stack.length - 1], frame, value);
+				this.#appendFlow(stack[stack.length - 1], frame, value);
 			}
 
 			const outer = stack[stack.length - 1];
 			const written = outer.child;
 
 			if (tree.kind(written) !== LIST) {
-				this.bulletLastUsed = '';
+				this.#bulletLastUsed = '';
 			}
 
 			const next = tree.next(written);
 
-			outer.separator = next ? this.between(written, next, outer.node, outer.index - 1) : '';
+			outer.separator = next ? this.#between(written, next, outer.node, outer.index - 1) : '';
 			outer.child = next;
 		}
 	}
 
-	private openFlow(n: number, outer: FlowFrame | undefined): FlowFrame {
-		const tree = this.tree;
+	#openFlow(n: number, outer: FlowFrame | undefined): FlowFrame {
+		const tree = this.#tree;
 		const prefix = outer ? outer.prefix : '';
 		const frame: FlowFrame = {
 			node: n,
@@ -466,7 +468,7 @@ class MarkdownWriter {
 			rule: undefined,
 			empty: true,
 			marker: '',
-			colonLines: this.colonLines.length,
+			colonLines: this.#colonLines.length,
 		};
 
 		switch (tree.kind(n)) {
@@ -475,15 +477,15 @@ class MarkdownWriter {
 				frame.blankPrefix = prefix + '>';
 				break;
 			case LIST:
-				frame.marker = this.bulletCurrent;
-				this.bulletCurrent = this.listBullet(n);
+				frame.marker = this.#bulletCurrent;
+				this.#bulletCurrent = this.#listBullet(n);
 				break;
 			case ITEM:
-				frame.marker = this.itemMarker(n, outer ? outer.index - 1 : 0);
+				frame.marker = this.#itemMarker(n, outer ? outer.index - 1 : 0);
 				frame.prefix = prefix + ' '.repeat(frame.marker.length);
 				break;
 			case FOOTNOTE:
-				frame.marker = '[^' + this.label(n) + ']:';
+				frame.marker = '[^' + this.#label(n) + ']:';
 
 				// Only plugins can make these, which would read back as text.
 				if (frame.marker === '[^]:') {
@@ -497,7 +499,7 @@ class MarkdownWriter {
 				let content: string | null = null;
 
 				if (tree.kind(label) === PARAGRAPH && tree.flags(label) === LABEL) {
-					content = this.phrasingIn(C.HEADING_ATX | C.DIRECTIVE_LABEL, label, '[', '\n');
+					content = this.#phrasingIn(C.HEADING_ATX | C.DIRECTIVE_LABEL, label, '[', '\n');
 					frame.child = tree.next(label);
 				}
 
@@ -511,8 +513,8 @@ class MarkdownWriter {
 
 	// Finishes writing flow container `frame.node`: its output, with what its first line starts with. Its first line
 	// state becomes the one of that output.
-	private closeFlow(frame: FlowFrame): string {
-		const tree = this.tree;
+	#closeFlow(frame: FlowFrame): string {
+		const tree = this.#tree;
 		const n = frame.node;
 		const rule = (frame.rule ??= { marker: 0, count: 0 });
 		let head = '';
@@ -521,13 +523,13 @@ class MarkdownWriter {
 			case QUOTE:
 				head = frame.empty ? '>' : '> ';
 				rule.marker = -1;
-				this.resolve(frame, true);
+				this.#resolve(frame, true);
 				// They start with `>`, so they can't end a container around it.
-				this.colonLines.length = frame.colonLines;
+				this.#colonLines.length = frame.colonLines;
 				break;
 			case LIST:
-				this.bulletLastUsed = this.bulletCurrent;
-				this.bulletCurrent = frame.marker;
+				this.#bulletLastUsed = this.#bulletCurrent;
+				this.#bulletCurrent = frame.marker;
 				break;
 			case ITEM:
 				head = itemHead(frame.marker, frame.empty, rule);
@@ -541,7 +543,7 @@ class MarkdownWriter {
 			case FOOTNOTE:
 				if (!tree.first(n)) {
 					head = frame.marker;
-				} else if (this.settings.firstLineBlank) {
+				} else if (this.#settings.firstLineBlank) {
 					// An empty first line comes only from a container without children (see `flow`).
 					head = frame.marker + '\n' + (frame.empty ? frame.blankPrefix : frame.prefix);
 				} else {
@@ -553,12 +555,12 @@ class MarkdownWriter {
 			case DIRECTIVE: {
 				const column = frame.prefix.length;
 				// Longer than any line that would end it, so it stands in for those lines in the containers around it.
-				const fence = tree.syntax![DIRECTIVE]!.fence(this.colonLines.splice(frame.colonLines), column);
+				const fence = tree.syntax![DIRECTIVE]!.fence(this.#colonLines.splice(frame.colonLines), column);
 
-				this.colonLines.push([column, fence.length]);
+				this.#colonLines.push([column, fence.length]);
 
 				head = fence + frame.marker + '\n' + frame.prefix;
-				this.append(frame, (frame.result && '\n') + fence);
+				this.#append(frame, (frame.result && '\n') + fence);
 				rule.marker = -1;
 				break;
 			}
@@ -569,17 +571,17 @@ class MarkdownWriter {
 		return head + frame.result;
 	}
 
-	private appendFlow(outer: FlowFrame, frame: FlowFrame, value: string): void {
+	#appendFlow(outer: FlowFrame, frame: FlowFrame, value: string): void {
 		// Its first line continues the line of `outer`, which takes it as it is.
 		if (!outer.rule) {
 			outer.rule = frame.rule;
 			outer.empty = frame.empty;
 		}
 
-		this.append(outer, outer.separator);
-		this.resolve(outer, false);
+		this.#append(outer, outer.separator);
+		this.#resolve(outer, false);
 		outer.result += value;
-		this.budget.fit(outer.result.length);
+		this.#budget.fit(outer.result.length);
 		// The blank prefix of every container but a quote is the one of the container around it, and `closeFlow`
 		// writes a quote's itself.
 		outer.pending = frame.pending;
@@ -587,7 +589,7 @@ class MarkdownWriter {
 
 	// Adds `text` to the output of `frame`, with the prefixes of the lines it starts. A started line gets them when its
 	// first character comes, or the ones for a blank line when it ends empty.
-	private append(frame: FlowFrame, text: string): void {
+	#append(frame: FlowFrame, text: string): void {
 		if (!text) {
 			return;
 		}
@@ -605,23 +607,23 @@ class MarkdownWriter {
 		for (let match = NEXT_LINE_ENDING.exec(text); match; match = NEXT_LINE_ENDING.exec(text)) {
 			const next = NEXT_LINE_ENDING.lastIndex;
 
-			this.resolve(frame, match.index === start);
+			this.#resolve(frame, match.index === start);
 			frame.result += text.slice(start, next);
 			frame.pending = true;
 			start = next;
 		}
 
 		if (start < text.length) {
-			this.resolve(frame, false);
+			this.#resolve(frame, false);
 			frame.result += text.slice(start);
 		}
 	}
 
-	private resolve(frame: FlowFrame, blank: boolean): void {
+	#resolve(frame: FlowFrame, blank: boolean): void {
 		if (frame.pending) {
 			frame.result += blank ? frame.blankPrefix : frame.prefix;
 			frame.pending = false;
-			this.budget.fit(frame.result.length);
+			this.#budget.fit(frame.result.length);
 		}
 	}
 
@@ -629,19 +631,19 @@ class MarkdownWriter {
 	// it would end the paragraph or start a block, and turn the rest of an inline comment into live markup. Only
 	// whitespace inside the HTML changes then, but in an attribute value that can change the value: browsers drop line
 	// endings from a URL but keep spaces. ATX headings and table cells can't hold line endings at all.
-	private htmlLines(value: string): string {
+	#htmlLines(value: string): string {
 		// HTML from a parser starts with `<` and ends with `>`. Other values, which plugins can make, go on one line, as
 		// their first or last line could start a block together with what is written around it.
-		return this.lines(value, value.charCodeAt(0) === LESS_THAN_SIGN && value.endsWith('>'));
+		return this.#lines(value, value.charCodeAt(0) === LESS_THAN_SIGN && value.endsWith('>'));
 	}
 
 	// `value` with its line endings, or without if it can't `keep` any.
-	private lines(value: string, keep: boolean): string {
+	#lines(value: string, keep: boolean): string {
 		if (!hasLineEnding(value)) {
 			return value;
 		}
 
-		if (!keep || this.oneLine()) {
+		if (!keep || this.#oneLine()) {
 			return spaces(value);
 		}
 
@@ -649,7 +651,7 @@ class MarkdownWriter {
 		let result = parts[0];
 
 		for (let i = 1; i < parts.length; i += 2) {
-			result += (interruptsParagraph(parts[i + 1], this.gfm, this.tree.syntax) ? ' ' : parts[i]) + parts[i + 1];
+			result += (interruptsParagraph(parts[i + 1], this.#gfm, this.#tree.syntax) ? ' ' : parts[i]) + parts[i + 1];
 		}
 
 		return result;
@@ -657,8 +659,8 @@ class MarkdownWriter {
 
 	// The line endings between flow siblings `left` and `right`: the join rules of mdast-util-to-markdown and its GFM
 	// extensions, with picomark's own. `index` is the index of `left` in `parent`.
-	private between(left: number, right: number, parent: number, index: number): string {
-		const tree = this.tree;
+	#between(left: number, right: number, parent: number, index: number): string {
+		const tree = this.#tree;
 		const leftKind = tree.kind(left);
 		const rightKind = tree.kind(right);
 
@@ -666,7 +668,7 @@ class MarkdownWriter {
 		// after a list or block quote would continue its last paragraph and move into that container. A table can
 		// interrupt a paragraph, so a tight item stays tight, unless its header row would read as a delimiter row, which
 		// would make the paragraph's last line the header.
-		if (leftKind === TABLE || (rightKind === TABLE && (leftKind !== PARAGRAPH || this.delimiterHeader(right)))) {
+		if (leftKind === TABLE || (rightKind === TABLE && (leftKind !== PARAGRAPH || this.#delimiterHeader(right)))) {
 			return '\n\n';
 		}
 
@@ -674,7 +676,7 @@ class MarkdownWriter {
 		// so the paragraph keeps its checkbox.
 		if (
 			leftKind === DEFINITION &&
-			((this.settings.tightDefinitions && rightKind === DEFINITION) || this.beforeTaskParagraph(parent, index))
+			((this.#settings.tightDefinitions && rightKind === DEFINITION) || this.#beforeTaskParagraph(parent, index))
 		) {
 			return '\n';
 		}
@@ -685,14 +687,14 @@ class MarkdownWriter {
 			return '\n\n';
 		}
 
-		return this.tightBetween(left, right);
+		return this.#tightBetween(left, right);
 	}
 
 	// Whether the header row of `table` would read as a delimiter row. Padding it to one cell per `align` entry, or else
 	// to the widest row, adds empty cells, which a delimiter row can't have.
-	private delimiterHeader(table: number): boolean {
-		const tree = this.tree;
-		const cells = this.rowCells(tree.first(table));
+	#delimiterHeader(table: number): boolean {
+		const tree = this.#tree;
+		const cells = this.#rowCells(tree.first(table));
 		const header = '|' + cells.join('|') + '|';
 		let widest = 0;
 
@@ -709,13 +711,13 @@ class MarkdownWriter {
 		return cells.length >= (tree.value(table).length || widest) && delimiterRow(header, 0, header.length) !== '';
 	}
 
-	private beforeTaskParagraph(parent: number, index: number): boolean {
-		return this.gfm && this.tree.kind(parent) === ITEM && index < this.taskParagraph(parent)[1];
+	#beforeTaskParagraph(parent: number, index: number): boolean {
+		return this.#gfm && this.#tree.kind(parent) === ITEM && index < this.#taskParagraph(parent)[1];
 	}
 
 	// The line endings between blocks in a tight list or list item: one, unless the blocks would then merge.
-	private tightBetween(left: number, right: number): string {
-		const tree = this.tree;
+	#tightBetween(left: number, right: number): string {
+		const tree = this.#tree;
 		const leftKind = tree.kind(left);
 		const rightKind = tree.kind(right);
 
@@ -726,7 +728,7 @@ class MarkdownWriter {
 
 		if (
 			(leftKind === QUOTE && rightKind === QUOTE) ||
-			(leftKind === PARAGRAPH && rightKind === RULE && this.settings.rule === '-')
+			(leftKind === PARAGRAPH && rightKind === RULE && this.#settings.rule === '-')
 		) {
 			return '\n\n';
 		}
@@ -744,8 +746,8 @@ class MarkdownWriter {
 			return '\n';
 		}
 
-		if (!this.continuesTail(tail, right, leftKind)) {
-			return this.readsAsTitle(left, right) ? '\n\\' : '\n';
+		if (!this.#continuesTail(tail, right, leftKind)) {
+			return this.#readsAsTitle(left, right) ? '\n\\' : '\n';
 		}
 
 		// After a block quote, a line of only `>` ends its last block without the blank line that would make the item
@@ -755,8 +757,8 @@ class MarkdownWriter {
 
 	// Whether `right` on the next line would continue or change paragraph, definition or HTML `tail`, the end of a block of
 	// kind `leftKind`.
-	private continuesTail(tail: number, right: number, leftKind: number): boolean {
-		const tree = this.tree;
+	#continuesTail(tail: number, right: number, leftKind: number): boolean {
+		const tree = this.#tree;
 		const rightKind = tree.kind(right);
 
 		// The end of a container ends an HTML block, but not HTML from plugins that is or ends in a paragraph
@@ -779,30 +781,30 @@ class MarkdownWriter {
 			leftKind !== DEFINITION &&
 			(rightKind === PARAGRAPH ||
 				rightKind === DEFINITION ||
-				(rightKind === HEADING && this.headingAsSetext(right)))
+				(rightKind === HEADING && this.#headingAsSetext(right)))
 		);
 	}
 
 	// Whether paragraph or setext heading `right` starts with what would read as the title that definition `left` lacks.
-	private readsAsTitle(left: number, right: number): boolean {
-		const tree = this.tree;
+	#readsAsTitle(left: number, right: number): boolean {
+		const tree = this.#tree;
 		const rightKind = tree.kind(right);
 		const first = tree.first(right);
 
 		return (
 			tree.kind(left) === DEFINITION &&
 			!tree.extra(left) &&
-			(rightKind === PARAGRAPH || (rightKind === HEADING && this.headingAsSetext(right))) &&
+			(rightKind === PARAGRAPH || (rightKind === HEADING && this.#headingAsSetext(right))) &&
 			!attentionKind(tree.kind(first)) &&
-			/^["'(]/.test(this.peek(first))
+			/^["'(]/.test(this.#peek(first))
 		);
 	}
 
 	// The paragraph of a task item that gets the checkbox and its index: its first, after definitions only. Cached,
 	// as every join between those definitions asks.
-	private taskParagraph(item: number): [paragraph: number, index: number] {
-		const tree = this.tree;
-		let result = this.taskParagraphs.get(item);
+	#taskParagraph(item: number): [paragraph: number, index: number] {
+		const tree = this.#tree;
+		let result = this.#taskParagraphs.get(item);
 
 		if (result) {
 			return result;
@@ -824,44 +826,44 @@ class MarkdownWriter {
 			}
 		}
 
-		this.taskParagraphs.set(item, result);
+		this.#taskParagraphs.set(item, result);
 
 		return result;
 	}
 
-	private phrasingIn(construct: number, n: number, before: string, after: string): string {
-		const outer = this.active;
+	#phrasingIn(construct: number, n: number, before: string, after: string): string {
+		const outer = this.#active;
 
-		this.active |= construct | C.PHRASING;
+		this.#active |= construct | C.PHRASING;
 
-		const value = this.phrasing(n, before, after, '');
+		const value = this.#phrasing(n, before, after, '');
 
-		this.active = outer;
+		this.#active = outer;
 
 		return value;
 	}
 
 	// The children of `parent` as phrasing. `outer` is the marker when `parent` is a span. `normalize` leaves no span or
 	// link in one of its kind, so this recurses four levels at most.
-	private phrasing(parent: number, before: string, after: string, outer: string): string {
-		const tree = this.tree;
+	#phrasing(parent: number, before: string, after: string, outer: string): string {
+		const tree = this.#tree;
 		const run: PhrasingRun = { result: '', last: '', before, encodeFirst: '' };
-		let nextMarker = this.marker(tree.first(parent), outer, outer);
+		let nextMarker = this.#marker(tree.first(parent), outer, outer);
 
 		for (let node = tree.first(parent); node; node = tree.next(node)) {
 			const marker = nextMarker;
 			const next = tree.next(node);
 			const kind = tree.kind(node);
 
-			this.checkKind(kind);
-			nextMarker = this.marker(next, marker, outer);
+			this.#checkKind(kind);
+			nextMarker = this.#marker(next, marker, outer);
 
-			const following = next ? nextMarker || this.peek(next) : after;
+			const following = next ? nextMarker || this.#peek(next) : after;
 
 			if (marker) {
-				this.span(run, node, marker, following);
+				this.#span(run, node, marker, following);
 			} else {
-				this.phrase(run, node, following);
+				this.#phrase(run, node, following);
 			}
 		}
 
@@ -871,8 +873,8 @@ class MarkdownWriter {
 	// The marker of span `n` after marker `previous` (or ''), in a span with marker `outer`; '' for other nodes. A marker
 	// next to another one takes the other character, so that they don't read as one run, unless strong is all of an
 	// emphasis (`***a***`). As spans of one kind don't touch or nest, that always reads back.
-	private marker(n: number, previous: string, outer: string): string {
-		const tree = this.tree;
+	#marker(n: number, previous: string, outer: string): string {
+		const tree = this.#tree;
 		const kind = tree.kind(n);
 
 		if (!attentionKind(kind)) {
@@ -884,7 +886,7 @@ class MarkdownWriter {
 		}
 
 		const strong = kind === STRONG;
-		const preferred = strong ? this.settings.strong : this.settings.emphasis;
+		const preferred = strong ? this.#settings.strong : this.#settings.emphasis;
 		const last = !tree.next(n);
 		const taken = previous.startsWith(preferred) || (last && outer.startsWith(preferred));
 		const all = strong && last && !tree.prev(n) && outer.length === 1;
@@ -893,8 +895,8 @@ class MarkdownWriter {
 		return (taken && !all ? other : preferred).repeat(strong ? 2 : 1);
 	}
 
-	private span(run: PhrasingRun, n: number, marker: string, after: string): void {
-		const inner = this.phrasing(n, marker, marker, marker);
+	#span(run: PhrasingRun, n: number, marker: string, after: string): void {
+		const inner = this.#phrasing(n, marker, marker, marker);
 		const [value, encodeBefore, encodeAfter] = writeSpan(inner, marker, run.before, after);
 
 		run.result +=
@@ -904,8 +906,8 @@ class MarkdownWriter {
 		run.encodeFirst = encodeAfter ? firstCharacter(after) : '';
 	}
 
-	private phrase(run: PhrasingRun, node: number, after: string): void {
-		let value = this.handle(node, run.before, after);
+	#phrase(run: PhrasingRun, node: number, after: string): void {
+		let value = this.#handle(node, run.before, after);
 
 		if (!value) {
 			return;
@@ -931,52 +933,52 @@ class MarkdownWriter {
 		run.before = lastCharacter(value);
 	}
 
-	private paragraph(n: number, before: string, after: string): string {
-		const tree = this.tree;
+	#paragraph(n: number, before: string, after: string): string {
+		const tree = this.#tree;
 		const parent = tree.parent(n);
 		let checkbox = '';
 
-		if (this.gfm && tree.kind(parent) === ITEM && this.taskParagraph(parent)[0] === n) {
+		if (this.#gfm && tree.kind(parent) === ITEM && this.#taskParagraph(parent)[0] === n) {
 			checkbox = tree.flags(parent) & CHECKED ? '[x] ' : '[ ] ';
 		}
 
 		// An empty task paragraph serializes as a paragraph of one space.
 		if (checkbox && !tree.first(n)) {
-			return checkbox + this.safe(' ', before, after, this.active | C.PHRASING);
+			return checkbox + this.#safe(' ', before, after, this.#active | C.PHRASING);
 		}
 
 		// Unlike remark-stringify, no line can start another block, which would turn text into HTML, and whitespace at the
 		// start of HTML from plugins is encoded: it would widen a list item's content, so the blocks after it would leave
 		// the item, or make indented code.
-		return guardLines(checkbox + this.phrasingIn(C.PHRASING, n, before, after), this.gfm);
+		return guardLines(checkbox + this.#phrasingIn(C.PHRASING, n, before, after), this.#gfm);
 	}
 
-	private heading(n: number): string {
-		const tree = this.tree;
+	#heading(n: number): string {
+		const tree = this.#tree;
 		const rank = tree.flags(n);
 
-		if (this.headingAsSetext(n)) {
-			const value = guardLines(this.phrasingIn(C.PHRASING, n, '\n', '\n'), this.gfm);
+		if (this.#headingAsSetext(n)) {
+			const value = guardLines(this.#phrasingIn(C.PHRASING, n, '\n', '\n'), this.#gfm);
 			const lineStart = Math.max(value.lastIndexOf('\r'), value.lastIndexOf('\n')) + 1;
 
 			return value + '\n' + (rank === 1 ? '=' : '-').repeat(value.length - lineStart);
 		}
 
 		const sequence = '#'.repeat(rank);
-		const content = encodeLeadingSpace(this.phrasingIn(C.HEADING_ATX, n, '# ', '\n'));
+		const content = encodeLeadingSpace(this.#phrasingIn(C.HEADING_ATX, n, '# ', '\n'));
 		const value = content ? sequence + ' ' + content : sequence;
 
-		return this.settings.closeAtx ? value + ' ' + sequence : value;
+		return this.#settings.closeAtx ? value + ' ' + sequence : value;
 	}
 
-	private headingAsSetext(n: number): boolean {
-		const tree = this.tree;
+	#headingAsSetext(n: number): boolean {
+		const tree = this.#tree;
 
 		if (tree.flags(n) > MAX_SETEXT_DEPTH || !textContent(tree, n)) {
 			return false;
 		}
 
-		if (this.settings.setext && !this.setextLoosens(n)) {
+		if (this.#settings.setext && !this.#setextLoosens(n)) {
 			return true;
 		}
 
@@ -993,7 +995,7 @@ class MarkdownWriter {
 			// Unlike remark, only line endings that are written count: code goes on one line, and HTML may too.
 			if (
 				(kind === TEXT && hasLineEnding(tree.value(child))) ||
-				(kind === HTML && hasLineEnding(this.htmlLines(tree.value(child))))
+				(kind === HTML && hasLineEnding(this.#htmlLines(tree.value(child))))
 			) {
 				return true;
 			}
@@ -1007,8 +1009,8 @@ class MarkdownWriter {
 	// Whether heading `n` in a tight item would need a blank line before it as setext, which makes the item loose, and
 	// not as ATX: after a paragraph, or a definition at the end of a container, which reads as part of a paragraph there.
 	// A block quote ends its last block with `>`.
-	private setextLoosens(n: number): boolean {
-		const tree = this.tree;
+	#setextLoosens(n: number): boolean {
+		const tree = this.#tree;
 		const parent = tree.parent(n);
 		const prev = tree.prev(n);
 
@@ -1022,9 +1024,9 @@ class MarkdownWriter {
 		return tailKind === PARAGRAPH || (tailKind === DEFINITION && prev !== tail);
 	}
 
-	private code(n: number): string {
-		const tree = this.tree;
-		const marker = this.settings.fence;
+	#code(n: number): string {
+		const tree = this.#tree;
+		const marker = this.#settings.fence;
 		const raw = tree.value(n);
 
 		const sequence = marker.repeat(Math.max(longestStreak(raw, marker) + 1, MIN_FENCE_LENGTH));
@@ -1034,7 +1036,7 @@ class MarkdownWriter {
 		let info = '';
 
 		if (lang) {
-			info = this.safe(lang, marker, ' ', this.active | (grave ? C.LANG_GRAVE : C.LANG_TILDE), GRAVE_ACCENT);
+			info = this.#safe(lang, marker, ' ', this.#active | (grave ? C.LANG_GRAVE : C.LANG_TILDE), GRAVE_ACCENT);
 
 			// Unlike remark-stringify, a leading `~` of the info string after a tilde fence is encoded, as it would
 			// lengthen the fence.
@@ -1044,9 +1046,9 @@ class MarkdownWriter {
 		}
 
 		if (lang && meta) {
-			const active = this.active | (grave ? C.META_GRAVE : C.META_TILDE);
+			const active = this.#active | (grave ? C.META_GRAVE : C.META_TILDE);
 
-			info += ' ' + this.safe(meta, ' ', '\n', active, GRAVE_ACCENT);
+			info += ' ' + this.#safe(meta, ' ', '\n', active, GRAVE_ACCENT);
 		}
 
 		return sequence + info + '\n' + (raw && raw + '\n') + sequence;
@@ -1054,13 +1056,13 @@ class MarkdownWriter {
 
 	// The bullet of list `n`, inside its `list` construct. A list right after another one takes the other bullet, which
 	// keeps the two apart.
-	private listBullet(n: number): string {
-		const settings = this.settings;
+	#listBullet(n: number): string {
+		const settings = this.#settings;
 
-		if (this.tree.flags(n) & ORDERED) {
+		if (this.#tree.flags(n) & ORDERED) {
 			const bullet = settings.bulletOrdered;
 
-			if (bullet !== this.bulletLastUsed) {
+			if (bullet !== this.#bulletLastUsed) {
 				return bullet;
 			}
 
@@ -1069,11 +1071,11 @@ class MarkdownWriter {
 
 		const bullet = settings.bullet;
 
-		return bullet === this.bulletLastUsed || this.bulletReadsAsRule(n, bullet) ? settings.bulletOther : bullet;
+		return bullet === this.#bulletLastUsed || this.#bulletReadsAsRule(n, bullet) ? settings.bulletOther : bullet;
 	}
 
-	private bulletReadsAsRule(n: number, bullet: string): boolean {
-		const tree = this.tree;
+	#bulletReadsAsRule(n: number, bullet: string): boolean {
+		const tree = this.#tree;
 		const first = tree.first(n);
 
 		if (!first) {
@@ -1097,7 +1099,7 @@ class MarkdownWriter {
 			return true;
 		}
 
-		if (this.settings.rule !== bullet) {
+		if (this.#settings.rule !== bullet) {
 			return false;
 		}
 
@@ -1111,11 +1113,11 @@ class MarkdownWriter {
 	}
 
 	// The bullet of list item `n`, the child of its list at `index`, and the spaces after it, up to its content.
-	private itemMarker(n: number, index: number): string {
-		const tree = this.tree;
+	#itemMarker(n: number, index: number): string {
+		const tree = this.#tree;
 		const parent = tree.parent(n);
-		const settings = this.settings;
-		let bullet = this.bulletCurrent || settings.bullet;
+		const settings = this.#settings;
+		let bullet = this.#bulletCurrent || settings.bullet;
 
 		if (tree.kind(parent) === LIST && tree.flags(parent) & ORDERED) {
 			const start = tree.number(parent);
@@ -1139,7 +1141,7 @@ class MarkdownWriter {
 		return bullet.padEnd(size);
 	}
 
-	private inlineCode(value: string): string {
+	#inlineCode(value: string): string {
 		// Unlike remark-stringify, code spans go on one line, as they read line endings as spaces: a line ending could
 		// end the paragraph, heading or table row, or start a block, and leave the code as Markdown.
 		let code = spaces(value);
@@ -1154,31 +1156,31 @@ class MarkdownWriter {
 
 		code = sequence + code + sequence;
 
-		return this.active & C.TABLE_CELL ? escapePipes(code) : code;
+		return this.#active & C.TABLE_CELL ? escapePipes(code) : code;
 	}
 
-	private math(n: number, kind: typeof INLINE_MATH | typeof MATH): string {
-		const syntax = this.tree.syntax!;
-		const value = this.tree.value(n);
+	#math(n: number, kind: typeof INLINE_MATH | typeof MATH): string {
+		const syntax = this.#tree.syntax!;
+		const value = this.#tree.value(n);
 
-		if (!(this.active & C.PHRASING)) {
-			return syntax[kind]!.markdown(value, this.tree.label(n));
+		if (!(this.#active & C.PHRASING)) {
+			return syntax[kind]!.markdown(value, this.#tree.label(n));
 		}
 
 		const math = syntax[INLINE_MATH]!.markdown(value, null);
 		// With a line ending after it, `$$` would start a block at the start of a line.
-		const lines = this.lines(math, !math.startsWith('$$'));
+		const lines = this.#lines(math, !math.startsWith('$$'));
 
-		return this.active & C.TABLE_CELL ? escapePipes(lines) : lines;
+		return this.#active & C.TABLE_CELL ? escapePipes(lines) : lines;
 	}
 
-	private autolink(n: number): boolean {
-		const tree = this.tree;
+	#autolink(n: number): boolean {
+		const tree = this.#tree;
 		const url = tree.value(n);
 		const child = tree.first(n);
 
 		if (
-			this.settings.resourceLink ||
+			this.#settings.resourceLink ||
 			!url ||
 			tree.extra(n) ||
 			!child ||
@@ -1190,7 +1192,7 @@ class MarkdownWriter {
 
 		// Unlike remark-stringify, a `|` in a table cell makes it a resource link, as an autolink can't hold the `\|`
 		// it needs there: `%7C` would change the text, and remark keeps the backslash of `<…\|>` in the URL.
-		if (url.includes('|') && this.active & C.TABLE_CELL) {
+		if (url.includes('|') && this.#active & C.TABLE_CELL) {
 			return false;
 		}
 
@@ -1202,45 +1204,45 @@ class MarkdownWriter {
 		return (raw === url || email) && AUTOLINK_URL.test(url);
 	}
 
-	private link(n: number): string {
-		const tree = this.tree;
+	#link(n: number): string {
+		const tree = this.#tree;
 		const image = tree.kind(n) === IMAGE;
 
 		// `autolink` leaves out text that would need escapes there.
-		if (!image && this.autolink(n)) {
+		if (!image && this.#autolink(n)) {
 			return '<' + textContent(tree, n) + '>';
 		}
 
-		const value = (image ? '![' : '[') + this.labelText(n, image) + '](';
+		const value = (image ? '![' : '[') + this.#labelText(n, image) + '](';
 
-		return value + this.resource(tree.value(n), tree.extra(n) || undefined, ')', this.active | C.RESOURCE) + ')';
+		return value + this.#resource(tree.value(n), tree.extra(n) || undefined, ')', this.#active | C.RESOURCE) + ')';
 	}
 
-	private labelText(n: number, image: boolean): string {
+	#labelText(n: number, image: boolean): string {
 		return escapeFootnoteLike(
 			image
-				? escapeEmailAutolinks(this.safe(textContent(this.tree, n), '[', ']', this.active | C.LABEL), ']')
-				: this.phrasingIn(C.LABEL, n, '[', ']'),
+				? escapeEmailAutolinks(this.#safe(textContent(this.#tree, n), '[', ']', this.#active | C.LABEL), ']')
+				: this.#phrasingIn(C.LABEL, n, '[', ']'),
 		);
 	}
 
 	// A destination, then a title unless it's undefined, before `end`: a `)`, or the line ending after a definition.
-	private resource(url: string, title: string | undefined, end: string, active: number): string {
+	#resource(url: string, title: string | undefined, end: string, active: number): string {
 		const enclose = url ? needsEnclosing(url) : title !== undefined || end === '\n';
 		const destination = enclose
-			? '<' + this.safe(url, '<', '>', active | C.DESTINATION_LITERAL) + '>'
-			: this.safe(url, '(', title === undefined ? end : ' ', active | C.DESTINATION_RAW);
+			? '<' + this.#safe(url, '<', '>', active | C.DESTINATION_LITERAL) + '>'
+			: this.#safe(url, '(', title === undefined ? end : ' ', active | C.DESTINATION_RAW);
 
 		if (title === undefined) {
 			return destination;
 		}
 
-		const quote = this.settings.quote;
+		const quote = this.#settings.quote;
 
 		// Unlike remark-stringify, a title can't hold a blank line, which would leave the link or definition as text and
 		// its title as Markdown: the line ending before it is written as a character reference. A CRLF whose CR is encoded
 		// is encoded whole.
-		const escaped = this.safe(
+		const escaped = this.#safe(
 			title,
 			quote,
 			quote,
@@ -1253,8 +1255,8 @@ class MarkdownWriter {
 	// Unlike remark-stringify, the label of reference or definition `n` as it was read, on one line, so it pairs as it did,
 	// or '' if it can't be read again, as some from plugins. Inserted nodes pair by `identifier`, so their `label` is
 	// written only if it matches that.
-	private label(n: number): string {
-		const tree = this.tree;
+	#label(n: number): string {
+		const tree = this.#tree;
 		const footnote = tree.kind(n) === FOOTNOTE || tree.kind(n) === FOOTNOTE_REF;
 		const given = tree.insertedLabels?.get(n);
 		const identifier = tree.label(n)!;
@@ -1271,7 +1273,7 @@ class MarkdownWriter {
 			return '';
 		}
 
-		if (!(this.active & C.TABLE_CELL)) {
+		if (!(this.#active & C.TABLE_CELL)) {
 			return label;
 		}
 
@@ -1281,11 +1283,11 @@ class MarkdownWriter {
 		return escaped.replaceAll('\\|', '|') === label ? escaped : '';
 	}
 
-	private reference(n: number, after: string): string {
-		const tree = this.tree;
+	#reference(n: number, after: string): string {
+		const tree = this.#tree;
 		const image = tree.kind(n) === IMAGE_REF;
 		const type = REFERENCE_TYPES[tree.flags(n) & REFERENCE_TYPE];
-		const reference = this.referenceLabel(n, this.definitions.get(normalizeLabel(tree.label(n)!)));
+		const reference = this.#referenceLabel(n, this.#definitions.get(normalizeLabel(tree.label(n)!)));
 
 		// Unlike remark-stringify, a reference without a definition, which plugins can make, is escaped as text: it
 		// reads back as text anyway, and its brackets could pair with the ones around it. Its text and label are
@@ -1293,14 +1295,14 @@ class MarkdownWriter {
 		if (!reference) {
 			const open = image ? '!\\[' : '\\[';
 			// In the text of a link, a `]` would end it.
-			const close = this.active & C.LABEL ? '\\]' : ']';
+			const close = this.#active & C.LABEL ? '\\]' : ']';
 			const text = image
-				? this.text(textContent(tree, n), open, close)
-				: this.phrasingIn(C.PHRASING, n, open, close);
+				? this.#text(textContent(tree, n), open, close)
+				: this.#phrasingIn(C.PHRASING, n, open, close);
 			let label = '';
 
 			if (type === 'full' || !text) {
-				label = '\\[' + this.text(association(tree, n), '\\[', close) + close;
+				label = '\\[' + this.#text(association(tree, n), '\\[', close) + close;
 			} else if (type === 'collapsed') {
 				label = '\\[' + close;
 			}
@@ -1308,7 +1310,7 @@ class MarkdownWriter {
 			return open + text + close + label;
 		}
 
-		const text = this.labelText(n, image);
+		const text = this.#labelText(n, image);
 		const value = (image ? '![' : '[') + text + '][';
 
 		if (type === 'full' || !text || spaces(text) !== reference) {
@@ -1319,45 +1321,45 @@ class MarkdownWriter {
 		return type === 'shortcut' && after.charCodeAt(0) !== LEFT_SQUARE_BRACKET ? value.slice(0, -1) : value + ']';
 	}
 
-	private definition(n: number): string {
-		const tree = this.tree;
-		const label = this.label(n);
+	#definition(n: number): string {
+		const tree = this.#tree;
+		const label = this.#label(n);
 
 		// It would read back as text, its label and title as Markdown.
 		if (!label) {
 			return '<!---->';
 		}
 
-		return '[' + label + ']: ' + this.resource(tree.value(n), tree.extra(n) || undefined, '\n', this.active);
+		return '[' + label + ']: ' + this.#resource(tree.value(n), tree.extra(n) || undefined, '\n', this.#active);
 	}
 
-	private table(n: number): string {
-		const tree = this.tree;
+	#table(n: number): string {
+		const tree = this.#tree;
 
 		const matrix: string[][] = [];
 
 		for (let row = tree.first(n); row; row = tree.next(row)) {
-			matrix.push(this.rowCells(row));
+			matrix.push(this.#rowCells(row));
 		}
 
-		return markdownTable(matrix, tree.value(n), this.settings, this.budget);
+		return markdownTable(matrix, tree.value(n), this.#settings, this.#budget);
 	}
 
-	private rowCells(row: number): string[] {
-		const tree = this.tree;
+	#rowCells(row: number): string[] {
+		const tree = this.#tree;
 		const cells: string[] = [];
 
 		for (let cell = tree.first(row); cell; cell = tree.next(cell)) {
-			cells.push(this.tableCell(cell));
+			cells.push(this.#tableCell(cell));
 		}
 
 		return cells;
 	}
 
-	private tableCell(n: number): string {
-		const around = this.settings.tableCellPadding ? ' ' : '|';
+	#tableCell(n: number): string {
+		const around = this.#settings.tableCellPadding ? ' ' : '|';
 
-		const value = encodeLeadingSpace(this.phrasingIn(C.TABLE_CELL, n, around, around));
+		const value = encodeLeadingSpace(this.#phrasingIn(C.TABLE_CELL, n, around, around));
 
 		// A cell's content is trimmed when read, so spaces and tabs at its edges, which only character references
 		// make, are encoded too.

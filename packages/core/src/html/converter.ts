@@ -98,13 +98,13 @@ export class Converter {
 	cells: Map<number, [number, number, string]> | undefined;
 	groups: Map<number, number> | undefined;
 	// The URL of the first `base`: undefined before it, empty if it isn't an http or https one.
-	private base: string | undefined;
-	private inTable = false;
-	private inLink = false;
+	#base: string | undefined;
+	#inTable = false;
+	#inLink = false;
 	// How many texts, codes and images that show something were made.
-	private shown = 0;
+	#shown = 0;
 	// The parts of nested flow elements, by the fragment node that stands for them in `out` (see `flow`).
-	private readonly fragments = new Map<number, number[]>();
+	readonly #fragments = new Map<number, number[]>();
 
 	constructor(hast: Hast, tree: Tree) {
 		this.hast = hast;
@@ -137,13 +137,13 @@ export class Converter {
 		const base = this.out.length;
 
 		for (const node of nodes) {
-			this.visit(node, inFlow);
+			this.#visit(node, inFlow);
 		}
 
 		return this.out.splice(base);
 	}
 
-	private visit(n: number, inFlow = false): void {
+	#visit(n: number, inFlow = false): void {
 		const hast = this.hast;
 		const kind = hast.kind(n);
 
@@ -162,14 +162,14 @@ export class Converter {
 			} else {
 				// The nodes stay on `out` for the element around `n`, as taking them would copy them at every level.
 				for (let child = hast.first(n); child; child = hast.next(child)) {
-					this.visit(child);
+					this.#visit(child);
 				}
 			}
 		}
 	}
 
 	setBase(n: number): void {
-		if (this.base !== undefined) {
+		if (this.#base !== undefined) {
 			return;
 		}
 
@@ -177,7 +177,7 @@ export class Converter {
 		// `javascript:` base would turn every relative link into a script.
 		const base = URL.parse(this.hast.attribute(n, 'href') ?? '');
 
-		this.base = base?.protocol === 'http:' || base?.protocol === 'https:' ? base.href : '';
+		this.#base = base?.protocol === 'http:' || base?.protocol === 'https:' ? base.href : '';
 	}
 
 	// In another flow element, the parts (all flow) stay together as one fragment, which the outer `wrap` passes as
@@ -186,24 +186,24 @@ export class Converter {
 		const out = this.out;
 		const parts = wrap(this.tree, this.children(n, true));
 
-		if (inFlow && parts.length === 1 && this.fragments.has(parts[0])) {
+		if (inFlow && parts.length === 1 && this.#fragments.has(parts[0])) {
 			out.push(parts[0]);
 		} else if (inFlow && parts.length > 1) {
 			const fragment = this.tree.makeNode(ROOT);
 
-			this.fragments.set(fragment, parts);
+			this.#fragments.set(fragment, parts);
 			out.push(fragment);
 		} else {
-			this.expand(parts);
+			this.#expand(parts);
 		}
 	}
 
-	private expand(nodes: number[]): void {
+	#expand(nodes: number[]): void {
 		for (const node of nodes) {
-			const parts = this.fragments.get(node);
+			const parts = this.#fragments.get(node);
 
 			if (parts) {
-				this.expand(parts);
+				this.#expand(parts);
 			} else {
 				this.out.push(node);
 			}
@@ -226,17 +226,17 @@ export class Converter {
 
 	table(n: number): void {
 		// A table in another becomes text.
-		if (this.inTable) {
+		if (this.#inTable) {
 			this.leaf(TEXT, n, toText(this.hast, n));
 
 			return;
 		}
 
-		this.inTable = true;
+		this.#inTable = true;
 
 		const children = this.children(n);
 
-		this.inTable = false;
+		this.#inTable = false;
 		table(this, n, children, isHeadless(this.hast, n));
 	}
 
@@ -246,31 +246,33 @@ export class Converter {
 			return pushAll(this.out, this.children(n));
 		}
 
-		const { shown, inLink } = this;
+		const shown = this.#shown;
+		const inLink = this.#inLink;
 
-		this.inLink = true;
+		this.#inLink = true;
 
 		const children = this.children(n);
 
-		this.inLink = inLink;
+		this.#inLink = inLink;
 
 		// After the children, as a `base` among them counts (hast-util-to-mdast resolves last).
-		const url = this.resolve(this.hast.attribute(n, 'href') || null);
+		const url = this.#resolve(this.hast.attribute(n, 'href') || null);
 
-		this.link(n, children, url, shown, [emptyLinkLabel(this.hast, n)]);
+		this.#link(n, children, url, shown, [emptyLinkLabel(this.hast, n)]);
 	}
 
 	iframe(n: number): void {
 		const source = this.hast.attribute(n, 'src') || '';
 
 		if (source) {
-			this.link(n, [], this.resolve(source), this.shown, [this.hast.attribute(n, 'title')]);
+			this.#link(n, [], this.#resolve(source), this.#shown, [this.hast.attribute(n, 'title')]);
 		}
 	}
 
 	media(n: number): void {
 		const hast = this.hast;
-		const { tree, shown } = this;
+		const tree = this.tree;
+		const shown = this.#shown;
 		let nodes = this.children(n);
 
 		if (nodes.some((node) => hasLink(tree, node) || hasFlow(tree, node))) {
@@ -284,17 +286,17 @@ export class Converter {
 		if (poster) {
 			const alt = nodes.map((node) => textContent(tree, node)).join('');
 
-			nodes = [this.image(this.resolve(poster), null, alt, n)];
+			nodes = [this.#image(this.#resolve(poster), null, alt, n)];
 		}
 
-		const url = this.resolve(source);
+		const url = this.#resolve(source);
 
 		// Unlike in hast-util-to-mdast, only http, https and relative URLs get a link: media never run a `javascript:` one.
 		if (!source || !/^https?:$/.test(URL.parse(url, 'http://a')?.protocol ?? '')) {
 			return pushAll(this.out, nodes);
 		}
 
-		this.link(n, nodes, url, shown, this.inLink ? [] : [hast.attribute(n, 'title'), source]);
+		this.#link(n, nodes, url, shown, this.#inLink ? [] : [hast.attribute(n, 'title'), source]);
 	}
 
 	code(n: number): void {
@@ -337,7 +339,7 @@ export class Converter {
 		const start = this.hast.start(from);
 
 		if (kind === IMAGE || (kind !== TABLE && VISIBLE.test(value))) {
-			this.shown++;
+			this.#shown++;
 		}
 
 		return this.tree.make(kind, flags, value, extra, null, start, start < 0 ? -1 : this.hast.end(from));
@@ -358,8 +360,8 @@ export class Converter {
 
 	// Adds a link with the position of the HTML node `n` and these children to `out`. If nothing was shown since `shown`,
 	// it gets the first visible label as its text, or is left out without one, and the children go after it.
-	private link(n: number, children: number[], url: string, shown: number, labels: (string | undefined)[]): void {
-		const empty = this.shown === shown;
+	#link(n: number, children: number[], url: string, shown: number, labels: (string | undefined)[]): void {
+		const empty = this.#shown === shown;
 		const label = empty && labels.map(collapse).find((text) => VISIBLE.test(text));
 		const title = collapse(this.hast.attribute(n, 'title')) || null;
 
@@ -378,12 +380,12 @@ export class Converter {
 	}
 
 	text(value: string): number {
-		this.shown++;
+		this.#shown++;
 
 		return this.tree.make(TEXT, 0, value, null, null, -1, -1);
 	}
 
-	private image(url: string, title: string | null, alt: string, from: number): number {
+	#image(url: string, title: string | null, alt: string, from: number): number {
 		// Encoded as in `link`.
 		const image = this.make(IMAGE, 0, normalizeUri(url), title, from);
 
@@ -396,24 +398,24 @@ export class Converter {
 
 	img(n: number): void {
 		const alt = collapse(this.hast.attribute(n, 'alt'));
-		const url = this.resolve(this.hast.attribute(n, 'src') || null);
+		const url = this.#resolve(this.hast.attribute(n, 'src') || null);
 
-		this.out.push(this.image(url, collapse(this.hast.attribute(n, 'title')) || null, alt, n));
+		this.out.push(this.#image(url, collapse(this.hast.attribute(n, 'title')) || null, alt, n));
 	}
 
-	private resolve(url: string | null): string {
+	#resolve(url: string | null): string {
 		if (url === null) {
 			return '';
 		}
 
-		if (!this.base) {
+		if (!this.#base) {
 			return url;
 		}
 
 		// Parsing against a base takes as long as the base, even where the result is dropped.
-		this.tree.budget.spend(this.base.length);
+		this.tree.budget.spend(this.#base.length);
 
-		return URL.parse(url, this.base)?.href ?? url;
+		return URL.parse(url, this.#base)?.href ?? url;
 	}
 }
 

@@ -9,83 +9,83 @@ import type { Tree } from './arena.ts';
 
 // Adjacent text slots join into one text node.
 export class InlineBuilder {
-	private readonly inline: Inline;
-	private readonly tree: Tree;
+	readonly #inline: Inline;
+	readonly #tree: Tree;
 
-	private textFrom = -1;
-	private textTo = 0;
-	private value = '';
-	private clean = true;
+	#textFrom = -1;
+	#textTo = 0;
+	#value = '';
+	#clean = true;
 
 	constructor(inline: Inline) {
-		this.inline = inline;
-		this.tree = inline.tree!;
+		this.#inline = inline;
+		this.#tree = inline.tree!;
 	}
 
 	// Adds the inline nodes of `text`, trimmed by `trimInline`, to `parent`. `block` and `base` map offsets in `text` to
 	// the source.
 	build(text: string, parent: number, block: Anchors, base: number): void {
-		const inline = this.inline;
+		const inline = this.#inline;
 
 		inline.block = block;
 		inline.base = base;
 		inline.collect(text);
-		this.finish(text, parent);
+		this.#finish(text, parent);
 		trimShared();
 	}
 
-	private src(offset: number): number {
-		return sourceOffset(this.inline.block, this.inline.base + offset);
+	#src(offset: number): number {
+		return sourceOffset(this.#inline.block, this.#inline.base + offset);
 	}
 
 	// The source offset after the character before `offset`, which may be a CRLF line ending.
-	private srcEnd(offset: number): number {
-		const source = this.tree.source;
-		const at = sourceOffset(this.inline.block, this.inline.base + offset - 1);
+	#srcEnd(offset: number): number {
+		const source = this.#tree.source;
+		const at = sourceOffset(this.#inline.block, this.#inline.base + offset - 1);
 
 		return at + (source.charCodeAt(at) === CARRIAGE_RETURN && source.charCodeAt(at + 1) === LINE_FEED ? 2 : 1);
 	}
 
-	private piece(text: string, from: number, to: number, value: string | null, clean: boolean): void {
+	#piece(text: string, from: number, to: number, value: string | null, clean: boolean): void {
 		if (from === to) {
 			return;
 		}
 
-		if (this.textFrom < 0) {
-			this.textFrom = from;
+		if (this.#textFrom < 0) {
+			this.#textFrom = from;
 		}
 
-		this.textTo = to;
-		this.value += value ?? text.slice(from, to);
-		this.clean &&= clean;
+		this.#textTo = to;
+		this.#value += value ?? text.slice(from, to);
+		this.#clean &&= clean;
 	}
 
-	private flush(parent: number): void {
-		if (this.textFrom < 0) {
+	#flush(parent: number): void {
+		if (this.#textFrom < 0) {
 			return;
 		}
 
-		const tree = this.tree;
-		const end = this.srcEnd(this.textTo);
-		let start = this.src(this.textFrom);
+		const tree = this.#tree;
+		const end = this.#srcEnd(this.#textTo);
+		let start = this.#src(this.#textFrom);
 
 		// In table cells, `\|` is already unescaped, but text starting with it starts at its backslash.
 		if (tree.source.charCodeAt(start) === VERTICAL_LINE && tree.source.charCodeAt(start - 1) === REVERSE_SOLIDUS) {
 			start--;
 		}
 
-		const n = tree.make(TEXT, this.clean ? CLEAN : 0, this.value, null, null, start, end);
+		const n = tree.make(TEXT, this.#clean ? CLEAN : 0, this.#value, null, null, start, end);
 
 		tree.append(parent, n);
 
-		this.textFrom = -1;
-		this.value = '';
-		this.clean = true;
+		this.#textFrom = -1;
+		this.#value = '';
+		this.#clean = true;
 	}
 
-	private finish(text: string, root: number): void {
-		const tree = this.tree;
-		const inline = this.inline;
+	#finish(text: string, root: number): void {
+		const tree = this.#tree;
+		const inline = this.#inline;
 		const delimiters = inline.delimiters;
 		const parents = [root];
 		let parent = root;
@@ -94,7 +94,7 @@ export class InlineBuilder {
 			const closeCount = inline.closeCount[slot];
 
 			if (closeCount !== 0) {
-				this.flush(parent);
+				this.#flush(parent);
 
 				for (let i = closeCount; i > 0; i--) {
 					parents.pop();
@@ -108,43 +108,43 @@ export class InlineBuilder {
 
 			switch (inline.slotKind[slot]) {
 				case RUN:
-					this.piece(text, from, to, null, true);
+					this.#piece(text, from, to, null, true);
 					break;
 				case VALUE:
-					this.piece(text, from, to, inline.value[slot], false);
+					this.#piece(text, from, to, inline.value[slot], false);
 					break;
 				case DELIMITER: {
 					const id = inline.delimiterOf[slot];
 
-					this.piece(text, from + delimiters.closeUsed[id], to - delimiters.openUsed[id], null, true);
+					this.#piece(text, from + delimiters.closeUsed[id], to - delimiters.openUsed[id], null, true);
 					break;
 				}
 				case LEAF:
-					this.flush(parent);
-					tree.append(parent, this.node(slot, 0, null));
+					this.#flush(parent);
+					tree.append(parent, this.#node(slot, 0, null));
 					break;
 				case OPEN_NODE: {
-					this.flush(parent);
+					this.#flush(parent);
 
-					const n = this.node(slot, inline.nodeFlags[slot], inline.extra[slot]);
+					const n = this.#node(slot, inline.nodeFlags[slot], inline.extra[slot]);
 
 					tree.append(parent, n);
 					parents.push((parent = n));
 					break;
 				}
 				case CLOSE_NODE:
-					this.flush(parent);
+					this.#flush(parent);
 					parents.pop();
 					parent = parents[parents.length - 1];
 					break;
 			}
 
 			if (inline.lastOpen[slot] !== 0) {
-				this.flush(parent);
+				this.#flush(parent);
 
 				for (let m = inline.lastOpen[slot]; m !== 0; m = inline.matchOlder[m]) {
-					const start = this.src(inline.matchStart[m]);
-					const n = tree.makeNode(inline.matchKind[m], 0, start, this.srcEnd(inline.matchEnd[m]));
+					const start = this.#src(inline.matchStart[m]);
+					const n = tree.makeNode(inline.matchKind[m], 0, start, this.#srcEnd(inline.matchEnd[m]));
 
 					tree.append(parent, n);
 					parents.push((parent = n));
@@ -152,20 +152,20 @@ export class InlineBuilder {
 			}
 		}
 
-		this.flush(parent);
+		this.#flush(parent);
 	}
 
-	private node(slot: number, flags: number, extra: string | null): number {
-		const inline = this.inline;
+	#node(slot: number, flags: number, extra: string | null): number {
+		const inline = this.#inline;
 
-		return this.tree.make(
+		return this.#tree.make(
 			inline.nodeKind[slot],
 			flags,
 			inline.value[slot],
 			extra,
 			inline.label[slot],
-			this.src(inline.from[slot]),
-			this.srcEnd(inline.to[slot]),
+			this.#src(inline.from[slot]),
+			this.#srcEnd(inline.to[slot]),
 		);
 	}
 }

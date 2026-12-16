@@ -90,9 +90,9 @@ export class HtmlRenderer {
 	html = '';
 	column = 0;
 	readonly notes: FootnoteRefs;
-	private readonly inline: InlineRenderer | undefined;
+	readonly #inline: InlineRenderer | undefined;
 	// Normalized reference labels, as documents often reference the same label many times.
-	private readonly keys = new Map<string, string>();
+	readonly #keys = new Map<string, string>();
 	// `data.hName` of nodes; plugins have run, so it no longer changes.
 	readonly names: Map<number, string> | undefined;
 
@@ -110,10 +110,10 @@ export class HtmlRenderer {
 		const lazy = document.lazy;
 
 		if (lazy !== undefined) {
-			this.inline = new InlineRenderer(lazy.direct, document.tree.budget, options);
+			this.#inline = new InlineRenderer(lazy.direct, document.tree.budget, options);
 		}
 
-		this.notes = this.inline?.notes ?? new FootnoteRefs(() => this.document.footnotes.keys());
+		this.notes = this.#inline?.notes ?? new FootnoteRefs(() => this.document.footnotes.keys());
 	}
 
 	render(): string {
@@ -135,7 +135,7 @@ export class HtmlRenderer {
 		while (n) {
 			this.tree.budget.fit(this.html.length);
 
-			if (this.enter(n)) {
+			if (this.#enter(n)) {
 				const first = tree.first(n);
 
 				if (first) {
@@ -143,7 +143,7 @@ export class HtmlRenderer {
 					continue;
 				}
 
-				this.exit(n);
+				this.#exit(n);
 			}
 
 			while (n) {
@@ -165,12 +165,12 @@ export class HtmlRenderer {
 					return;
 				}
 
-				this.exit(n);
+				this.#exit(n);
 			}
 		}
 	}
 
-	private renderSyntax(n: number, syntax: NodeSyntax): void {
+	#renderSyntax(n: number, syntax: NodeSyntax): void {
 		const [tag, attributes, content, end] = syntax.html(this.tree.value(n));
 		const extra = this.tree.attributes?.get(n);
 
@@ -182,7 +182,7 @@ export class HtmlRenderer {
 	}
 
 	// Returns whether to render the children and call `exit`.
-	private enter(n: number): boolean {
+	#enter(n: number): boolean {
 		const tree = this.tree;
 
 		switch (tree.kind(n)) {
@@ -201,7 +201,7 @@ export class HtmlRenderer {
 
 				return false;
 			case BREAK:
-				this.html += this.void(n, '<br />') + '\n';
+				this.html += this.#void(n, '<br />') + '\n';
 
 				return false;
 			case HTML:
@@ -210,12 +210,12 @@ export class HtmlRenderer {
 				return false;
 			case LINK:
 			case LINK_REF:
-				this.html += this.linkStart(n);
+				this.html += this.#linkStart(n);
 
 				return true;
 			case IMAGE:
 			case IMAGE_REF:
-				this.html += this.image(n);
+				this.html += this.#image(n);
 
 				return false;
 			case FOOTNOTE_REF:
@@ -223,13 +223,13 @@ export class HtmlRenderer {
 
 				return false;
 			case PARAGRAPH:
-				this.html += (this.tight(n) ? '' : this.open(n, '<p>')) + taskCheckbox(this, n);
-				this.html = renderPending(this.html, this.document, this.inline, n);
+				this.html += (this.#tight(n) ? '' : this.open(n, '<p>')) + taskCheckbox(this, n);
+				this.html = renderPending(this.html, this.document, this.#inline, n);
 
 				return true;
 			case HEADING:
 				this.html += this.open(n, '<h' + tree.flags(n) + '>');
-				this.html = renderPending(this.html, this.document, this.inline, n);
+				this.html = renderPending(this.html, this.document, this.#inline, n);
 
 				return true;
 			case QUOTE:
@@ -237,15 +237,15 @@ export class HtmlRenderer {
 
 				return true;
 			case LIST:
-				this.html += this.list(n);
+				this.html += this.#list(n);
 
 				return true;
 			case ITEM:
-				this.html += this.item(n);
+				this.html += this.#item(n);
 
 				return true;
 			case RULE:
-				this.html += this.void(n, '<hr />') + '\n';
+				this.html += this.#void(n, '<hr />') + '\n';
 
 				return false;
 			case CODE:
@@ -254,7 +254,7 @@ export class HtmlRenderer {
 				return false;
 			case TABLE:
 				enterTable(this, n);
-				this.html = renderPending(this.html, this.document, this.inline, n);
+				this.html = renderPending(this.html, this.document, this.#inline, n);
 
 				return true;
 			case ROW:
@@ -272,7 +272,7 @@ export class HtmlRenderer {
 				const syntax = tree.syntax?.[tree.kind(n) as keyof SyntaxHooks];
 
 				if (syntax !== undefined) {
-					this.renderSyntax(n, syntax);
+					this.#renderSyntax(n, syntax);
 
 					return false;
 				}
@@ -285,15 +285,15 @@ export class HtmlRenderer {
 	}
 
 	// Unlike in remark-rehype, a reference without definition, which only plugins can make, renders as its text.
-	private linkStart(n: number): string {
-		const target = this.target(n);
+	#linkStart(n: number): string {
+		const target = this.#target(n);
 
-		return target ? this.open(n, '<a>', this.destination(n, target, 'href', '')) : '';
+		return target ? this.open(n, '<a>', this.#destination(n, target, 'href', '')) : '';
 	}
 
-	private image(n: number): string {
-		const target = this.target(n);
-		const alt = escapeHtml(this.alt(n));
+	#image(n: number): string {
+		const target = this.#target(n);
+		const alt = escapeHtml(this.#alt(n));
 
 		if (!target) {
 			return alt;
@@ -302,10 +302,10 @@ export class HtmlRenderer {
 		// Like remark-rehype, an image inserted without `alt` has no `alt` attribute.
 		const altAttribute = this.tree.flags(n) & NO_ALT || this.sets(n, 'alt') ? '' : ' alt="' + alt + '"';
 
-		return this.void(n, '<img />', this.destination(n, target, 'src', altAttribute));
+		return this.#void(n, '<img />', this.#destination(n, target, 'src', altAttribute));
 	}
 
-	private list(n: number): string {
+	#list(n: number): string {
 		const tree = this.tree;
 		let task = false;
 
@@ -322,7 +322,7 @@ export class HtmlRenderer {
 		);
 	}
 
-	private item(n: number): string {
+	#item(n: number): string {
 		const tree = this.tree;
 		const state = tree.flags(n) & (UNCHECKED | CHECKED);
 		const start = this.open(n, '<li>', state && !this.sets(n, 'class') ? TASK_ITEM_CLASS : '');
@@ -343,7 +343,7 @@ export class HtmlRenderer {
 		return child && (loose || !this.paragraph(child)) ? start + '\n' : start;
 	}
 
-	private exit(n: number): void {
+	#exit(n: number): void {
 		const tree = this.tree;
 
 		switch (tree.kind(n)) {
@@ -354,10 +354,10 @@ export class HtmlRenderer {
 				break;
 			case LINK:
 			case LINK_REF:
-				this.html += this.target(n) ? this.close(n, '</a>') : '';
+				this.html += this.#target(n) ? this.close(n, '</a>') : '';
 				break;
 			case PARAGRAPH:
-				if (!this.tight(n)) {
+				if (!this.#tight(n)) {
 					this.html += this.close(n, '</p>\n');
 				} else if (rendered(tree, tree.next(n))) {
 					this.html += '\n';
@@ -389,7 +389,7 @@ export class HtmlRenderer {
 	}
 
 	// A paragraph directly in an item of a tight list renders without `<p>`.
-	private tight(n: number): boolean {
+	#tight(n: number): boolean {
 		const tree = this.tree;
 		const parent = tree.parent(n);
 
@@ -402,7 +402,7 @@ export class HtmlRenderer {
 	}
 
 	// The node holding the destination and title of a link or image, or 0 for a reference without definition.
-	private target(n: number): number {
+	#target(n: number): number {
 		const kind = this.tree.kind(n);
 
 		if (kind === LINK || kind === IMAGE) {
@@ -410,10 +410,10 @@ export class HtmlRenderer {
 		}
 
 		const label = this.tree.label(n)!;
-		let key = this.keys.get(label);
+		let key = this.#keys.get(label);
 
 		if (key === undefined) {
-			this.keys.set(label, (key = normalizeLabel(label)));
+			this.#keys.set(label, (key = normalizeLabel(label)));
 		}
 
 		return this.document.definitions.get(key) ?? 0;
@@ -421,7 +421,7 @@ export class HtmlRenderer {
 
 	// The URL and title that a plugin replaced aren't written, as a reference would write its definition's again for
 	// nothing.
-	private destination(n: number, target: number, name: string, alt: string): string {
+	#destination(n: number, target: number, name: string, alt: string): string {
 		const tree = this.tree;
 
 		return (
@@ -464,7 +464,7 @@ export class HtmlRenderer {
 		return name === undefined ? end : '</' + name + end.slice(end.indexOf('>'));
 	}
 
-	private void(n: number, start: string, attributes?: string): string {
+	#void(n: number, start: string, attributes?: string): string {
 		const name = this.names?.get(n);
 
 		return this.open(n, name === undefined || VOID_ELEMENTS.has(name) ? start : `<${name}></${name}>`, attributes);
@@ -478,7 +478,7 @@ export class HtmlRenderer {
 	}
 
 	// Image descriptions render as plain text, as in the direct renderer.
-	private alt(image: number): string {
+	#alt(image: number): string {
 		const tree = this.tree;
 		let alt = '';
 

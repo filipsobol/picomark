@@ -221,34 +221,34 @@ class View {
 class Walk {
 	readonly tree: Tree;
 	readonly positions: boolean;
-	private readonly document: Document;
-	private readonly views: (View | undefined)[];
+	readonly #document: Document;
+	readonly #views: (View | undefined)[];
 	// The `children` that plugins read, by node, until they change: reading the siblings of every node would take
 	// quadratic time.
 	children: Map<number, readonly NodeView[]> | undefined;
-	private readonly handlers: ({ plugin: Plugin; visit: Visitor }[] | undefined)[] = [];
+	readonly #handlers: ({ plugin: Plugin; visit: Visitor }[] | undefined)[] = [];
 	// Roots of subtrees inserted during the current pass, visited in the next.
-	private inserted: number[] = [];
+	#inserted: number[] = [];
 	// Lists whose items or their children plugins changed, whose looseness is worked out again at the end.
-	private readonly editedLists = new Set<number>();
-	private plugin = '';
-	private inserter = '';
-	private done = false;
+	readonly #editedLists = new Set<number>();
+	#plugin = '';
+	#inserter = '';
+	#done = false;
 	// What edits added to the weight of the tree, less what they removed.
-	private added = 0;
+	#added = 0;
 	// What reads may still walk: a unit per node and per 256 characters of its value, per 8 `children` not read before, or
 	// for what `data` copies (see `dataUnits`). Reading the text of each of many nested nodes, or the siblings after
 	// each of many edits, would take quadratic time.
-	private readsLeft: number;
-	private readonly context: Context;
+	#readsLeft: number;
+	readonly #context: Context;
 
 	constructor(document: Document, positions: boolean) {
-		this.document = document;
+		this.#document = document;
 		this.positions = positions;
 		this.tree = document.tree;
-		this.views = new Array(document.tree.size);
-		this.readsLeft = BASE_READS + READS_PER_CHARACTER * document.tree.budget.size;
-		this.context = {
+		this.#views = new Array(document.tree.size);
+		this.#readsLeft = BASE_READS + READS_PER_CHARACTER * document.tree.budget.size;
+		this.#context = {
 			source: document.tree.source,
 			parent: (node) => this.parent(node),
 			descendants: (node, type) => this.descendants(node, type),
@@ -270,40 +270,40 @@ class Walk {
 		const tree = this.tree;
 
 		for (const plugin of plugins) {
-			this.register(plugin);
+			this.#register(plugin);
 		}
 
 		// Visitors of inline nodes need them all.
-		if (this.handlers.some((list, kind) => list !== undefined && inTextKind(kind))) {
-			buildPending(this.document, this.document.root);
+		if (this.#handlers.some((list, kind) => list !== undefined && inTextKind(kind))) {
+			buildPending(this.#document, this.#document.root);
 		}
 
 		try {
 			tree.pass = 1;
-			this.hooks(plugins, 'before');
+			this.#hooks(plugins, 'before');
 
-			if (this.handlers.length) {
-				this.passes();
+			if (this.#handlers.length) {
+				this.#passes();
 			}
 
-			this.hooks(plugins, 'after');
+			this.#hooks(plugins, 'after');
 
-			for (const list of this.editedLists) {
-				this.relist(list);
+			for (const list of this.#editedLists) {
+				this.#relist(list);
 			}
 
 			// What plugins add to the tree counts as input, so the budget grows by it.
-			const added = Math.max(0, this.added);
+			const added = Math.max(0, this.#added);
 
 			tree.budget.grow(added, added / ADDED_OUTPUT_DIVISOR);
 		} finally {
-			this.done = true;
+			this.#done = true;
 			this.children = undefined;
 			tree.pass = 0;
 		}
 	}
 
-	private register(plugin: Plugin): void {
+	#register(plugin: Plugin): void {
 		if (!plugin || typeof plugin !== 'object' || typeof plugin.name !== 'string') {
 			throw new TypeError('picomark: a plugin must be an object with a `name`, got ' + describe(plugin));
 		}
@@ -331,59 +331,59 @@ class Walk {
 			}
 
 			if (key !== 'before' && key !== 'after') {
-				(this.handlers[TYPES.indexOf(key)] ??= []).push({ plugin, visit: visit as Visitor });
+				(this.#handlers[TYPES.indexOf(key)] ??= []).push({ plugin, visit: visit as Visitor });
 			}
 		}
 	}
 
-	private hooks(plugins: Plugin[], name: 'before' | 'after'): void {
+	#hooks(plugins: Plugin[], name: 'before' | 'after'): void {
 		for (const plugin of plugins) {
 			const hook = plugin[name];
 
 			if (hook) {
-				this.call(plugin, hook as Visitor, this.document.root, name);
+				this.#call(plugin, hook as Visitor, this.#document.root, name);
 			}
 		}
 	}
 
-	private passes(): void {
+	#passes(): void {
 		const tree = this.tree;
 
 		let maxSize = Infinity;
 
-		this.visit(this.document.root);
+		this.#visit(this.#document.root);
 
-		for (let pass = 2; this.inserted.length; pass++) {
+		for (let pass = 2; this.#inserted.length; pass++) {
 			if (pass === 3) {
 				maxSize = BASE_GROWTH + (1 + MAX_GROWTH) * tree.size;
 			}
 
 			tree.pass = pass;
 
-			const roots = this.inserted;
+			const roots = this.#inserted;
 
-			this.inserted = [];
+			this.#inserted = [];
 
 			for (const root of roots) {
 				if (pass > MAX_PASSES || tree.size > maxSize) {
 					throw new Error(
-						`picomark: plugins still inserted nodes after ${pass - 1} passes; last inserted by ${this.inserter}. ` +
+						`picomark: plugins still inserted nodes after ${pass - 1} passes; last inserted by ${this.#inserter}. ` +
 							'A visitor that replaces a node with a node of the same type needs to stop, for example by checking a field.',
 					);
 				}
 
 				// A root inside another subtree inserted in the same pass is visited with it.
 				if (!tree.removed(root) && tree.born(tree.parent(root)) !== tree.born(root)) {
-					this.visit(root);
+					this.#visit(root);
 				}
 			}
 		}
 	}
 
-	private call(plugin: Plugin, hook: Visitor, n: number, name: string = TYPES[this.tree.kind(n)]): void {
-		this.plugin = plugin.name;
+	#call(plugin: Plugin, hook: Visitor, n: number, name: string = TYPES[this.tree.kind(n)]): void {
+		this.#plugin = plugin.name;
 
-		const result: unknown = hook.call(plugin, this.view(n) as unknown as NodeView, this.context);
+		const result: unknown = hook.call(plugin, this.view(n) as unknown as NodeView, this.#context);
 
 		// Edits after an `await` would come after serializing, and fail on the finished walk.
 		if (typeof (result as PromiseLike<unknown> | undefined)?.then === 'function') {
@@ -394,7 +394,7 @@ class Walk {
 	}
 
 	// Nodes inserted in this pass wait for the next; removed nodes are skipped.
-	private visit(root: number): void {
+	#visit(root: number): void {
 		const tree = this.tree;
 		const pass = tree.pass;
 		let enter = true;
@@ -402,10 +402,10 @@ class Walk {
 		// Removed nodes keep their links, so the walk continues after them.
 		for (let n = root; n; n = tree.following(n, root, enter)) {
 			const kind = tree.kind(n);
-			const list = tree.born(n) === pass ? undefined : this.handlers[kind];
+			const list = tree.born(n) === pass ? undefined : this.#handlers[kind];
 
 			for (let i = 0; list && i < list.length && !tree.removed(n); i++) {
-				this.call(list[i].plugin, list[i].visit, n);
+				this.#call(list[i].plugin, list[i].visit, n);
 			}
 
 			// Image descriptions are the `alt` field.
@@ -414,9 +414,9 @@ class Walk {
 	}
 
 	read(units: number): void {
-		this.readsLeft -= units;
+		this.#readsLeft -= units;
 
-		if (this.readsLeft < 0) {
+		if (this.#readsLeft < 0) {
 			throw new RangeError('picomark: plugins read too much of the document');
 		}
 	}
@@ -426,13 +426,13 @@ class Walk {
 			this.read(1 + (this.tree.value(node).length >> 8));
 		}
 
-		buildPending(this.document, n);
+		buildPending(this.#document, n);
 
 		return n;
 	}
 
 	view(n: number): View {
-		return (this.views[n] ??= new View(this, n));
+		return (this.#views[n] ??= new View(this, n));
 	}
 
 	check(view: unknown): number {
@@ -444,7 +444,7 @@ class Walk {
 
 		const n = view[VIEW_ID];
 
-		if (this.done || this.views[n] !== view) {
+		if (this.#done || this.#views[n] !== view) {
 			throw new Error(FINISHED);
 		}
 
@@ -457,10 +457,10 @@ class Walk {
 		return n;
 	}
 
-	private target(view: NodeView, action: string): number {
+	#target(view: NodeView, action: string): number {
 		const n = this.check(view);
 
-		if (n === this.document.root) {
+		if (n === this.#document.root) {
 			throw new Error(`picomark: can't ${action} the root`);
 		}
 
@@ -470,7 +470,7 @@ class Walk {
 	parent(node: NodeView): NodeView | null {
 		const n = this.check(node);
 
-		return n === this.document.root ? null : (this.view(this.tree.parent(n)) as unknown as NodeView);
+		return n === this.#document.root ? null : (this.view(this.tree.parent(n)) as unknown as NodeView);
 	}
 
 	descendants<T extends NodeType>(node: NodeView, type: T | undefined): IterableIterator<NodeView<T>> {
@@ -505,7 +505,7 @@ class Walk {
 	// A generator, so that nodes removed after the call are skipped.
 	private *alive(nodes: number[]): Generator<NodeView> {
 		for (const n of nodes) {
-			if (this.done) {
+			if (this.#done) {
 				throw new Error(FINISHED);
 			}
 
@@ -517,7 +517,8 @@ class Walk {
 
 	definition(reference: NodeView): NodeView<'definition'> | null {
 		const n = this.check(reference);
-		const { document, tree } = this;
+		const document = this.#document;
+		const tree = this.tree;
 		const kind = tree.kind(n);
 
 		if (kind !== LINK_REF && kind !== IMAGE_REF) {
@@ -540,44 +541,44 @@ class Walk {
 	}
 
 	replace(node: NodeView, content: Content | readonly Content[]): void {
-		const n = this.target(node, 'replace');
+		const n = this.#target(node, 'replace');
 		const tree = this.tree;
 
-		this.place(tree.parent(n), tree.prev(n), n, content);
-		this.unlink(n);
+		this.#place(tree.parent(n), tree.prev(n), n, content);
+		this.#unlink(n);
 	}
 
 	remove(node: NodeView): void {
-		this.unlink(this.target(node, 'remove'));
+		this.#unlink(this.#target(node, 'remove'));
 	}
 
 	insertBefore(node: NodeView, content: Content | readonly Content[]): void {
-		const n = this.target(node, 'insert before');
+		const n = this.#target(node, 'insert before');
 		const tree = this.tree;
 
-		this.place(tree.parent(n), tree.prev(n), n, content);
+		this.#place(tree.parent(n), tree.prev(n), n, content);
 	}
 
 	insertAfter(node: NodeView, content: Content | readonly Content[]): void {
-		const n = this.target(node, 'insert after');
+		const n = this.#target(node, 'insert after');
 		const tree = this.tree;
 
-		this.place(tree.parent(n), n, tree.next(n), content);
+		this.#place(tree.parent(n), n, tree.next(n), content);
 	}
 
 	prepend(node: NodeView, content: Content | readonly Content[]): void {
-		const n = this.container(node);
+		const n = this.#container(node);
 
-		this.place(n, 0, this.tree.first(n), content);
+		this.#place(n, 0, this.tree.first(n), content);
 	}
 
 	append(node: NodeView, content: Content | readonly Content[]): void {
-		const n = this.container(node);
+		const n = this.#container(node);
 
-		this.place(n, this.tree.last(n), 0, content);
+		this.#place(n, this.tree.last(n), 0, content);
 	}
 
-	private container(node: NodeView): number {
+	#container(node: NodeView): number {
 		const n = this.check(node);
 		const kind = this.tree.kind(n);
 
@@ -594,15 +595,15 @@ class Walk {
 
 		// Only what the edit can change, as the rest of the node can be long. `alt` is in children.
 		const measure = field === 'alt' ? childrenWeight : fieldsWeight;
-		const before = measure(this.document, n);
+		const before = measure(this.#document, n);
 
 		setField(this.tree, n, field, value);
-		this.added += measure(this.document, n) - before;
+		this.#added += measure(this.#document, n) - before;
 		View.update(node as unknown as View, field, value);
 
 		// Pending content renders with the parsed definitions. The definition maps stay right, as labels can't change.
-		if (kind === DEFINITION && this.document.lazy !== undefined) {
-			this.document.stale = true;
+		if (kind === DEFINITION && this.#document.lazy !== undefined) {
+			this.#document.stale = true;
 		}
 	}
 
@@ -616,7 +617,7 @@ class Walk {
 			);
 		}
 
-		this.added += setAttribute(this.tree, n, name, value);
+		this.#added += setAttribute(this.tree, n, name, value);
 		View.forgetData(node as unknown as View);
 	}
 
@@ -627,8 +628,8 @@ class Walk {
 		return this.tree.attributes?.get(n)?.get(html);
 	}
 
-	private build(content: Content | readonly Content[], parentKind: number): number[] {
-		return fromMdast(this.document, content, parentKind, (view) => {
+	#build(content: Content | readonly Content[], parentKind: number): number[] {
+		return fromMdast(this.#document, content, parentKind, (view) => {
 			// Spreading a view copies only its id, not its fields, which are getters.
 			if (!(view instanceof View)) {
 				throw new TypeError(
@@ -640,55 +641,56 @@ class Walk {
 		});
 	}
 
-	private place(parent: number, prev: number, next: number, content: Content | readonly Content[]): void {
+	#place(parent: number, prev: number, next: number, content: Content | readonly Content[]): void {
 		const tree = this.tree;
-		const roots = this.build(content, tree.kind(parent));
+		const roots = this.#build(content, tree.kind(parent));
 
 		let before = prev;
 
 		for (const root of roots) {
 			tree.link(parent, before, next, root);
-			this.added += weight(this.document, root);
+			this.#added += weight(this.#document, root);
 			before = root;
-			this.inserted.push(root);
+			this.#inserted.push(root);
 		}
 
 		if (roots.length) {
-			this.inserter = this.plugin;
+			this.#inserter = this.#plugin;
 		}
 
-		this.edited(parent);
+		this.#edited(parent);
 	}
 
-	private edited(parent: number): void {
+	#edited(parent: number): void {
 		this.children?.delete(parent);
 
 		const tree = this.tree;
 		const list = tree.kind(parent) === ITEM ? tree.parent(parent) : parent;
 
 		if (tree.kind(list) === LIST) {
-			this.editedLists.add(list);
+			this.#editedLists.add(list);
 		}
 	}
 
 	// Like remark-rehype, an edited list is loose when it or one of its items is spread.
-	private relist(list: number): void {
+	#relist(list: number): void {
 		const tree = this.tree;
 		const flags = tree.flags(list);
 
 		tree.setFlags(list, looseList(tree, list) ? flags | LOOSE : flags & ~LOOSE);
 	}
 
-	private unlink(n: number): void {
-		const { document, tree } = this;
+	#unlink(n: number): void {
+		const document = this.#document;
+		const tree = this.tree;
 
 		// Only containers of blocks can hold definitions.
 		for (let node = n; node && !document.stale; node = tree.following(node, n, containerKind(tree.kind(node)))) {
 			document.stale = definitionKind(tree.kind(node));
 		}
 
-		this.added -= weight(this.document, n);
-		this.edited(tree.parent(n));
+		this.#added -= weight(this.#document, n);
+		this.#edited(tree.parent(n));
 		tree.unlink(n);
 	}
 }
