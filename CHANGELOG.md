@@ -4,6 +4,8 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+## 0.4.1
+
 ### Performance
 
 - Browser bundles are 3–5% smaller (minified and gzipped).
