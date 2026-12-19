@@ -1,6 +1,7 @@
 packages:
     - packages/*
     - bench
+    - docs/site
 
 minimumReleaseAge: 4320 # 3 days
 autoDedupe: true

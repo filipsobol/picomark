@@ -1,98 +1,69 @@
 // Results from a run's raw JSONL. `node report.mjs <run.jsonl>` prints them; with `--write` it writes
 // `../docs/benchmarks.md` and its charts to `../docs/public/benchmarks/`.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { render } from 'pele';
+import { renderChart } from './lib/chart.mjs';
 import { suites } from './lib/contenders.mjs';
 
 const MIB = 1024;
 const PICOMARK = new Set(['picomark', 'picomark-lite', 'picomark-compat']);
 const NATIVE = new Set(['satteri', 'md4x']);
 const HIGH_CV = 0.05;
-const VARIATION_NOTE = '† varied by more than 5% between runs (coefficient of variation).\n';
-// Ratios within this factor read as "level with".
-const LEVEL = 1.05;
-const FRAME_MS = 16;
-const COLD_HEADING = 'Command-line tools and serverless functions (one file, fresh process)';
-const UNBUNDLED_NOTE =
-	"Import time includes loading each library's files unbundled, which costs libraries split into many files more.";
+const VARIATION_NOTE = '† varied by more than 5% between runs.\n';
 const CORPUS_TITLES = { node: 'Node.js docs', 'npm-readmes': 'npm READMEs' };
+const CORPUS_SOURCES = { node: 'the Node.js docs', 'npm-readmes': 'the READMEs of popular npm packages' };
 const OUTPUT = new URL('../docs/benchmarks.md', import.meta.url);
 const CHARTS = new URL('../docs/public/benchmarks/', import.meta.url);
-// Chart styling. The SVGs are shown as images, where the page's CSS doesn't apply, so the colors are fixed.
-// picomark's bars: `picomark`, `picomark lite` and their footprint entries, such as `picomark (browser)`.
-const highlighted = (text) => text.startsWith('picomark');
-const HIGHLIGHT = '#f58518';
-const BACKGROUND = '#ffffff';
-const CHAR_WIDTH_EM = 0.65;
-const DATA_LABELS = { xyChart: { showDataLabel: true } };
+// picomark's bars, such as `picomark lite`, `unified + picomark` and `picomark (browser)`.
+const highlighted = (text) => text.includes('picomark');
 
-// Every contender's display name, its npm package (for the version) and what it is, in the order of the contenders table.
+// Every contender's display name and npm package, in the order of the contenders table. `footnote` is a limitation that
+// readers should know before they compare it.
 const CONTENDERS = {
-	picomark: { name: 'picomark', package: '@picomark/node', about: '`markdownToHtml` from `@picomark/node`' },
-	'picomark-lite': {
-		name: 'picomark lite',
-		package: '@picomark/node',
-		about: 'the same `markdownToHtml` from `@picomark/node/lite` (and `htmlToMarkdown` from `@picomark/node/html/lite`), with syntax plugins only, for faster imports and smaller bundles',
-	},
-	'picomark-compat': {
-		name: 'unified + picomark',
-		package: '@picomark/node',
-		about: "unified as below, with picomark's parser (`@picomark/node/compat`) in place of remark-parse and remark-gfm",
-	},
-	satteri: { name: 'Sätteri (Rust)', package: 'satteri', about: 'Rust parser, run as a native Node.js addon' },
+	picomark: { name: 'picomark', package: '@picomark/node' },
+	'picomark-lite': { name: 'picomark lite', package: '@picomark/node' },
+	'picomark-compat': { name: 'unified + picomark', package: '@picomark/node' },
+	satteri: { name: 'Sätteri (Rust)', package: 'satteri' },
 	md4x: {
-		// `‡` refers to a footnote under the contenders table.
-		name: 'md4x (Zig)‡',
+		name: 'md4x (Zig)',
 		package: 'md4x',
-		about: 'Zig parser with component syntax, run as a native Node.js addon',
+		footnote:
+			"md4x's extensions, such as math and alerts, can't be turned off. In our tests, 30 of the 79 npm READMEs and 36 of the 67 Node.js docs pages looked different than with unified, mostly because it styles alerts and shows the backslash of escaped brackets.",
 	},
-	'markdown-exit': { name: 'markdown-exit', package: 'markdown-exit', about: 'TypeScript rewrite of markdown-it' },
-	'markdown-it': { name: 'markdown-it', package: 'markdown-it', about: 'pluggable parser' },
-	marked: { name: 'marked', package: 'marked', about: 'parser built for speed' },
-	comark: {
-		name: 'comark',
-		package: 'comark',
-		about: 'parser with components and a streaming mode for AI output',
-	},
+	'markdown-exit': { name: 'markdown-exit', package: 'markdown-exit' },
+	'markdown-it': { name: 'markdown-it', package: 'markdown-it' },
+	marked: { name: 'marked', package: 'marked' },
+	comark: { name: 'comark', package: 'comark' },
 	'tanstack-markdown': {
-		// Escaped for Markdown; `*` refers to the footnote under the contenders table.
-		name: 'tanstack-markdown\\*',
+		name: 'tanstack-markdown',
 		package: '@tanstack/markdown',
-		about: 'small renderer for blogs and docs',
+		footnote:
+			'tanstack-markdown supports only part of CommonMark and GFM, by design. In our tests, about half of the npm READMEs and 1 in 10 Node.js docs pages looked different than with unified.',
 	},
-	unified: {
-		name: 'unified',
-		package: 'unified',
-		about: 'remark-parse, remark-gfm, remark-rehype and rehype-stringify',
-	},
-	turndown: { name: 'turndown', package: 'turndown', about: 'HTML → Markdown converter' },
-	'node-html-markdown': {
-		name: 'node-html-markdown',
-		package: 'node-html-markdown',
-		about: 'HTML → Markdown converter',
-	},
+	unified: { name: 'unified', package: 'unified' },
+	turndown: { name: 'turndown', package: 'turndown' },
+	'node-html-markdown': { name: 'node-html-markdown', package: 'node-html-markdown' },
 };
 // Headings and introductions of the fixture suites.
 const SUITES = {
 	'plugins-light': {
 		heading: '### Light plugin',
 		chart: 'Plugin changing headings',
-		intro: 'One plugin that moves every heading one level deeper.',
+		intro: 'The plugin moves every heading one level deeper, so it changes only a few nodes.',
 	},
 	'plugins-heavy': {
 		heading: '### Heavy plugin',
 		chart: 'Plugin visiting every node',
-		intro: 'One plugin that visits every node and counts it, without changing the output.',
+		intro: 'The plugin visits and counts every node, without changing any.',
 	},
 	'markdown-output': {
 		heading: '## Markdown → Markdown',
 		chart: 'Markdown → Markdown',
-		intro: 'Parses Markdown and writes it back, as formatters do. Comark writes Markdown in its own style, so compare it for speed only.',
+		intro: 'Parses Markdown and writes it back, as a formatter does. picomark and unified write almost the same Markdown, while comark has its own style.',
 	},
 	'html-markdown': {
 		heading: '## HTML → Markdown',
 		chart: 'HTML → Markdown',
-		intro: 'Converts saved web pages to Markdown. turndown and node-html-markdown write Markdown in their own style, so compare them for speed only.',
+		intro: 'Converts saved web pages, such as a Wikipedia article and a GitHub page, to Markdown. turndown and node-html-markdown write Markdown in their own style, and turndown does less work, as it writes tables, task lists and strikethrough as plain text.',
 	},
 };
 
@@ -113,7 +84,7 @@ const cv = (values) =>
 // 2 significant figures under 100, whole numbers above (for tables).
 const num = (value) =>
 	value >= 100 ? Math.round(value).toLocaleString('en-US') : String(Number(value.toPrecision(2)));
-// `num` without thousands separators, for chart data. Pele prints each bar's value as given.
+// `num` without thousands separators, for charts.
 const rawNum = (value) => (value >= 100 ? Math.round(value) : Number(value.toPrecision(2)));
 
 // The median of `metric` over `runs`, marked with † when it varied by more than 5% between rounds.
@@ -123,62 +94,27 @@ function medianOf(runs, metric) {
 	return `${num(median(values))}${cv(values) > HIGH_CV ? ' †' : ''}`;
 }
 
-// Charts are SVG files rendered from Mermaid with Pele, shown as images. Long labels and bold ones need more room than
-// Pele's font metrics give them in the viewer's sans-serif font, so each character is measured generously.
-function measureWidth(text, size) {
-	return text.length * size * CHAR_WIDTH_EM;
-}
-
-// Adds a background, so the chart is legible on dark pages too, then makes picomark's labels bold and its bars stand out.
-// Pele writes one `<rect` per bar, in label order, and each label as `>label</text>`.
-function styleChart(svg, labels) {
-	const [head, ...bars] = svg.split('<rect ');
-
-	if (bars.length !== labels.length) {
-		throw new Error(`Chart has ${bars.length} bars for ${labels.length} labels`);
-	}
-
-	let styled = [head, ...bars.map((bar, i) => (highlighted(labels[i]) ? `fill="${HIGHLIGHT}" ${bar}` : bar))].join(
-		'<rect ',
-	);
-
-	for (const name of labels.filter(highlighted)) {
-		if (!styled.includes(`>${name}</text>`)) {
-			throw new Error(`Chart has no label ${name}`);
-		}
-
-		styled = styled.replace(`>${name}</text>`, ` font-weight="bold">${name}</text>`);
-	}
-
-	const start = styled.indexOf('>') + 1;
-
-	return `${styled.slice(0, start)}<rect width="100%" height="100%" fill="${BACKGROUND}"/>${styled.slice(start)}`;
-}
-
 // Horizontal bar chart of medians per contender, sorted best-first. Stores the SVG as `charts[name]` and returns the image.
-// `unit` labels the value axis and goes in the title; leave it empty for plain counts.
+// Leave `unit` empty for plain counts.
 function barChart(charts, name, title, unit, rows, higherIsBetter) {
 	const sorted = rows.toSorted((a, b) => (higherIsBetter ? b.value - a.value : a.value - b.value));
-	// Labels are Markdown text, as in the alt text; the SVG gets them unescaped.
-	const markdownLabels = sorted.map((row) => row.label ?? label(row.contender));
-	const labels = markdownLabels.map((text) => text.replaceAll('\\*', '*'));
+	const labels = sorted.map((row) => row.label ?? label(row.contender));
 	const values = sorted.map(({ value }) => rawNum(value));
-	const caption = `${title} (${unit ? `${unit}, ` : ''}${higherIsBetter ? 'higher' : 'lower'} is better)`;
-	const source = [
-		'xychart-beta horizontal',
-		`    title ${JSON.stringify(caption)}`,
-		`    x-axis [${labels.map((text) => JSON.stringify(text)).join(', ')}]`,
-		...(unit ? [`    y-axis ${JSON.stringify(unit)}`] : []),
-		`    bar [${values.join(', ')}]`,
-	].join('\n');
-	const alt = `${caption}: ${markdownLabels.map((text, i) => `${text} ${values[i]}`).join(', ')}`;
+	const scale = `${unit ? `${unit}, ` : ''}${higherIsBetter ? 'higher' : 'lower'} is better`;
+	const description = `${title} (${scale}): ${labels.map((text, i) => `${text} ${values[i]}`).join(', ')}`;
+	const [heading, ...rest] = title.split(', ');
 
 	charts.set(
 		name,
-		styleChart(render(source, { measurer: { width: measureWidth }, config: DATA_LABELS }).svg, labels),
+		renderChart({
+			title: heading,
+			subtitle: [...rest, scale].join(' · '),
+			description,
+			rows: labels.map((text, i) => ({ label: text, value: values[i], own: highlighted(text) })),
+		}),
 	);
 
-	return [`![${alt}](public/benchmarks/${name}.svg)`, ''];
+	return [`![${description}](public/benchmarks/${name}.svg)`, ''];
 }
 
 const rounds = (runs) => new Set(runs.map(({ round }) => round)).size;
@@ -187,9 +123,9 @@ const medianRows = (runs, metric) =>
 	byContender(runs).map(([contender, own]) => ({ contender, value: median(own.map(metric)) }));
 const medianFor = (runs, contender, metric) => median(runs.filter((run) => run.contender === contender).map(metric));
 
-// `rows` are arrays of cells. `align` has an `l` or `r` per column; by default only the first is left-aligned.
-function table(header, rows, align = 'l') {
-	return [header, header.map((_, i) => ((align[i] ?? 'r') === 'l' ? '---' : '---:')), ...rows]
+// `rows` are arrays of cells. Only the first column is left-aligned.
+function table(header, rows) {
+	return [header, header.map((_, i) => (i === 0 ? '---' : '---:')), ...rows]
 		.map((cells) => `| ${cells.join(' | ')} |`)
 		.join('\n');
 }
@@ -221,7 +157,7 @@ function buildSections(builds, charts, cold) {
 
 	return [
 		'## Static site build\n',
-		`Renders every file of a corpus once in a fresh Node.js process, import included, as a static site generator does. The corpora are the ${byCorpus.map((own) => `${corpusName(own)}`).join(' and ')}; picomark was never tuned on the npm READMEs. ${UNBUNDLED_NOTE}\n`,
+		`How long a static site generator spends on Markdown: a new Node.js process imports the library and renders every file once. We use two sets of files: ${byCorpus.map(([{ corpus, files, bytes }]) => `${CORPUS_SOURCES[corpus]} (${files} files, ${num(bytes / 1e6)} MB)`).join(' and ')}.\n`,
 		...corpusCharts(
 			builds,
 			charts,
@@ -233,7 +169,7 @@ function buildSections(builds, charts, cold) {
 		),
 		...cold,
 		'## Long-running server\n',
-		'Time for one pass of the corpus once the process is warm, as in a server that stays up.\n',
+		'The same files, in a process that has been running for a while, as on a server. JavaScript libraries are faster here, because the engine has optimized their code by then. The time is for rendering every file once.\n',
 		...corpusCharts(
 			builds,
 			charts,
@@ -244,7 +180,7 @@ function buildSections(builds, charts, cold) {
 			false,
 		),
 		'## Memory\n',
-		'Peak memory of the static build process, Node.js included.\n',
+		'The most memory that the process of the static site build used, including Node.js itself.\n',
 		...corpusCharts(
 			builds,
 			charts,
@@ -286,30 +222,26 @@ function buildSections(builds, charts, cold) {
 const coldTotal = (run) => run.importMs + run.firstMs;
 
 // The npm READMEs are cached as `name@version.md`, with `+` for a scope's `/`.
-function coldName({ corpus, file }) {
-	if (corpus !== 'npm-readmes') {
-		return file;
-	}
-
+function coldName(file) {
 	const [, name, version] = file.match(/^(.+)@([^@]+)\.md$/);
 
-	return `${name.replace('+', '/')} ${version} README`;
+	return `${name.replace('+', '/')} ${version}`;
 }
 
 const coldFile = ([run]) =>
-	`${run.corpus === 'npm-readmes' ? `The ${coldName(run)}` : `\`${run.file}\` from the ${CORPUS_TITLES[run.corpus]}`} (${num(run.bytes / 1000)} kB)`;
+	`${run.corpus === 'npm-readmes' ? `The ${coldName(run.file)} README` : `\`${run.file}\` from the ${CORPUS_TITLES[run.corpus]}`} (${num(run.bytes / 1000)} kB)`;
 
 function coldSection(colds, charts) {
 	const byCorpus = [...Map.groupBy(colds, ({ corpus }) => corpus).values()];
 
 	return [
-		`## ${COLD_HEADING}\n`,
-		`Imports the library and renders one median-sized file in a fresh Node.js process, as a command-line tool or a serverless function's first request does. Node.js's own startup (${num(median(colds.map((run) => run.bootMs)))} ms) isn't included. ${UNBUNDLED_NOTE}\n`,
+		'## Command-line tools and serverless functions\n',
+		"A new Node.js process imports the library and renders one file, as a command-line tool does, or a serverless function for its first request. The file is the median-sized one of each set. Node.js's own startup isn't included. The libraries aren't bundled, which slows down those made of many files, such as unified.\n",
 		...corpusCharts(
 			colds,
 			charts,
 			'cold-start',
-			(own) => `Fresh process: ${coldName(own[0])}`,
+			(own) => `One file: ${CORPUS_TITLES[own[0].corpus]}, ${num(own[0].bytes / 1000)} kB`,
 			'ms',
 			coldTotal,
 			false,
@@ -334,8 +266,7 @@ function chatSection(runs, charts) {
 
 	return [
 		'## Streaming chat responses\n',
-		`An AI chat re-renders the answer after every chunk of 3–20 characters as it streams in: first one message right after the import, then ${runs[0].warmMessages} answers of 0.5–8 kB. Only Comark uses a streaming mode; the others re-render the whole text each time.\n`,
-
+		`An AI chat shows the answer while it's being written, so it renders the text again each time a few more characters arrive. We stream one message right after the import, and then ${runs[0].warmMessages} more. comark updates its previous result, while the other libraries render the whole text each time.\n`,
 		...barChart(
 			charts,
 			'chat-first',
@@ -385,19 +316,17 @@ function suiteSection(suite, runs, charts) {
 			}),
 		]),
 	);
-	const partial = contenders
-		.filter((contender) => perInput.get(contender).length < inputs.length)
-		.map((contender) => {
-			const skipped = Object.entries(suites[suite].skip[contender]).map(
-				([fixture, reason]) => `\`${fixture}\` (${reason})`,
-			);
-
-			return `${label(contender)} skips ${skipped.join(', ')}, so its median covers ${perInput.get(contender).length} of ${inputs.length} inputs.`;
-		});
+	const skipped = Object.entries(suites[suite].skip ?? {})
+		.filter(([contender]) => perInput.has(contender))
+		.flatMap(([contender, fixtures]) =>
+			Object.entries(fixtures).map(
+				([fixture, reason]) => ` ${label(contender)} skips the \`${fixture}\` page, as it takes ${reason}.`,
+			),
+		);
 
 	return [
 		`${heading}\n`,
-		`${intro}${partial.length ? ` ${partial.join(' ')}` : ''}\n`,
+		`${intro}${skipped.join('')}\n`,
 		...barChart(
 			charts,
 			suite,
@@ -433,8 +362,8 @@ function fixtureSections(runs, charts) {
 		...(plugins.length
 			? [
 					'## Plugins\n',
-					'Markdown → HTML with one mdast plugin, as sites that add heading IDs or rewrite links run.\n',
-					"These sections use small, fixed inputs in a warm process, so their MB/s can't be compared with the corpus numbers above.\n",
+					'Markdown to HTML with one plugin that works on the parsed document, for the libraries that can run the same one.\n',
+					"From here on, we convert a few fixed inputs many times and measure speed, so higher is better. These numbers can't be compared with the ones above.\n",
 					...plugins.flatMap(section),
 				]
 			: []),
@@ -446,10 +375,6 @@ function fixtureSections(runs, charts) {
 const kb = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
 const mb = (bytes) => `${(bytes / 1e6).toFixed(2)} MB`;
 
-// Marks of the footnotes under the contenders table, by package name.
-const FOOTNOTE_MARKS = { '@tanstack/markdown': '\\*', md4x: '‡' };
-const tableName = (name) => `${name}${FOOTNOTE_MARKS[name] ?? ''}`;
-
 /** The tables of `footprint.mjs`'s results. */
 export function footprintTables({ markdown, html, both = [] }) {
 	const note = ({ native, wasm }) => (native && ' (JS only)') || (wasm && ' (with WASM)') || '';
@@ -457,7 +382,7 @@ export function footprintTables({ markdown, html, both = [] }) {
 	return [
 		table(
 			[
-				'Contender',
+				'Library',
 				'Packages (core)',
 				'Packages (GFM setup)',
 				'Install size (GFM setup)',
@@ -467,7 +392,7 @@ export function footprintTables({ markdown, html, both = [] }) {
 				'Native binary',
 			],
 			markdown.map((row) => [
-				tableName(row.name),
+				row.name,
 				row.corePackages,
 				row.gfmPackages,
 				mb(row.installBytes),
@@ -501,8 +426,8 @@ const FOOTPRINT_LABELS = {
 	'@picomark/browser': 'picomark (browser)',
 	'@picomark/browser/lite': 'picomark lite (browser)',
 	satteri: 'Sätteri (Rust)',
-	md4x: 'md4x (Zig)‡',
-	'@tanstack/markdown': 'tanstack-markdown\\*',
+	md4x: 'md4x (Zig)',
+	'@tanstack/markdown': 'tanstack-markdown',
 };
 
 function footprintSection({ markdown, html, both = [] }, charts) {
@@ -511,7 +436,7 @@ function footprintSection({ markdown, html, both = [] }, charts) {
 
 	return [
 		'## Install and bundle size\n',
-		'What you ship to browsers (minified and gzipped) and what you install, each with GFM.\n',
+		'What visitors of a page download, minified and gzipped, when it renders Markdown in the browser.\n',
 		...barChart(
 			charts,
 			'bundle-size',
@@ -520,13 +445,13 @@ function footprintSection({ markdown, html, both = [] }, charts) {
 			rows(
 				markdown.filter(({ name, native }) => !native && !name.startsWith('@picomark/node')),
 				(row) => row.gfmGzip / 1000,
-				{ ...FOOTPRINT_LABELS, md4x: 'md4x (Zig, WASM)‡' },
+				{ ...FOOTPRINT_LABELS, md4x: 'md4x (Zig, WASM)' },
 			),
 			false,
 		),
 		...(both.length
 			? [
-					'One bundle that converts both ways, as an editor that pastes HTML as Markdown ships.\n',
+					'The same, when the page also turns HTML back into Markdown, as an editor does.\n',
 					...barChart(
 						charts,
 						'bundle-both-ways',
@@ -537,6 +462,7 @@ function footprintSection({ markdown, html, both = [] }, charts) {
 					),
 				]
 			: []),
+		'What npm installs, with all dependencies.\n',
 		...barChart(
 			charts,
 			'install-size',
@@ -551,7 +477,7 @@ function footprintSection({ markdown, html, both = [] }, charts) {
 		...barChart(
 			charts,
 			'packages',
-			'Packages installed, library included',
+			'Packages installed',
 			'',
 			rows(
 				markdown.filter(({ name }) => !name.endsWith('/lite')),
@@ -560,7 +486,7 @@ function footprintSection({ markdown, html, both = [] }, charts) {
 			false,
 		),
 		...details('Install and bundle size details', [
-			'Core has no extensions; GFM uses the same plugins as the other sections.\n',
+			'"Core" is the library alone. "GFM setup" adds the plugins it needs for GitHub Flavored Markdown, as in all benchmarks.\n',
 			footprintTables({ markdown, html, both }),
 			'',
 		]),
@@ -575,41 +501,36 @@ function contendersSection(byType, env) {
 			.filter(Boolean),
 	);
 
+	if (contenders.size === 0) {
+		return [];
+	}
+
+	const included = Object.entries(CONTENDERS).filter(([contender]) => contenders.has(contender));
+
 	return [
 		'## Contenders\n',
-		"Markdown → HTML runs with GFM and raw HTML on, in each library's fastest documented setup ([features and setup](../bench/README.md#features)).\n",
+		'Each library runs in its fastest documented setup, with GitHub Flavored Markdown and raw HTML turned on.\n',
 		table(
-			['Library', 'What it is', 'Version'],
-			Object.entries(CONTENDERS)
-				.filter(([contender]) => contenders.has(contender))
-				.map(([contender, { name, package: pkg, about }]) => [
-					name,
-					about,
-					PICOMARK.has(contender) ? 'this repository' : env.versions[pkg],
-				]),
-			'llr',
+			['Library', 'Version'],
+			included.map(([contender, { name, package: pkg, footnote }]) => [
+				footnote ? `${name}[^${contender}]` : name,
+				PICOMARK.has(contender) ? 'this repository' : env.versions[pkg],
+			]),
 		),
 		'',
-		...(contenders.has('tanstack-markdown')
-			? [
-					'\\* Supports only part of CommonMark and GFM, by design: in our tests, it rendered about half of the npm READMEs and 1 in 10 Node.js docs pages visibly differently from unified.\n',
-				]
-			: []),
-		...(contenders.has('md4x')
-			? [
-					"‡ Its extensions, such as component syntax, math and alerts, can't be turned off, and it handles some autolinks and empty table cells differently. In our tests, it rendered 30 of the 79 npm READMEs (19 of them only because it styles alerts such as `[!NOTE]`) and 36 of the 67 Node.js docs pages (all showing the backslash of `{string\\[]}`) visibly differently from unified.\n",
-				]
-			: []),
-		'These libraries optimize for different goals:',
-		'',
-		'* **unified** is a general-purpose, micro-packaged ecosystem with async plugins, custom syntax extensions, and a separate hast pipeline;',
-		'* **markdown-it**, **markdown-exit**, and **marked** support custom syntax extensions and mature plugin ecosystems (and marked ships a small ~18 kB gzipped bundle);',
-		'* **Comark** focuses on component syntax and AI streaming auto-close (disabled here for equal work);',
-		'* **Sätteri** is native Rust (faster on raw parsing and cold starts, at the cost of platform-specific binaries or WASM);',
-		'* **md4x** is native Zig, with the same trade-offs, and also writes terminal output and plain text;',
-		'* **turndown** is a tiny (4.2 kB gzipped) rule-based HTML converter whose speed benchmark runs without GFM tables or task lists.\n',
+		'picomark is in the results three times:\n',
+		'- **picomark** is `markdownToHtml` from `@picomark/node`, with support for all [plugins](plugins.md).',
+		"- **picomark lite** is the smaller `@picomark/node/lite`. It gives the same HTML, but can't run document plugins. See [which import do I need?](getting-started.md#which-import-do-i-need)",
+		'- **unified + picomark** is unified with only its parser replaced by picomark, so you can keep your remark and rehype plugins. See [migrating from unified](migrating.md#step-1-replace-the-parser).\n',
+		'Sätteri and md4x are native libraries, written in Rust and Zig. They are faster than picomark in most of these benchmarks, but need a binary for each platform, or WebAssembly. turndown and node-html-markdown only convert HTML to Markdown.\n',
 	];
 }
+
+// Their definitions go at the end of the page, where they're shown.
+const footnotes = () =>
+	Object.entries(CONTENDERS)
+		.filter(([, { footnote }]) => footnote)
+		.map(([contender, { footnote }]) => `[^${contender}]: ${footnote}\n`);
 
 // The fastest library other than picomark's and the native ones by the median of `metric`, lowest first.
 function fastestOtherJs(runs, metric) {
@@ -619,140 +540,56 @@ function fastestOtherJs(runs, metric) {
 	).toSorted((a, b) => a.value - b.value)[0].contender;
 }
 
-// "a–b" from the smallest and largest value, or one value when they round the same.
-function span(values, format) {
-	const [low, high] = [format(Math.min(...values)), format(Math.max(...values))];
+// How many times faster picomark is than the contender that `other` picks for each corpus, on average over the corpora.
+function timesFaster(runs, contender, other, metric) {
+	const ratios = [...Map.groupBy(runs, ({ corpus }) => corpus).values()].map(
+		(own) => medianFor(own, other(own), metric) / medianFor(own, contender, metric),
+	);
 
-	return low === high ? low : `${low}–${high}`;
+	return `~${num(mean(ratios))}×`;
 }
 
-// Highlights over every corpus in `runs`: values per corpus, in the order of `corpora`, and ratios as ranges.
-function perCorpus(runs) {
-	const groups = [...Map.groupBy(runs, ({ corpus }) => corpus).values()];
-	const values = (contender, metric) => groups.map((own) => medianFor(own, contender, metric));
-
-	return {
-		titles: groups.map(([{ corpus }]) => `the ${CORPUS_TITLES[corpus]}`),
-		names: groups.map(([{ corpus }]) => `the ${CORPUS_TITLES[corpus]}`).join(' and '),
-		ms: (contender, metric) => `${values(contender, metric).map(num).join(' and ')} ms`,
-		ratios: (slower, faster, metric) => values(slower, metric).map((value, i) => value / values(faster, metric)[i]),
-		// The fastest other JavaScript library of each corpus, once each.
-		fastest: (metric) => [...new Set(groups.map((own) => fastestOtherJs(own, metric)))],
-	};
-}
-
-// Two significant digits, with the same decimals at both ends of a range: 4.0–4.2×, not 4–4.2×.
-const timesSpan = (ratios) => `${span(ratios, (ratio) => (ratio < 10 ? ratio.toFixed(1) : ratio.toFixed(0)))}×`;
-const fastestNote = (contenders) =>
-	contenders.length > 1
-		? 'the fastest other JavaScript libraries on each corpus'
-		: 'the fastest other JavaScript library';
-
-function summarySection(byType) {
-	const lines = [];
+function highlightsSection(byType) {
 	const builds = byType.get('build');
+	const footprint = byType.get('footprint')?.[0];
+	const picomark = byType.get('equivalence')?.find(({ contender }) => contender === 'picomark');
+	const lines = [];
 
 	if (builds) {
-		const { titles, names, ms, ratios, fastest } = perCorpus(builds);
-		const faster = (metric) => (contender) =>
-			`${timesSpan(ratios(contender, 'picomark', metric))} faster than ${label(contender)}`;
-		const compared = [...new Set([...fastest(buildTotal), 'markdown-it', 'marked', 'unified'])].map(
-			faster(buildTotal),
-		);
-		const server = ratios('satteri', 'picomark', serverPass);
-		let comparison = `It's level with Sätteri (Rust), at ${ms('satteri', serverPass)}`;
-
-		// Unless it's level on every corpus, the difference in percent per corpus.
-		if (!server.every((ratio) => Math.max(ratio, 1 / ratio) <= LEVEL)) {
-			const percent = (ratio) => `${Math.round((Math.max(ratio, 1 / ratio) - 1) * 100)}%`;
-			const byCorpus = (word) =>
-				server.map((ratio, i) => `${percent(ratio)}${i ? '' : ` ${word}`} on ${titles[i]}`).join(' and ');
-
-			if (server.every((ratio) => ratio < 1)) {
-				comparison = `Sätteri (Rust) is ${byCorpus('faster')} (${ms('satteri', serverPass)})`;
-			} else if (server.every((ratio) => ratio > 1)) {
-				comparison = `It's ${byCorpus('faster')} than Sätteri (Rust) (${ms('satteri', serverPass)})`;
-			} else {
-				comparison = `Against Sätteri (Rust), at ${ms('satteri', serverPass)}: ${server.map((ratio, i) => `${ratio < 1 ? 'Sätteri' : 'picomark'} is ${percent(ratio)} faster on ${titles[i]}`).join(', ')}`;
-			}
-		}
+		const unified = () => 'unified';
+		const compare = (metric) =>
+			`${timesFaster(builds, 'picomark', (own) => fastestOtherJs(own, metric), metric)} faster than the next fastest JavaScript library, and ${timesFaster(builds, 'picomark', unified, metric)} faster than unified.`;
 
 		lines.push(
-			`- **Static site build:** picomark renders ${names} in **${ms('picomark', buildTotal)}**, import included: ${compared.slice(0, -1).join(', ')} and ${compared.at(-1)}. Of the native libraries, ${label('md4x')} takes ${ms('md4x', buildTotal)} and Sätteri (Rust) ${ms('satteri', buildTotal)}.`,
-			`- **Long-running server:** **${ms('picomark', serverPass)}** per pass: ${fastest(serverPass).map(faster(serverPass)).join(' and ')}, ${fastestNote(fastest(serverPass))}. ${comparison}, and ${label('md4x')} takes ${ms('md4x', serverPass)}.`,
-			`- **Already on unified:** swapping in only picomark's parser makes the static build ${timesSpan(ratios('unified', 'picomark-compat', buildTotal))} faster and the server ${timesSpan(ratios('unified', 'picomark-compat', serverPass))} faster, with the same HTML.`,
+			`- **Static site build:** picomark is ${compare(buildTotal)}`,
+			`- **Long-running server:** picomark is ${compare(serverPass)}`,
+			// Not computed, so check it after each run.
+			'- **Native libraries:** Sätteri (Rust) and md4x (Zig) are faster than picomark in both.',
+			`- **Already on unified?** Replacing only its parser with picomark makes builds ${timesFaster(builds, 'picomark-compat', unified, buildTotal)} faster, with the same HTML.`,
 		);
 	}
-
-	const colds = byType.get('cold');
-
-	if (colds) {
-		const { ms, fastest } = perCorpus(colds);
-		const others = fastest(coldTotal);
-
-		lines.push(
-			`- **One file in a fresh process:** **${ms('picomark', coldTotal)}** for picomark, ${others.map((contender) => `${ms(contender, coldTotal)} for ${label(contender)}`).join(' and ')}, ${fastestNote(others)}, ${ms('md4x', coldTotal)} for ${label('md4x')} and ${ms('satteri', coldTotal)} for Sätteri (Rust).`,
-		);
-	}
-
-	const picomark = byType.get('equivalence')?.find(({ contender }) => contender === 'picomark');
-
-	if (picomark) {
-		const inputs =
-			picomark.equivalent === picomark.files
-				? `all ${picomark.files}`
-				: `${picomark.equivalent} of ${picomark.files}`;
-
-		lines.push(
-			`- **Same output:** picomark's HTML matches remark's on ${inputs} inputs: both corpora and four fixtures, compared as parsed HTML.`,
-		);
-	}
-
-	const footprint = byType.get('footprint')?.[0];
 
 	if (footprint) {
-		const gzip = (name) => kb(footprint.markdown.find((row) => row.name === name).gfmGzip);
-		const picomarkGzip = footprint.markdown.find(({ name }) => name === '@picomark/browser').gfmGzip;
-		// Native libraries' bundles leave out their binary or WebAssembly, so they don't count.
-		const smaller = footprint.markdown
-			.filter(({ name, native, gfmGzip }) => !name.startsWith('@picomark/') && !native && gfmGzip < picomarkGzip)
-			.toSorted((a, b) => a.gfmGzip - b.gfmGzip)
-			.map(({ name, gfmGzip }) => `${FOOTPRINT_LABELS[name] ?? name} (${kb(gfmGzip)})`);
-		const others = smaller.length
-			? `Only ${smaller.join(' and ')} ${smaller.length > 1 ? 'are' : 'is'} smaller`
-			: 'No other JavaScript library is smaller';
+		const size = (name) => `${num(footprint.markdown.find((row) => row.name === name).gfmGzip / 1000)} kB`;
 
 		lines.push(
-			`- **Bundle size:** in browsers, picomark is ${gzip('@picomark/browser')} minified and gzipped with GFM, and picomark lite ${gzip('@picomark/browser/lite')}. ${others}; markdown-it is ${gzip('markdown-it')} and unified ${gzip('unified')}.`,
+			`- **Bundle size:** ${size('@picomark/browser')} minified and gzipped, or ${size('@picomark/browser/lite')} for picomark lite. tanstack-markdown is ${size('@tanstack/markdown')}, marked ${size('marked')}, markdown-it ${size('markdown-it')} and unified ${size('unified')}.`,
 		);
 	}
 
-	const chat = byType.get('chat');
-
-	if (chat) {
-		const other = fastestOtherJs(chat, perUpdate);
-		const slowest = medianFor(chat, 'picomark', (run) => run.p99Ms);
-
+	if (picomark) {
 		lines.push(
-			`- **Streaming chat:** re-rendering a streaming answer takes picomark ${num(medianFor(chat, 'picomark', perUpdate))} ms per update on average, against ${num(medianFor(chat, other, perUpdate))} ms for ${label(other)}, the fastest other JavaScript library, ${num(medianFor(chat, 'md4x', perUpdate))} ms for ${label('md4x')} and ${num(medianFor(chat, 'satteri', perUpdate))} ms for Sätteri (Rust). Its slowest 1% of updates take ${num(slowest)} ms, ${slowest < FRAME_MS ? 'within' : 'more than'} a ${FRAME_MS} ms frame.`,
+			`- **Same output:** the HTML has the same structure and text as unified's for ${picomark.equivalent} of ${picomark.files} test files.`,
 		);
 	}
 
 	return lines.length ? ['## Highlights\n', ...lines, ''] : [];
 }
 
-function environmentLine(byType, env) {
-	const timed = byType.get('build') ?? byType.get('chat');
-	const fixtures = byType.get('fixture');
-	const colds = byType.get('cold');
-	const counts = [
-		timed && `median of ${rounds(timed)} runs`,
-		colds && `${rounds(colds)} for cold start`,
-		fixtures && `${rounds(fixtures)} for the plugin, Markdown → Markdown and HTML → Markdown inputs`,
-	].filter(Boolean);
-
-	return `> ${env.cpu} (${env.cores} cores, ${env.logicalCpus} threads), Linux, Node.js ${env.node}, ${env.date.slice(0, 10)}, ${counts.join(', ')}. Absolute numbers vary by machine, so compare ratios. Methodology and setup: [bench/README.md](../bench/README.md).\n`;
-}
+const setupSection = (env) => [
+	'## Setup\n',
+	`Measured on ${env.date.slice(0, 10)} on an ${env.cpu.replace(/ \d+-Core Processor$/, '')} with Linux and Node.js ${env.node}. Each library ran several times, in a new process each time, and the results are medians. See the [benchmark's README](../bench/README.md) for the details, and to run it yourself.\n`,
+];
 
 /** Generates `docs/benchmarks.md` markdown and its charts (SVG by name) for a run's JSONL text. */
 export function report(jsonl) {
@@ -765,8 +602,8 @@ export function report(jsonl) {
 	const [env] = byType.get('env');
 	const output = [
 		'# Benchmarks\n',
-		environmentLine(byType, env),
-		...summarySection(byType),
+		'How fast picomark and other Markdown libraries are, how much memory they use, and how big they are. The times depend on the computer, so compare the libraries with each other rather than the exact numbers.\n',
+		...highlightsSection(byType),
 		...contendersSection(byType, env),
 	];
 
@@ -791,6 +628,8 @@ export function report(jsonl) {
 	if (byType.has('fixture')) {
 		output.push(...fixtureSections(byType.get('fixture'), charts));
 	}
+
+	output.push(...setupSection(env), ...footnotes());
 
 	return { markdown: output.join('\n'), charts };
 }

@@ -1,0 +1,35 @@
+{
+	"name": "picomark-docs",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"add-release": "node --conditions=@picomark/source scripts/add-release.ts",
+		"build": "NODE_OPTIONS=--conditions=@picomark/source vite build",
+		"dev": "NODE_OPTIONS=--conditions=@picomark/source vite",
+		"preview": "NODE_OPTIONS=--conditions=@picomark/source vite preview"
+	},
+	"devDependencies": {
+		"@fontsource/fraunces": "5.3.2",
+		"@fontsource/inter": "5.3.2",
+		"@fontsource/jetbrains-mono": "5.3.1",
+		"@picomark/node": "workspace:*",
+		"@picomark/plugin-alerts": "workspace:*",
+		"@picomark/plugin-directives": "workspace:*",
+		"@picomark/plugin-external-links": "workspace:*",
+		"@picomark/plugin-heading-ids": "workspace:*",
+		"@picomark/plugin-highlight": "workspace:*",
+		"@picomark/plugin-math": "workspace:*",
+		"@picomark/plugin-toc": "workspace:*",
+		"@picomark/vite": "workspace:*",
+		"@tailwindcss/typography": "0.5.20",
+		"@tailwindcss/vite": "4.3.5",
+		"parse5": "8.1.1",
+		"playwright": "1.65.1",
+		"shiki": "4.6.1",
+		"tailwindcss": "4.3.5",
+		"vite": "8.4.4"
+	},
+	"engines": {
+		"node": ">=24"
+	}
+}

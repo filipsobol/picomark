@@ -1,6 +1,13 @@
 {
 	"$schema": "./node_modules/oxfmt/configuration_schema.json",
-	"ignorePatterns": ["bench/fixtures/**", "packages/tests/fixtures/*.json", "scratch/**", "**/dist/**", "**/*.md"],
+	"ignorePatterns": [
+		"bench/fixtures/**",
+		"packages/tests/fixtures/*.json",
+		"docs/public/**",
+		"scratch/**",
+		"**/dist/**",
+		"**/*.md"
+	],
 	"printWidth": 120,
 	"tabWidth": 4,
 	"useTabs": true,

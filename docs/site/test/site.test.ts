@@ -1,0 +1,253 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { parse } from 'parse5';
+import { chromium, firefox } from 'playwright';
+import { build, preview } from 'vite';
+import { afterAll, beforeAll, describe, test } from 'vitest';
+import { HEADERS } from '../src/headers.ts';
+import { disableConnections } from '../src/playground/preview.ts';
+import type { DefaultTreeAdapterTypes } from 'parse5';
+import type { Browser, Page } from 'playwright';
+import type { PreviewServer } from 'vite';
+import type { ExpectStatic } from 'vitest';
+
+const ROOT = join(import.meta.dirname, '..');
+const DIST = join(ROOT, 'dist');
+
+let server: PreviewServer;
+let url: string;
+
+beforeAll(async () => {
+	await build({ root: ROOT, logLevel: 'error' });
+	server = await preview({ root: ROOT, preview: { port: 0 } });
+	url = server.resolvedUrls!.local[0];
+}, 60_000);
+
+afterAll(() => server.close());
+
+function attributes(file: string, names: string[]): string[] {
+	const values: string[] = [];
+
+	const visit = (node: DefaultTreeAdapterTypes.Node) => {
+		if ('attrs' in node) {
+			values.push(...node.attrs.filter(({ name }) => names.includes(name)).map(({ value }) => value));
+		}
+
+		if ('childNodes' in node) {
+			node.childNodes.forEach(visit);
+		}
+	};
+
+	visit(parse(readFileSync(join(DIST, file), 'utf8')));
+
+	return values;
+}
+
+test('links inside the site lead somewhere', ({ expect }) => {
+	const pages = readdirSync(DIST, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.html'));
+	const broken = pages.flatMap((page) =>
+		attributes(page, ['href', 'src'])
+			.filter((link) => link.startsWith('/') || link.startsWith('#'))
+			.filter((link) => {
+				const [path, hash] = link.split('#');
+				const file = [page, `${path}.html`, join(path, 'index.html'), path].find((name, i) =>
+					i === 0 ? path === '' : path !== '' && name.includes('.') && existsSync(join(DIST, name)),
+				);
+
+				return !file || (hash && !attributes(file, ['id']).includes(decodeURIComponent(hash)));
+			})
+			.map((link) => `${page}: ${link}`),
+	);
+
+	expect(pages.length).toBeGreaterThan(10);
+	expect(broken).toEqual([]);
+});
+
+test('production sends the same headers as the preview server of the tests', ({ expect }) => {
+	const [rule] = readFileSync(join(DIST, '_headers'), 'utf8').split('\n\n');
+
+	expect(rule.split('\n')).toEqual(['/*', ...Object.entries(HEADERS).map(([name, value]) => `  ${name}: ${value}`)]);
+});
+
+// Browsers under test don't preconnect, so this can't be seen in their requests.
+test('the preview has no elements that connect to servers in spite of the policy', ({ expect }) => {
+	expect(
+		disableConnections(
+			'<LINK rel=preconnect href="//a"><meta><iframe srcdoc="x"></iframe><frame src="//a"><a href="//a">link</a><article>',
+		),
+	).toBe(
+		'<x-LINK rel=preconnect href="//a"><x-meta><x-iframe srcdoc="x"></x-iframe><x-frame src="//a"><x-a href="//a">link</x-a><article>',
+	);
+});
+
+const HOSTILE = `<script>parent.document.title = 'hacked'; document.title = 'ran'</script>
+<img src="https://attacker.example/a.png" onerror="document.body.dataset.ran = 1">
+<meta http-equiv="refresh" content="0;url=https://attacker.example/refresh">
+
+[link](https://attacker.example/link) <a id="top" href="https://attacker.example/top" target="_top">top</a>`;
+
+describe.concurrent.each([
+	['chromium', chromium],
+	['firefox', firefox],
+])('playground in %s', (_, type) => {
+	let browser: Browser;
+	const requests: string[] = [];
+
+	const open = async (state: Record<string, string>) => {
+		const page = await browser.newPage();
+
+		page.setDefaultTimeout(5000);
+		// Only sees requests that the page is allowed to make.
+		await page.route('https://attacker.example/**', (route) => {
+			requests.push(route.request().url());
+
+			return route.abort();
+		});
+		await page.goto(`${url}playground${state.input === undefined ? '' : `#${new URLSearchParams(state)}`}`);
+
+		return page;
+	};
+
+	// Concurrent tests need the `expect` of their own context.
+	const status = (page: Page, expect: ExpectStatic) => expect.poll(() => page.locator('#status').textContent());
+
+	beforeAll(async () => {
+		browser = await type.launch();
+	});
+
+	afterAll(() => browser.close());
+
+	test('converts the example with every release', async ({ expect }) => {
+		const page = await open({});
+
+		await status(page, expect).toContain('Converted');
+
+		const versions = await page
+			.locator('[name=version] option')
+			.evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+
+		expect(versions).toContain('unreleased');
+		await page.getByText('HTML', { exact: true }).last().click();
+
+		for (const version of versions) {
+			await page.locator('[name=version]').selectOption(version);
+			await page.locator('[name=input]').fill(`# ${version}`);
+			await expect.poll(() => page.locator('#text').textContent()).toBe(`<h1>${version}</h1>\n`);
+		}
+	});
+
+	test('keeps hostile links contained', async ({ expect }) => {
+		const page = await open({ input: HOSTILE });
+
+		// Nothing happens before the click, even when the options or the theme change.
+		await page.locator('[name=version]').selectOption({ index: 1 });
+		await page.locator('#theme').click();
+		await page.waitForTimeout(300);
+		expect(await page.locator('iframe').count()).toBe(0);
+		expect(page.workers()).toEqual([]);
+
+		await page.locator('#run').click();
+		await expect.poll(() => page.locator('#count').textContent()).toBe('2');
+
+		const frame = page.frameLocator('iframe');
+
+		// Enough for the refresh and the scripts to act, if they could.
+		await page.waitForTimeout(300);
+
+		expect(await page.locator('iframe').getAttribute('sandbox')).toBe('');
+		expect(await page.title()).toBe('Playground | picomark');
+		expect(await frame.locator('body').getAttribute('data-ran')).toBeNull();
+		expect(await frame.locator('#top').count()).toBe(1);
+		expect(await frame.locator('a').count()).toBe(0);
+		expect(page.url()).toContain(url);
+		expect(requests).toEqual([]);
+	});
+
+	test('limits the input of links, the input and the preview', async ({ expect }) => {
+		const page = await open({ input: 'a'.repeat(10_001) });
+
+		await status(page, expect).toContain('too large to open');
+		expect(await page.locator('[name=input]').inputValue()).toBe('');
+		expect(await page.locator('#run').isVisible()).toBe(false);
+
+		await page.locator('[name=input]').fill('a '.repeat(100_001));
+		await status(page, expect).toContain('too large to preview');
+		expect(await page.locator('iframe').count()).toBe(0);
+
+		await page.locator('[name=input]').fill('a '.repeat(250_001));
+		await status(page, expect).toContain('input is too large');
+	});
+
+	test('stops a conversion that takes too long', async ({ expect }) => {
+		const page = await open({ input: 'a' });
+
+		await page.route('**/releases/*', (route) =>
+			route.fulfill({
+				contentType: 'text/javascript',
+				body: 'export function markdownToHtml() { while (true); }',
+			}),
+		);
+		await page.locator('#run').click();
+		await expect
+			.poll(() => page.locator('#status').textContent(), { timeout: 8000 })
+			.toBe('Stopped after 5 seconds.');
+		// Chromium gives a busy worker 2 seconds before it kills it.
+		await expect.poll(() => page.workers(), { timeout: 5000 }).toEqual([]);
+	}, 15_000);
+
+	test('remembers the chosen theme', async ({ expect }) => {
+		const page = await open({});
+		const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+
+		expect(await scheme()).toBe('light dark');
+		await page.locator('#theme').click();
+		expect(await scheme()).toBe('dark');
+		await page.reload();
+		expect(await scheme()).toBe('dark');
+		await page.locator('#theme').click();
+		expect(await scheme()).toBe('light');
+	});
+
+	test('shows the preview in the theme of the site', async ({ expect }) => {
+		const page = await open({});
+		const background = () =>
+			page
+				.frameLocator('iframe')
+				.locator('html')
+				.evaluate((html) => getComputedStyle(html).backgroundColor);
+
+		await expect.poll(background).toBe('rgb(255, 255, 255)');
+		await page.locator('#theme').click();
+		await expect.poll(background).toBe('rgb(30, 31, 36)');
+	});
+
+	test('says what it waits for when a release loads slowly', async ({ expect }) => {
+		const page = await open({ input: 'a' });
+		const release = Promise.withResolvers<void>();
+
+		await page.route('**/releases/*', async (route) => {
+			await release.promise;
+			await route.continue();
+		});
+		await page.locator('#run').click();
+		await page.locator('#busy').waitFor();
+		expect(await page.locator('#step').textContent()).toMatch(/^Loading picomark \d/);
+		release.resolve();
+		await status(page, expect).toContain('Converted');
+		expect(await page.locator('#busy').isVisible()).toBe(false);
+	});
+
+	test('restores options from a link, and ignores values it does not know', async ({ expect }) => {
+		const page = await open({
+			input: '* a\n\n*b* $x$',
+			output: 'markdown',
+			bullet: '-',
+			emphasis: 'x',
+			math: '1',
+			version: '../evil',
+		});
+
+		await page.locator('#run').click();
+		await expect.poll(() => page.locator('#text').textContent()).toBe('- a\n\n*b* $x$\n');
+	});
+});

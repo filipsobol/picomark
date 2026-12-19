@@ -22,7 +22,7 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 - **Recording differences:** each one goes into the named list its tests use (`REMARK_DIFFERENCES` in `packages/tests/node/tree.test.ts`, `differences` and `treeDifferences` in `packages/tests/fixtures/html-markdown-expected.ts`), and into compatibility.md only as priority 3 describes.
 - **Security review:** changes to escaping, URLs, the Markdown writer, output limits, HTML parsing or plugin reads should get a separate security review. It tries hostile input, other parsers reading picomark's Markdown, and inputs of size n, 4n and 16n for linear time.
 - **HTML → Markdown stability:** saving the Markdown again must not change it. `packages/tests/fixtures/round-trip.ts` checks this, and its list of unstable inputs must only shrink.
-- **Changelog:** add every change users can notice (new features, changed output or behaviour, fixes, breaking changes) to the `## Unreleased` section at the top of [CHANGELOG.md](../CHANGELOG.md), in a short line written for users. Refactors, tests and internal changes don't go there.
+- **Changelog:** add every change users can notice (new features, changed output or behaviour, fixes, breaking changes) to the `## Unreleased` section at the top of [changelog.md](changelog.md), in a short line written for users. Refactors, tests and internal changes don't go there.
 
 ## Repository and package layout
 
@@ -33,8 +33,10 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 | `@picomark/browser` | Browser entry points (`.`, `./lite`, `./html`, `./html/lite`, `./compat`) using native DOM APIs. | `@picomark/core` |
 | `@picomark/plugin-math`, `@picomark/plugin-directives` | Extra Markdown syntax that users turn on with the `syntax` option. They use `@picomark/core/internal`, a private API described in `packages/core/src/common/syntax.ts`, so only first-party packages can add syntax. | `@picomark/core` |
 | Other `@picomark/plugin-*` | First-party plugins, one per package. They work with both `@picomark/node` and `@picomark/browser`. | `@picomark/core` |
+| `@picomark/vite` | Vite plugin that imports Markdown files. Also builds [picomark.dev](https://picomark.dev). | `@picomark/node`, `@picomark/plugin-toc` |
 | `@picomark/tests` | Private test suite (CommonMark, GFM, trees, Markdown, HTML → Markdown, browser, pathological, fuzz). | — |
 | `bench/` | Private benchmark suite (`picomark-bench`). | — |
+| `docs/site/` | Private package (`picomark-docs`) that builds [picomark.dev](https://picomark.dev) from `docs/*.md`. | — |
 
 A package that imports only types from another package still lists it in `dependencies`, not `devDependencies`: its published `.d.ts` files import it, and strict package managers (pnpm, Yarn PnP) don't resolve undeclared packages. Plugins depend on `@picomark/core` with `workspace:^`, so they can share one copy of it with `@picomark/node` or `@picomark/browser`.
 
@@ -89,6 +91,21 @@ pnpm bench
   node bench/report.mjs scratch/bench-runs/<run>.jsonl --write
   ```
 
+## Website
+
+[picomark.dev](https://picomark.dev) is a static site in `docs/site/`, built with Vite, Tailwind CSS and picomark itself from the workspace sources:
+
+```sh
+pnpm --filter picomark-docs dev
+pnpm --filter picomark-docs build
+```
+
+- **Pages:** every `docs/*.md` file is a page and must be listed in `docs/site/src/navigation.ts`. Link to other files with relative paths, so the links also work on GitHub. The build turns them into site links and fails if a file doesn't exist.
+- **Templates:** pages are filled into the `*.html` files in `docs/site/src/`. `{{name}}` is escaped, and `{{{name}}}` is inserted as it is. Colors come from `docs/site/src/style.css`, where each has a light and a dark value.
+- **Playground:** its input is untrusted, as anyone can share a link to it. picomark runs in a worker with a time limit. The output is shown as text, or in an `<iframe sandbox>` that must never get `allow-scripts` or `allow-same-origin`. The content security policy in `docs/site/src/headers.ts` is the second layer. Changes to any of this need a security review.
+- **Releases in the playground** are bundles in `docs/public/releases/`, added with each release.
+- **Deployment:** Cloudflare Pages deploys the `release` branch to picomark.dev, and `main` to a preview with the unreleased version in the playground.
+
 ## Performance work
 
 ### Rules for hot paths
@@ -136,7 +153,7 @@ Every hot-path optimization must be backed by measurements. Less code is worth s
 
 ## Releasing
 
-All published packages share one version and are released together, even those that didn't change. Pushing a version tag starts the release workflow, which checks and packs the packages, waits for a maintainer's approval, publishes them to npm and creates the GitHub release from the changelog. Before tagging, the version must be set in every published package, the changelog must have a section for it, and CI must pass on `main`. [RELEASING.md](../.github/RELEASING.md) has the exact steps.
+All published packages share one version and are released together, even those that didn't change. Pushing a version tag starts the release workflow, which checks and packs the packages, waits for a maintainer's approval, publishes them to npm and creates the GitHub release from the changelog. Before tagging, the version must be set in every published package, the changelog must have a section for it, the playground must have a bundle of it, and CI must pass on `release`. [RELEASING.md](../.github/RELEASING.md) has the exact steps.
 
 ### Adding a package
 

@@ -1,0 +1,30 @@
+name: Sync
+
+# Merges `release` back into `main`, so that docs fixes and release commits made there aren't lost.
+on:
+    push:
+        branches: [release]
+
+permissions:
+    contents: write
+    pull-requests: write
+
+concurrency:
+    group: sync
+    cancel-in-progress: false
+
+jobs:
+    sync:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Merge, or open a pull request if that fails
+              shell: bash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+              run: |
+                  # GitHub makes the merge commit, as `main` only accepts signed ones.
+                  if gh api "repos/$GH_REPO/merges" -f base=main -f head=release --silent; then exit 0; fi
+                  if [[ -n "$(gh pr list --base main --head release --json number --jq '.[].number')" ]]; then exit 0; fi
+                  gh pr create --base main --head release --title 'Merge `release` into `main`' \
+                      --body 'Merging automatically failed, for example because of a conflict.'

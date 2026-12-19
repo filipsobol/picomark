@@ -1,0 +1,53 @@
+/* The sandbox and the page's content security policy block navigation and remote images, so links and images only show where
+   they'd lead. */
+html {
+	background: light-dark(#fff, #1e1f24);
+	color: light-dark(#000, #e6e7eb);
+}
+body {
+	margin: 1.25rem;
+	font:
+		16px/1.6 system-ui,
+		sans-serif;
+	overflow-wrap: break-word;
+}
+table {
+	border-collapse: collapse;
+}
+th,
+td {
+	border: 1px solid light-dark(#ccc, #4a4d57);
+	padding: 0.25rem 0.5rem;
+}
+pre {
+	overflow-x: auto;
+	background: light-dark(#f5f5f5, #26282e);
+	padding: 0.75rem;
+}
+blockquote {
+	margin-inline: 0;
+	border-inline-start: 4px solid light-dark(#ddd, #4a4d57);
+	padding-inline-start: 1rem;
+}
+:is(x-a, x-area)[href] {
+	color: light-dark(#0550ae, #82b4ff);
+	text-decoration: underline dotted;
+}
+x-a[href]::after {
+	content: '\2197';
+}
+img:not([src^='data:' i]) {
+	display: inline-block;
+	min-width: 8em;
+	min-height: 2em;
+	border: 1px dashed light-dark(#999, #6b6f7c);
+	padding: 0.5em;
+	background: light-dark(#f5f5f5, #26282e);
+	color: light-dark(#555, #a6a9b4);
+	font-size: 13px;
+}
+img:not([src^='data:' i])::after {
+	content: ' Image: ' attr(src);
+	display: block;
+	font-family: monospace;
+}

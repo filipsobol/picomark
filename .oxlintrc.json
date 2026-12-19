@@ -5,7 +5,7 @@
 	"categories": {
 		"correctness": "error"
 	},
-	"ignorePatterns": ["scratch/**", "**/dist/**", "bench/fixtures/**"],
+	"ignorePatterns": ["scratch/**", "**/dist/**", "bench/fixtures/**", "docs/public/**"],
 	"rules": {
 		"curly": ["error", "all"],
 		"eqeqeq": [

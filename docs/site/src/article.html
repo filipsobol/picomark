@@ -1,0 +1,17 @@
+<div
+	class="mx-auto w-full max-w-6xl flex-1 px-5 py-8 text-sm sm:px-8 lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[12rem_minmax(0,1fr)_13rem]"
+>
+	<details class="mb-8 rounded-lg border border-line px-4 py-3 lg:hidden">
+		<summary class="cursor-pointer font-medium">Documentation</summary>
+		<nav class="side-nav mt-4" aria-label="Documentation">{{{sidebar}}}</nav>
+	</details>
+	<nav class="side-nav side-column max-lg:hidden" aria-label="Documentation">{{{sidebar}}}</nav>
+	<main class="min-w-0">
+		<article class="article">{{{content}}}</article>
+		<p class="side-nav mt-12 flex gap-5 border-t border-line pt-4">
+			<a href="https://github.com/filipsobol/picomark/edit/release/docs/{{slug}}.md">Edit on GitHub</a>
+			<a href="/docs/{{slug}}.md">View as Markdown</a>
+		</p>
+	</main>
+	{{{toc}}}
+</div>

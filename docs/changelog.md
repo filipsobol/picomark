@@ -4,6 +4,8 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+- New package `@picomark/vite`: a Vite plugin that imports Markdown files as HTML, a table of contents and frontmatter.
+
 ## 0.4.1
 
 ### Performance

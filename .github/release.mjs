@@ -1,8 +1,8 @@
 // Prepares a release for the tag in $GITHUB_REF_NAME, such as `v0.2.0` or `v0.2.0-beta.0`: checks the npm version, that
-// every published package has that version, writes that version's section of CHANGELOG.md to the file given as the
+// every published package has that version, writes that version's section of docs/changelog.md to the file given as the
 // first argument, and prints the package folders in publish order, dependencies first.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const tag = process.env.GITHUB_REF_NAME ?? '';
 const version = tag.slice(1);
@@ -36,12 +36,16 @@ for (const { json } of packages) {
 	}
 }
 
-const changelog = readFileSync('CHANGELOG.md', 'utf8');
+const changelog = readFileSync('docs/changelog.md', 'utf8');
 const section = changelog.split(/^## /m).find((part) => part.startsWith(version + '\n'));
 const notes = section?.slice(version.length).trim();
 
 if (!notes) {
-	throw new Error(`CHANGELOG.md has no notes under "## ${version}"`);
+	throw new Error(`docs/changelog.md has no notes under "## ${version}"`);
+}
+
+if (!existsSync(`docs/public/releases/${version}.js`)) {
+	throw new Error(`The playground has no ${version}. Run \`pnpm --filter picomark-docs add-release\``);
 }
 
 writeFileSync(process.argv[2], notes + '\n');
