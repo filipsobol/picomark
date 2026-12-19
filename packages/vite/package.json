@@ -1,0 +1,55 @@
+{
+	"name": "@picomark/vite",
+	"version": "0.4.1",
+	"description": "Vite plugin that imports Markdown files as HTML, a table of contents and frontmatter, with picomark.",
+	"keywords": [
+		"frontmatter",
+		"markdown",
+		"picomark",
+		"table-of-contents",
+		"vite",
+		"vite-plugin"
+	],
+	"homepage": "https://picomark.dev",
+	"bugs": {
+		"url": "https://github.com/filipsobol/picomark/issues"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/filipsobol/picomark.git",
+		"directory": "packages/vite"
+	},
+	"files": [
+		"dist/"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"@picomark/source": "./src/index.ts",
+			"types": "./dist/src/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "rolldown -c",
+		"prepack": "pnpm run build"
+	},
+	"dependencies": {
+		"@picomark/node": "workspace:^",
+		"@picomark/plugin-toc": "workspace:^"
+	},
+	"devDependencies": {
+		"vite": "8.4.4"
+	},
+	"peerDependencies": {
+		"vite": "^7.0.0 || ^8.0.0"
+	},
+	"engines": {
+		"node": ">=22.12"
+	}
+}

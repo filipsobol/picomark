@@ -15,7 +15,16 @@ const config: ViteUserConfig = {
 				extends: true,
 				test: {
 					name: 'node',
-					include: ['packages/tests/node/**/*.test.ts', 'packages/plugin-*/test/node/**/*.test.ts'],
+					include: ['packages/tests/node/**/*.test.ts', 'packages/{plugin-*,vite}/test/node/**/*.test.ts'],
+				},
+			},
+			{
+				extends: true,
+				test: {
+					name: 'docs',
+					include: ['docs/site/test/**/*.test.ts'],
+					// The build of the site loads its Vite config with Node.js, which needs the condition too.
+					execArgv: [`--conditions=${SOURCE}`],
 				},
 			},
 			{

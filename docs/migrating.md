@@ -4,8 +4,8 @@ You can move from unified (remark and rehype) to picomark in two steps. The firs
 
 | | Static build ([benchmarks](benchmarks.md)) | Long-running server |
 | --- | --- | --- |
-| Step 1: picomark's parser in your unified pipeline | 5.5–6.5× faster than unified | ~9× faster than unified |
-| Step 2: only picomark | 20–30× faster than unified | ~70× faster than unified |
+| Step 1: picomark's parser in your unified pipeline | ~6× faster than unified | ~9× faster than unified |
+| Step 2: only picomark | ~28× faster than unified | ~70× faster than unified |
 
 Step 1 was measured with only remark-rehype and rehype-stringify after the parser. The plugins you keep take as long as before, so the more you have, the smaller the gain.
 
@@ -30,7 +30,7 @@ const html = String(
 );
 ```
 
-It takes the [options](../README.md#options) of `markdownToMdast`. If your pipeline didn't use `remark-gfm` or `remark-frontmatter`, disable them with `.use(picomarkParse, { gfm: false, frontmatter: false })`. picomark plugins in `plugins` run before the unified ones, so you can already move plugins over one by one.
+It takes the [options](options.md) of `markdownToMdast`. If your pipeline didn't use `remark-gfm` or `remark-frontmatter`, disable them with `.use(picomarkParse, { gfm: false, frontmatter: false })`. picomark plugins in `plugins` run before the unified ones, so you can already move plugins over one by one.
 
 Known limits:
 

@@ -3,7 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"build": "pnpm -r build",
+		"build": "pnpm -r --filter './packages/*' build",
 		"check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
 		"check:packages": "pnpm -r --filter './packages/*' --filter '!@picomark/tests' exec sh -c 'publint --strict && attw --pack . --profile esm-only --format table-flipped'",
 		"format": "oxfmt",

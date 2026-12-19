@@ -1,0 +1,205 @@
+@import 'tailwindcss';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/fraunces/latin-600.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@plugin '@tailwindcss/typography';
+
+@theme {
+	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+	--font-serif: 'Fraunces', ui-serif, Georgia, serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+	/* Both themes are in the colors, so nothing needs a dark variant. `color-scheme` picks one. */
+	--color-page: light-dark(var(--color-white), #1e1f24);
+	--color-ink: light-dark(var(--color-neutral-900), #e6e7eb);
+	--color-muted: light-dark(var(--color-neutral-600), #a6a9b4);
+	--color-line: light-dark(var(--color-neutral-200), #383b44);
+	--color-soft: light-dark(var(--color-neutral-50), #26282e);
+	--color-strong: light-dark(var(--color-neutral-100), #31343c);
+}
+
+@layer base {
+	:root {
+		color-scheme: light dark;
+	}
+
+	[data-theme='light'] {
+		color-scheme: light;
+	}
+
+	[data-theme='dark'] {
+		color-scheme: dark;
+	}
+
+	/* Markdown such as `**` and `---` must look as it's typed. */
+	code,
+	pre,
+	textarea {
+		font-variant-ligatures: none;
+	}
+}
+
+@layer components {
+	.icon {
+		@apply size-4 shrink-0 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round];
+	}
+
+	/* A color can depend on the theme without repeating how it's chosen, but `display` can't. */
+	.moon {
+		stroke: light-dark(currentColor, transparent);
+	}
+
+	.sun {
+		stroke: light-dark(transparent, currentColor);
+	}
+
+	.button {
+		@apply inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-line px-2.5 py-1 hover:bg-strong;
+	}
+
+	.features {
+		& dt {
+			@apply font-serif text-lg font-semibold;
+		}
+
+		& a:hover {
+			@apply underline;
+		}
+
+		& dd {
+			@apply mt-1 text-muted;
+		}
+	}
+
+	.side-column {
+		@apply sticky top-6 max-h-[calc(100vh-3rem)] self-start overflow-y-auto;
+	}
+
+	.side-nav {
+		& p {
+			@apply mb-2 font-medium;
+		}
+
+		& ul {
+			@apply mb-6 space-y-1.5;
+		}
+
+		& a {
+			@apply text-muted hover:text-ink;
+		}
+
+		& [aria-current] {
+			@apply font-medium text-ink;
+		}
+	}
+
+	/* Takes the width of its container. */
+	.chart {
+		@apply w-full;
+	}
+}
+
+/* The playground */
+@layer components {
+	.toolbar {
+		@apply flex h-12 shrink-0 items-center gap-2 border-b border-line px-3 sm:px-5;
+	}
+
+	.toolbar select,
+	.settings select {
+		@apply h-7 rounded-md border border-line bg-page px-1.5;
+	}
+
+	/* Only shows when a conversion is slow, so that typing doesn't make it flicker. */
+	.busy {
+		animation: 0s 300ms both appear;
+	}
+
+	@keyframes appear {
+		from {
+			visibility: hidden;
+		}
+	}
+
+	.tabs {
+		@apply gap-5 overflow-x-auto;
+
+		& label {
+			@apply flex h-full cursor-pointer items-center border-y-2 border-transparent text-muted hover:text-ink has-checked:border-b-ink has-checked:text-ink has-disabled:hidden has-focus-visible:outline-2;
+		}
+	}
+
+	.settings {
+		& legend {
+			@apply mb-1 font-medium;
+		}
+
+		& label {
+			@apply flex min-h-8 items-center justify-between gap-3 text-muted;
+		}
+
+		& code {
+			@apply text-[0.8125rem];
+		}
+
+		& input {
+			@apply size-4 accent-ink;
+		}
+	}
+}
+
+@utility article {
+	@apply prose max-w-none prose-headings:scroll-mt-6 prose-headings:font-serif prose-headings:font-semibold prose-code:text-[0.9em] prose-code:font-normal prose-code:before:content-none prose-code:after:content-none prose-pre:rounded-lg prose-pre:border prose-pre:border-line/60 prose-pre:bg-soft!;
+
+	--tw-prose-body: var(--color-ink);
+	--tw-prose-headings: var(--color-ink);
+	--tw-prose-links: var(--color-ink);
+	--tw-prose-bold: var(--color-ink);
+	--tw-prose-code: var(--color-ink);
+	--tw-prose-quotes: var(--color-ink);
+	--tw-prose-counters: var(--color-muted);
+	--tw-prose-bullets: var(--color-muted);
+	--tw-prose-hr: var(--color-line);
+	--tw-prose-quote-borders: var(--color-line);
+	--tw-prose-th-borders: var(--color-line);
+	--tw-prose-td-borders: var(--color-line);
+
+	& :not(pre) > code {
+		@apply rounded-sm bg-strong px-1 py-0.5;
+	}
+
+	& th {
+		@apply font-sans;
+	}
+
+	/* Wide tables scroll on their own instead of widening the page. */
+	& table {
+		@apply block overflow-x-auto;
+	}
+
+	& .anchor {
+		@apply ml-2 font-normal text-muted no-underline opacity-0;
+	}
+
+	& :is(h1, h2, h3, h4):hover .anchor {
+		@apply opacity-100;
+	}
+
+	& [data-footnotes] {
+		@apply mt-12 border-t border-line pt-2 text-sm;
+	}
+
+	& .markdown-alert {
+		@apply my-6 border-l-4 border-line pl-4;
+	}
+
+	& .markdown-alert-title {
+		@apply flex items-center gap-2 font-semibold;
+
+		& svg {
+			@apply fill-current;
+		}
+	}
+}
