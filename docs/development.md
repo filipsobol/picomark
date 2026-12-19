@@ -104,7 +104,7 @@ pnpm --filter picomark-docs build
 - **Templates:** pages are filled into the `*.html` files in `docs/site/src/`. `{{name}}` is escaped, and `{{{name}}}` is inserted as it is. Colors come from `docs/site/src/style.css`, where each has a light and a dark value.
 - **Playground:** its input is untrusted, as anyone can share a link to it. picomark runs in a worker with a time limit. The output is shown as text, or in an `<iframe sandbox>` that must never get `allow-scripts` or `allow-same-origin`. The content security policy in `docs/site/src/headers.ts` is the second layer. Changes to any of this need a security review.
 - **Releases in the playground** are bundles in `docs/public/releases/`, added with each release.
-- **Deployment:** Cloudflare Pages deploys the `release` branch to picomark.dev, and `main` to a preview with the unreleased version in the playground.
+- **Deployment:** Cloudflare Workers deploys the `release` branch to picomark.dev, and other branches to previews with the unreleased version in the playground.
 
 ## Performance work
 

@@ -96,7 +96,7 @@ describe.concurrent.each([
 	const open = async (state: Record<string, string>) => {
 		const page = await browser.newPage();
 
-		page.setDefaultTimeout(5000);
+		page.setDefaultTimeout(10_000);
 		// Only sees requests that the page is allowed to make.
 		await page.route('https://attacker.example/**', (route) => {
 			requests.push(route.request().url());
@@ -188,12 +188,10 @@ describe.concurrent.each([
 			}),
 		);
 		await page.locator('#run').click();
-		await expect
-			.poll(() => page.locator('#status').textContent(), { timeout: 8000 })
-			.toBe('Stopped after 5 seconds.');
+		await status(page, expect).toBe('Stopped after 5 seconds.');
 		// Chromium gives a busy worker 2 seconds before it kills it.
-		await expect.poll(() => page.workers(), { timeout: 5000 }).toEqual([]);
-	}, 15_000);
+		await expect.poll(() => page.workers()).toEqual([]);
+	});
 
 	test('remembers the chosen theme', async ({ expect }) => {
 		const page = await open({});

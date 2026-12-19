@@ -1,0 +1,9 @@
+{
+	// The Cloudflare Worker that serves picomark.dev. It has no code, only the files of the built site.
+	"name": "picomark",
+	"compatibility_date": "2026-12-19",
+	"assets": {
+		"directory": "docs/site/dist",
+		"not_found_handling": "404-page",
+	},
+}

@@ -1,6 +1,6 @@
 # Releasing
 
-All published packages share one version, and `docs/changelog.md` is written by hand. Releases are made from the `release` branch, which also deploys [picomark.dev](https://picomark.dev). After each push to it, the `Sync` workflow (`.github/workflows/sync.yml`) merges it back into `main`, or opens a pull request if it can't.
+All published packages share one version, and `docs/changelog.md` is written by hand. Releases are made from the `release` branch, which also deploys [picomark.dev](https://picomark.dev). After each push to it, the `Sync` workflow (`.github/workflows/sync.yml`) merges it back into `main`, or opens a pull request if it can't. Don't resolve its conflicts in GitHub's editor, as that merges `main` into `release` and deploys it. Merge `release` into `main` locally instead, and push `main`.
 
 1. Merge `main` into `release`.
 2. Set the new version in every published `package.json`. In `docs/changelog.md`, rename `## Unreleased` to `## <version>`, and add an empty `## Unreleased` above it. A prerelease such as `0.2.0-beta.0` needs that exact version in both, and publishes to the `beta` dist-tag.
@@ -11,8 +11,8 @@ All published packages share one version, and `docs/changelog.md` is written by 
 
 pnpm packs the packages, as it replaces `workspace:` versions. npm publishes them, as it supports trusted publishing: npm trusts this workflow through a short-lived GitHub token, so no npm token is stored anywhere, and each version gets provenance that links it to the commit it was built from. Publishing runs in a separate job without a checkout or install, so no dev dependency runs while that token is available.
 
-One-time setup: a `release` environment in the GitHub repository, with you as required reviewer and limited to `v*` tags; a public repository, for provenance; and on npmjs.com, a trusted publisher for each package with repository `filipsobol/picomark`, workflow `release.yml`, environment `release` and "Allow npm publish" ticked.
+One-time setup: a `release` environment in the GitHub repository, with you as required reviewer and limited to `v*` tags; a public repository, for provenance; and on npmjs.com, a trusted publisher for each package with repository `filipsobol/picomark`, workflow `release.yml`, environment `release` and "Allow npm publish" ticked. A new package also needs a first version published by hand, see [Adding a package](../docs/development.md#adding-a-package).
 
 The `Sync` workflow also needs "Allow GitHub Actions to create and approve pull requests" in the repository's Actions settings.
 
-The website is a Cloudflare Pages project connected to this repository, with `release` as the production branch, preview deployments only for `main`, the build command `pnpm --filter picomark-docs build` and the output folder `docs/site/dist`. Node.js comes from `.node-version`, and pnpm from the project's `PNPM_VERSION` variable, which should match `packageManager` in `package.json`.
+The website is a Cloudflare Worker that only serves files, set up in `wrangler.jsonc` and connected to this repository. Its production branch is `release`, the build command is `pnpm --filter picomark-docs build`, and the deploy and preview commands are Cloudflare's defaults. Node.js comes from `.node-version`, and pnpm from `packageManager` in `package.json`.

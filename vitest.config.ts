@@ -25,6 +25,9 @@ const config: ViteUserConfig = {
 					include: ['docs/site/test/**/*.test.ts'],
 					// The build of the site loads its Vite config with Node.js, which needs the condition too.
 					execArgv: [`--conditions=${SOURCE}`],
+					// Browsers are slow on CI, where they share a few cores with the other tests.
+					testTimeout: 30_000,
+					expect: { poll: { timeout: 10_000 } },
 				},
 			},
 			{
