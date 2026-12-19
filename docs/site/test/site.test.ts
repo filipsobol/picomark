@@ -18,8 +18,8 @@ let server: PreviewServer;
 let url: string;
 
 beforeAll(async () => {
-	await build({ root: ROOT, logLevel: 'error' });
-	server = await preview({ root: ROOT, preview: { port: 0 } });
+	await build({ root: ROOT, configLoader: 'native', logLevel: 'error' });
+	server = await preview({ root: ROOT, configLoader: 'native', preview: { port: 0 } });
 	url = server.resolvedUrls!.local[0];
 }, 60_000);
 
