@@ -15,4 +15,4 @@ One-time setup: a `release` environment in the GitHub repository, with you as re
 
 The `Sync` workflow also needs "Allow GitHub Actions to create and approve pull requests" in the repository's Actions settings.
 
-The website is a Cloudflare Pages project connected to this repository, with `release` as the production branch, preview deployments only for `main`, the build command `pnpm --filter picomark-docs build` and the output folder `docs/site/dist`. Node.js comes from `.node-version`, and pnpm from `packageManager` in `package.json`.
+The website is a Cloudflare Pages project connected to this repository, with `release` as the production branch, preview deployments only for `main`, the build command `pnpm --filter picomark-docs build` and the output folder `docs/site/dist`. Node.js comes from `.node-version`, and pnpm from the project's `PNPM_VERSION` variable, which should match `packageManager` in `package.json`.

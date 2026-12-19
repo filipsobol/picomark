@@ -4,9 +4,9 @@
 	"type": "module",
 	"scripts": {
 		"add-release": "node --conditions=@picomark/source scripts/add-release.ts",
-		"build": "NODE_OPTIONS=--conditions=@picomark/source vite build",
-		"dev": "NODE_OPTIONS=--conditions=@picomark/source vite",
-		"preview": "NODE_OPTIONS=--conditions=@picomark/source vite preview"
+		"build": "NODE_OPTIONS=--conditions=@picomark/source vite build --configLoader native",
+		"dev": "NODE_OPTIONS=--conditions=@picomark/source vite --configLoader native",
+		"preview": "NODE_OPTIONS=--conditions=@picomark/source vite preview --configLoader native"
 	},
 	"devDependencies": {
 		"@fontsource/fraunces": "5.3.2",

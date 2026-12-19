@@ -26,6 +26,8 @@ export function pages(): Plugin {
 			const root = join(import.meta.dirname, '..');
 			const server = await createServer({
 				root,
+				// Vite's own loader ignores the `@picomark/source` condition, so it would need built packages.
+				configLoader: 'native',
 				server: { middlewareMode: true, watch: null, hmr: false, ws: false },
 				optimizeDeps: { noDiscovery: true },
 				logLevel: 'error',
