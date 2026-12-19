@@ -46,7 +46,7 @@ export function markdown(options: MarkdownToHtmlOptions = {}): Plugin {
 						`export const toc = ${JSON.stringify(entries)};`,
 						`export const frontmatter = ${JSON.stringify(matter)};`,
 					].join('\n'),
-					map: null,
+					map: { mappings: '' },
 				};
 			},
 		},

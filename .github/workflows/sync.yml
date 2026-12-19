@@ -6,6 +6,7 @@ on:
         branches: [release]
 
 permissions:
+    actions: write
     contents: write
     pull-requests: write
 
@@ -24,7 +25,11 @@ jobs:
                   GH_REPO: ${{ github.repository }}
               run: |
                   # GitHub makes the merge commit, as `main` only accepts signed ones.
-                  if gh api "repos/$GH_REPO/merges" -f base=main -f head=release --silent; then exit 0; fi
+                  if gh api "repos/$GH_REPO/merges" -f base=main -f head=release --silent; then
+                      # Pushes made by a workflow don't start other workflows.
+                      gh workflow run ci.yml --ref main
+                      exit 0
+                  fi
                   if [[ -n "$(gh pr list --base main --head release --json number --jq '.[].number')" ]]; then exit 0; fi
                   gh pr create --base main --head release --title 'Merge `release` into `main`' \
-                      --body 'Merging automatically failed, for example because of a conflict.'
+                      --body 'Merging automatically failed, for example because of a conflict. Do not resolve conflicts in the GitHub editor, as that merges `main` into `release` and deploys it. Merge `release` into `main` locally instead, and push `main`.'

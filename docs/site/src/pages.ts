@@ -35,7 +35,7 @@ const releases = readdirSync(new URL('../../public/releases/', import.meta.url))
 // The production site is built from released code, so there `unreleased` would be the same as the latest release.
 const versions = [
 	...releases.map((version) => `<option>${version}</option>`),
-	process.env.CF_PAGES_BRANCH === 'release' ? '' : '<option value="unreleased">Unreleased</option>',
+	process.env.WORKERS_CI_BRANCH === 'release' ? '' : '<option value="unreleased">Unreleased</option>',
 ].join('');
 
 export const files: Files = {
