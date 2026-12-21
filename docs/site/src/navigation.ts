@@ -22,11 +22,12 @@ export const NAVIGATION: { title: string; plugins?: true; pages: (Page | Link)[]
 				description: 'Every option of picomark, with its default and the functions it works in.',
 			},
 			{ slug: 'plugins', title: 'Plugins', link: true },
-			{
-				slug: 'vite',
-				title: 'Using with Vite',
-				description: 'Import Markdown files as HTML and frontmatter, and export what plugins find in them.',
-			},
+			// TODO: Restore when `@picomark/vite` is released, also in `pages.ts`.
+			// {
+			// 	slug: 'vite',
+			// 	title: 'Using with Vite',
+			// 	description: 'Import Markdown files as HTML and frontmatter, and export what plugins find in them.',
+			// },
 			{
 				slug: 'migrating',
 				title: 'Migrating from unified',

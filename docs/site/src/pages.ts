@@ -18,14 +18,28 @@ import type { Link, Page } from './navigation.ts';
 const DESCRIPTION =
 	'A fast Markdown processor for JavaScript. Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown.';
 
-const rendered = import.meta.glob<MarkdownPage>(['../../*.md', '../../../packages/{plugin-*,vite}/README.md'], {
-	eager: true,
-});
-const sources = import.meta.glob<string>(['../../*.md', '../../../packages/{plugin-*,vite}/README.md'], {
-	eager: true,
-	query: '?raw',
-	import: 'default',
-});
+const rendered = import.meta.glob<MarkdownPage>(
+	[
+		'../../*.md',
+		'../../../packages/plugin-*/README.md',
+		// '../../../packages/vite/README.md',
+	],
+	{
+		eager: true,
+	},
+);
+const sources = import.meta.glob<string>(
+	[
+		'../../*.md',
+		'../../../packages/plugin-*/README.md',
+		// '../../../packages/vite/README.md',
+	],
+	{
+		eager: true,
+		query: '?raw',
+		import: 'default',
+	},
+);
 
 const isPage = (page: Page | Link): page is Page => !('link' in page);
 const docs = NAVIGATION.flatMap(({ pages }) => pages.filter(isPage));
