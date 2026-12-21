@@ -72,6 +72,7 @@ export const files: Files = {
 		title: 'Playground | picomark',
 		description: 'Try picomark in your browser, with every option and release.',
 		path: '/playground',
+		section: '/playground',
 		head: '<script type="module" src="/src/playground/playground.ts"></script>',
 		main: fill(playground, { versions }),
 	}),

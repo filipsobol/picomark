@@ -40,6 +40,7 @@ export function article(page: Page, file: string, { html, toc }: MarkdownPage): 
 		title: `${title} | picomark`,
 		description,
 		path: `/docs/${slug}`,
+		section: plugins ? '/docs/plugins' : '/docs/getting-started',
 		head: `<link rel="alternate" type="text/markdown" href="/docs/${slug}.md" />`,
 		main: fill(template, {
 			slug,
