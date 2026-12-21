@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="anatomy" viewBox="0 0 700 540" width="700" height="540" role="img" aria-label="Two plugins, a and b, on a heading and a paragraph. First both before hooks run. Pass 1 calls the visitors of a, then b, for the heading, and then for the paragraph. Plugin a inserts a paragraph after the heading, which pass 2 visits. Last, both after hooks run.">
+<style>
+svg:root { color-scheme: light dark; }
+.anatomy { font: 13px Inter, system-ui, sans-serif; fill: var(--color-muted, light-dark(#525252, #a6a9b4)); }
+.anatomy .card { fill: var(--color-soft, light-dark(#fafafa, #26282e)); }
+.anatomy .title { font-size: 15px; }
+.anatomy :is(.title, .name) { font-weight: 600; fill: var(--color-ink, light-dark(#171717, #e6e7eb)); }
+.anatomy .accent { font-weight: 600; fill: light-dark(#c2410c, #f58a6c); }
+.anatomy :is(.top, .front) { stroke: light-dark(#bdbdbd, #5b5f6b); }
+.anatomy .top { fill: light-dark(#ffffff, #31343c); }
+.anatomy .front { fill: light-dark(#f1f1f1, #434753); }
+.anatomy .line { fill: none; stroke: light-dark(#8a8a8a, #8b8f9c); stroke-width: 1.5; }
+.anatomy .head { fill: light-dark(#8a8a8a, #8b8f9c); }
+.anatomy .fast.line { stroke: #e4572e; stroke-width: 3; }
+.anatomy .fast.head { fill: #e4572e; }
+.anatomy .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; fill: light-dark(#171717, #e6e7eb); white-space: pre; font-variant-ligatures: none; }
+.anatomy .mark { fill: light-dark(#fde6df, #4d3129); }
+</style>
+<rect class="card" width="700" height="540" rx="10"/>
+<text class="title" x="20" y="32">What runs when</text>
+<text x="20" y="52">Two plugins on a heading and a paragraph. Plugin a inserts a paragraph after the heading.</text>
+<text class="name" x="370" y="94" text-anchor="middle">Plugin a</text>
+<text class="name" x="570" y="94" text-anchor="middle">Plugin b</text>
+<rect class="top" x="20" y="111" width="660" height="52" rx="6"/>
+<text class="name" x="36" y="141">before</text>
+<rect class="top" x="20" y="193" width="660" height="112" rx="6"/>
+<text class="name" x="36" y="223">Pass 1</text>
+<rect class="top" x="20" y="335" width="660" height="52" rx="6"/>
+<text class="name" x="36" y="365">Pass 2</text>
+<rect class="top" x="20" y="417" width="660" height="52" rx="6"/>
+<text class="name" x="36" y="447">after</text>
+<rect class="front" x="300" y="122" width="140" height="30" rx="15"/>
+<text class="mono" x="370" y="141" text-anchor="middle">1 before()</text>
+<rect class="front" x="500" y="122" width="140" height="30" rx="15"/>
+<text class="mono" x="570" y="141" text-anchor="middle">2 before()</text>
+<path class="line" d="M440 137H491"/>
+<polygon class="head" points="491,132 491,142 500,137"/>
+<path class="line" d="M570 152V178H370V196"/>
+<polygon class="head" points="365,195 375,195 370,204"/>
+<text x="110" y="223">heading “Hi”</text>
+<rect class="mark" x="300" y="204" width="140" height="30" rx="15"/>
+<text class="mono" x="370" y="223" text-anchor="middle">3 heading()</text>
+<rect class="front" x="500" y="204" width="140" height="30" rx="15"/>
+<text class="mono" x="570" y="223" text-anchor="middle">4 heading()</text>
+<path class="line" d="M440 219H491"/>
+<polygon class="head" points="491,214 491,224 500,219"/>
+<path class="line" d="M570 234V249H370V256"/>
+<polygon class="head" points="365,255 375,255 370,264"/>
+<text x="110" y="283">paragraph “Bye”</text>
+<rect class="front" x="300" y="264" width="140" height="30" rx="15"/>
+<text class="mono" x="370" y="283" text-anchor="middle">5 paragraph()</text>
+<rect class="front" x="500" y="264" width="140" height="30" rx="15"/>
+<text class="mono" x="570" y="283" text-anchor="middle">6 paragraph()</text>
+<path class="line" d="M440 279H491"/>
+<polygon class="head" points="491,274 491,284 500,279"/>
+<path class="line" d="M570 294V320H370V338"/>
+<polygon class="head" points="365,337 375,337 370,346"/>
+<text x="110" y="365">paragraph “New”</text>
+<rect class="front" x="300" y="346" width="140" height="30" rx="15"/>
+<text class="mono" x="370" y="365" text-anchor="middle">7 paragraph()</text>
+<rect class="front" x="500" y="346" width="140" height="30" rx="15"/>
+<text class="mono" x="570" y="365" text-anchor="middle">8 paragraph()</text>
+<path class="line" d="M440 361H491"/>
+<polygon class="head" points="491,356 491,366 500,361"/>
+<path class="line" d="M570 376V402H370V420"/>
+<polygon class="head" points="365,419 375,419 370,428"/>
+<rect class="front" x="300" y="428" width="140" height="30" rx="15"/>
+<text class="mono" x="370" y="447" text-anchor="middle">9 after()</text>
+<rect class="front" x="500" y="428" width="140" height="30" rx="15"/>
+<text class="mono" x="570" y="447" text-anchor="middle">10 after()</text>
+<path class="line" d="M440 443H491"/>
+<polygon class="head" points="491,438 491,448 500,443"/>
+<path class="line fast" d="M300 219H280V361H234"/>
+<polygon class="head fast" points="235,356 235,366 226,361"/>
+<text class="accent" x="270" y="325" text-anchor="end">Inserts “New”</text>
+<text x="20" y="500">In the output, “New” comes before “Bye”, but the visitors for “New” run last. If pass 2</text>
+<text x="20" y="519">inserts nodes too, pass 3 visits them, and so on, until a pass inserts nothing.</text>
+</svg>

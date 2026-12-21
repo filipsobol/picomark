@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="anatomy" viewBox="0 0 700 566" width="700" height="566" role="img" aria-label="A tree of seven numbered nodes, and the array that holds them. Node 2, the heading, stores its kind, its parent 1, its first child 3 and its next sibling 6.">
+<style>
+svg:root { color-scheme: light dark; }
+.anatomy { font: 13px Inter, system-ui, sans-serif; fill: var(--color-muted, light-dark(#525252, #a6a9b4)); }
+.anatomy .card { fill: var(--color-soft, light-dark(#fafafa, #26282e)); }
+.anatomy .title { font-size: 15px; }
+.anatomy :is(.title, .name) { font-weight: 600; fill: var(--color-ink, light-dark(#171717, #e6e7eb)); }
+.anatomy :is(.top, .front) { stroke: light-dark(#bdbdbd, #5b5f6b); }
+.anatomy .top { fill: light-dark(#ffffff, #31343c); }
+.anatomy .front { fill: light-dark(#f1f1f1, #434753); }
+.anatomy .line { fill: none; stroke: light-dark(#8a8a8a, #8b8f9c); stroke-width: 1.5; }
+.anatomy .head { fill: light-dark(#8a8a8a, #8b8f9c); }
+.anatomy .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; fill: light-dark(#171717, #e6e7eb); white-space: pre; font-variant-ligatures: none; }
+.anatomy .mark { fill: light-dark(#fde6df, #4d3129); }
+.anatomy .next { stroke-dasharray: 4 3; }
+.anatomy .edge { stroke: light-dark(#bdbdbd, #5b5f6b); }
+</style>
+<rect class="card" width="700" height="566" rx="10"/>
+<text class="title" x="20" y="32">How an array holds a tree</text>
+<text x="20" y="52">The heading # Hi *you*, then the paragraph Bye. Each number is a position in the array.</text>
+<path class="line" d="M86 124V156"/>
+<polygon class="head" points="81,155 91,155 86,164"/>
+<path class="line" d="M86 192V224"/>
+<polygon class="head" points="81,223 91,223 86,232"/>
+<path class="line" d="M284 260V292"/>
+<polygon class="head" points="279,291 289,291 284,300"/>
+<path class="line" d="M482 192V224"/>
+<polygon class="head" points="477,223 487,223 482,232"/>
+<path class="line next" d="M152 178H408"/>
+<polygon class="head" points="407,173 407,183 416,178"/>
+<path class="line next" d="M152 246H210"/>
+<polygon class="head" points="209,241 209,251 218,246"/>
+<rect class="front" x="20" y="96" width="132" height="28" rx="14"/>
+<text class="name" x="86" y="114" text-anchor="middle">1 root</text>
+<rect class="mark" x="20" y="164" width="132" height="28" rx="14"/>
+<text class="name" x="86" y="182" text-anchor="middle">2 heading</text>
+<rect class="front" x="20" y="232" width="132" height="28" rx="14"/>
+<text class="name" x="86" y="250" text-anchor="middle">3 text “Hi ”</text>
+<rect class="front" x="218" y="232" width="132" height="28" rx="14"/>
+<text class="name" x="284" y="250" text-anchor="middle">4 emphasis</text>
+<rect class="front" x="218" y="300" width="132" height="28" rx="14"/>
+<text class="name" x="284" y="318" text-anchor="middle">5 text “you”</text>
+<rect class="front" x="416" y="164" width="132" height="28" rx="14"/>
+<text class="name" x="482" y="182" text-anchor="middle">6 paragraph</text>
+<rect class="front" x="416" y="232" width="132" height="28" rx="14"/>
+<text class="name" x="482" y="250" text-anchor="middle">7 text “Bye”</text>
+<path class="line" d="M416 106h26"/>
+<polygon class="head" points="442,101 442,111 451,106"/>
+<text x="460" y="110">First child</text>
+<path class="line next" d="M546 106h26"/>
+<polygon class="head" points="572,101 572,111 581,106"/>
+<text x="590" y="110">Next sibling</text>
+<text class="name" x="20" y="366">The array</text>
+<rect class="top" x="20.0" y="378" width="82.5" height="46" rx="0"/>
+<text class="mono" x="61.25" y="397" text-anchor="middle">0</text>
+<text x="61.25" y="415" text-anchor="middle">no node</text>
+<rect class="top" x="102.5" y="378" width="82.5" height="46" rx="0"/>
+<text class="mono" x="143.75" y="397" text-anchor="middle">1</text>
+<text x="143.75" y="415" text-anchor="middle">root</text>
+<rect class="mark edge" x="185.0" y="378" width="82.5" height="46" rx="0"/>
+<text class="mono" x="226.25" y="397" text-anchor="middle">2</text>
+<text x="226.25" y="415" text-anchor="middle">heading</text>
+<rect class="top" x="267.5" y="378" width="82.5" height="46" rx="0"/>
+<text class="mono" x="308.75" y="397" text-anchor="middle">3</text>
+<text x="308.75" y="415" text-anchor="middle">text</text>
+<rect class="top" x="350.0" y="378" width="82.5" height="46" rx="0"/>
+<text class="mono" x="391.25" y="397" text-anchor="middle">4</text>
+<text x="391.25" y="415" text-anchor="middle">emphasis</text>
+<rect class="top" x="432.5" y="378" width="82.5" height="46" rx="0"/>
+<text class="mono" x="473.75" y="397" text-anchor="middle">5</text>
+<text x="473.75" y="415" text-anchor="middle">text</text>
+<rect class="top" x="515.0" y="378" width="82.5" height="46" rx="0"/>
+<text class="mono" x="556.25" y="397" text-anchor="middle">6</text>
+<text x="556.25" y="415" text-anchor="middle">paragraph</text>
+<rect class="top" x="597.5" y="378" width="82.5" height="46" rx="0"/>
+<text class="mono" x="638.75" y="397" text-anchor="middle">7</text>
+<text x="638.75" y="415" text-anchor="middle">text</text>
+<path class="line" d="M185 424L20 476M267.5 424L680 476"/>
+<rect class="mark edge" x="20" y="476" width="165" height="46" rx="0"/>
+<text x="102.5" y="495" text-anchor="middle">Kind</text>
+<text class="mono" x="102.5" y="513" text-anchor="middle">heading</text>
+<rect class="mark edge" x="185" y="476" width="165" height="46" rx="0"/>
+<text x="267.5" y="495" text-anchor="middle">Parent</text>
+<text class="mono" x="267.5" y="513" text-anchor="middle">1</text>
+<rect class="mark edge" x="350" y="476" width="165" height="46" rx="0"/>
+<text x="432.5" y="495" text-anchor="middle">First child</text>
+<text class="mono" x="432.5" y="513" text-anchor="middle">3</text>
+<rect class="mark edge" x="515" y="476" width="165" height="46" rx="0"/>
+<text x="597.5" y="495" text-anchor="middle">Next sibling</text>
+<text class="mono" x="597.5" y="513" text-anchor="middle">6</text>
+<text x="20" y="546">Each node also stores its last child, previous sibling and source positions. Strings are in other arrays.</text>
+</svg>

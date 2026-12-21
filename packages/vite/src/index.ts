@@ -1,51 +1,43 @@
 import { frontmatter, markdownToHtml } from '@picomark/node';
-import { toc } from '@picomark/plugin-toc';
 import type { Frontmatter, MarkdownToHtmlOptions } from '@picomark/node';
-import type { TocEntry } from '@picomark/plugin-toc';
 import type { Plugin } from 'vite';
 
-/** What importing a Markdown file gives. */
+/** What importing a Markdown file gives, next to the exports you add. */
 export type MarkdownModule = {
 	html: string;
-	/** The headings. Their ids are in `html`. */
-	toc: TocEntry[];
 	/** The raw YAML or TOML at the start of the file, or `null`. */
 	frontmatter: Frontmatter | null;
 };
 
+/** The options of `markdownToHtml`, or a function that returns them for each file. What it sets on `page` is exported. */
+export type MarkdownOptions = MarkdownToHtmlOptions | ((page: Record<string, unknown>) => MarkdownToHtmlOptions);
+
 /**
- * Turns imported Markdown files into their HTML, headings and frontmatter. Takes the options of `markdownToHtml`.
+ * Turns imported Markdown files into their HTML and frontmatter, and can export what plugins find in them.
  *
  * ```ts
- * import { html, toc, frontmatter } from './page.md';
+ * markdown((page) => ({
+ * 	plugins: [toc({ onEntries: (entries) => { page.toc = entries; } })],
+ * }));
+ *
+ * import { html, frontmatter, toc } from './page.md';
  * ```
  */
-export function markdown(options: MarkdownToHtmlOptions = {}): Plugin {
+export function markdown(options: MarkdownOptions = {}): Plugin {
 	return {
 		name: '@picomark/vite',
 		transform: {
 			filter: { id: /\.md$/ },
 			handler(source) {
-				let entries: TocEntry[] = [];
-
-				const onEntries = (found: TocEntry[]) => {
-					entries = found;
-				};
-
-				const html = markdownToHtml(source, {
-					...options,
-					// `toc` would replace the section under a heading such as `## Contents`, so `heading` matches none.
-					plugins: [...(options.plugins ?? []), toc({ heading: '(?!)', onEntries })],
-				});
-
-				const matter = options.frontmatter === false ? null : frontmatter(source);
+				const page: Record<string, unknown> = {};
+				const pageOptions = typeof options === 'function' ? options(page) : options;
+				const html = markdownToHtml(source, pageOptions);
+				const matter = pageOptions.frontmatter === false ? null : frontmatter(source);
 
 				return {
-					code: [
-						`export const html = ${JSON.stringify(html)};`,
-						`export const toc = ${JSON.stringify(entries)};`,
-						`export const frontmatter = ${JSON.stringify(matter)};`,
-					].join('\n'),
+					code: Object.entries({ ...page, html, frontmatter: matter })
+						.map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};`)
+						.join('\n'),
 					map: { mappings: '' },
 				};
 			},

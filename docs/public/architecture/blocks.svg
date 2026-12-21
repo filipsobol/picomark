@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="anatomy" viewBox="0 0 700 508" width="700" height="508" role="img" aria-label="The Markdown of a quote with a list and a paragraph, and the array that holds its blocks. Each block stores where it ends. The list, number 2, ends before 5, so number 5 is the first block after the list.">
+<style>
+svg:root { color-scheme: light dark; }
+.anatomy { font: 13px Inter, system-ui, sans-serif; fill: var(--color-muted, light-dark(#525252, #a6a9b4)); }
+.anatomy .card { fill: var(--color-soft, light-dark(#fafafa, #26282e)); }
+.anatomy .title { font-size: 15px; }
+.anatomy :is(.title, .name) { font-weight: 600; fill: var(--color-ink, light-dark(#171717, #e6e7eb)); }
+.anatomy :is(.top, .front) { stroke: light-dark(#bdbdbd, #5b5f6b); }
+.anatomy .top { fill: light-dark(#ffffff, #31343c); }
+.anatomy .front { fill: light-dark(#f1f1f1, #434753); }
+.anatomy .line { fill: none; stroke: light-dark(#8a8a8a, #8b8f9c); stroke-width: 1.5; }
+.anatomy .head { fill: light-dark(#8a8a8a, #8b8f9c); }
+.anatomy .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; fill: light-dark(#171717, #e6e7eb); white-space: pre; font-variant-ligatures: none; }
+.anatomy .mark { fill: light-dark(#fde6df, #4d3129); }
+.anatomy .next { stroke-dasharray: 4 3; }
+.anatomy .edge { stroke: light-dark(#bdbdbd, #5b5f6b); }
+</style>
+<rect class="card" width="700" height="508" rx="10"/>
+<text class="title" x="20" y="32">How an array holds nested blocks</text>
+<text x="20" y="52">A quote with a list and a paragraph. Each number is a position in the array.</text>
+<text class="name" x="20" y="86">The Markdown</text>
+<rect class="top" x="20" y="98" width="660" height="72" rx="4"/>
+<text class="mono" x="34" y="119">&gt; - a</text>
+<text class="mono" x="34" y="139">&gt;</text>
+<text class="mono" x="34" y="159">&gt; b</text>
+<text class="name" x="20" y="204">The array</text>
+<rect class="top" x="20" y="216" width="110" height="64"/>
+<text class="mono" x="75" y="235" text-anchor="middle">0</text>
+<text x="75" y="253" text-anchor="middle">document</text>
+<rect class="top" x="130" y="216" width="110" height="64"/>
+<text class="mono" x="185" y="235" text-anchor="middle">1</text>
+<text x="185" y="253" text-anchor="middle">blockquote</text>
+<text class="name" x="185" y="271" text-anchor="middle">ends before 6</text>
+<rect class="mark edge" x="240" y="216" width="110" height="64"/>
+<text class="mono" x="295" y="235" text-anchor="middle">2</text>
+<text x="295" y="253" text-anchor="middle">list</text>
+<text class="name" x="295" y="271" text-anchor="middle">ends before 5</text>
+<rect class="top" x="350" y="216" width="110" height="64"/>
+<text class="mono" x="405" y="235" text-anchor="middle">3</text>
+<text x="405" y="253" text-anchor="middle">list item</text>
+<text class="name" x="405" y="271" text-anchor="middle">ends before 5</text>
+<rect class="top" x="460" y="216" width="110" height="64"/>
+<text class="mono" x="515" y="235" text-anchor="middle">4</text>
+<text x="515" y="253" text-anchor="middle">paragraph</text>
+<text class="name" x="515" y="271" text-anchor="middle">ends before 5</text>
+<rect class="top" x="570" y="216" width="110" height="64"/>
+<text class="mono" x="625" y="235" text-anchor="middle">5</text>
+<text x="625" y="253" text-anchor="middle">paragraph</text>
+<text class="name" x="625" y="271" text-anchor="middle">ends before 6</text>
+<text class="name" x="20" y="314">What each block contains</text>
+<rect class="front" x="22" y="326" width="656" height="26" rx="4"/>
+<text class="name" x="350" y="344" text-anchor="middle">document</text>
+<rect class="front" x="132" y="356" width="546" height="26" rx="4"/>
+<text class="name" x="405" y="374" text-anchor="middle">blockquote</text>
+<rect class="mark edge" x="242" y="386" width="326" height="26" rx="4"/>
+<text class="name" x="405" y="404" text-anchor="middle">list</text>
+<rect class="front" x="352" y="416" width="216" height="26" rx="4"/>
+<text class="name" x="460" y="434" text-anchor="middle">list item</text>
+<rect class="front" x="462" y="446" width="106" height="26" rx="4"/>
+<text class="name" x="515" y="464" text-anchor="middle">paragraph “a”</text>
+<rect class="front" x="572" y="386" width="106" height="26" rx="4"/>
+<text class="name" x="625" y="404" text-anchor="middle">paragraph “b”</text>
+<text x="20" y="492">To skip the list, picomark goes from 2 straight to 5, the first block after the list.</text>
+</svg>

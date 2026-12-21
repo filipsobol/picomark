@@ -1,6 +1,6 @@
 # Benchmarks
 
-How fast picomark and other Markdown libraries are, how much memory they use, and how big they are. The times depend on the computer, so compare the libraries with each other rather than the exact numbers.
+This page shows how fast picomark and other Markdown libraries are, how much memory they use, and how big they are. The times depend on the computer, so compare the libraries with each other rather than the exact numbers.
 
 ## Highlights
 
@@ -34,14 +34,14 @@ Each library runs in its fastest documented setup, with GitHub Flavored Markdown
 picomark is in the results three times:
 
 - **picomark** is `markdownToHtml` from `@picomark/node`, with support for all [plugins](plugins.md).
-- **picomark lite** is the smaller `@picomark/node/lite`. It gives the same HTML, but can't run document plugins. See [which import do I need?](getting-started.md#which-import-do-i-need)
+- **picomark lite** is the smaller `@picomark/node/lite`. It gives the same HTML, but can't run document plugins. See [which import should I use?](getting-started.md#which-import-should-i-use)
 - **unified + picomark** is unified with only its parser replaced by picomark, so you can keep your remark and rehype plugins. See [migrating from unified](migrating.md#step-1-replace-the-parser).
 
 Sätteri and md4x are native libraries, written in Rust and Zig. They are faster than picomark in most of these benchmarks, but need a binary for each platform, or WebAssembly. turndown and node-html-markdown only convert HTML to Markdown.
 
 ## Static site build
 
-How long a static site generator spends on Markdown: a new Node.js process imports the library and renders every file once. We use two sets of files: the Node.js docs (67 files, 3.9 MB) and the READMEs of popular npm packages (79 files, 2.4 MB).
+This benchmark measures how long a static site generator spends on Markdown: a new Node.js process imports the library and renders every file once. We use two sets of files: the Node.js docs (67 files, 3.9 MB) and the READMEs of popular npm packages (79 files, 2.4 MB).
 
 ![Static site build: Node.js docs (ms, lower is better): md4x (Zig) 25, Sätteri (Rust) 40, picomark lite 58, picomark 60, tanstack-markdown 153, markdown-exit 165, markdown-it 216, marked 264, unified + picomark 306, comark 334, unified 1980](public/benchmarks/static-build-node.svg)
 
@@ -95,7 +95,7 @@ Medians of 20 runs. † varied by more than 5% between runs.
 
 ## Long-running server
 
-The same files, in a process that has been running for a while, as on a server. JavaScript libraries are faster here, because the engine has optimized their code by then. The time is for rendering every file once.
+This benchmark renders the same files in a process that has been running for a while, as on a server. JavaScript libraries are faster here, because the engine has optimized their code by then. The time is for rendering every file once.
 
 ![Server, one pass: Node.js docs (ms, lower is better): md4x (Zig) 20, Sätteri (Rust) 22, picomark 23, picomark lite 23, markdown-exit 78, tanstack-markdown 97, markdown-it 126, marked 147, unified + picomark 189, comark 197, unified 1771](public/benchmarks/server-node.svg)
 
@@ -103,7 +103,7 @@ The same files, in a process that has been running for a while, as on a server. 
 
 ## Memory
 
-The most memory that the process of the static site build used, including Node.js itself.
+The charts show the most memory that the process of the static site build used, including Node.js itself.
 
 ![Peak memory, static build: Node.js docs (MiB, lower is better): md4x (Zig) 67, Sätteri (Rust) 81, picomark 94, picomark lite 95, markdown-exit 113, markdown-it 115, marked 124, tanstack-markdown 149, comark 164, unified + picomark 200, unified 330](public/benchmarks/memory-node.svg)
 
@@ -149,15 +149,15 @@ Medians of 10 runs. † varied by more than 5% between runs.
 
 ## Install and bundle size
 
-What visitors of a page download, minified and gzipped, when it renders Markdown in the browser.
+This chart shows what visitors of a page download, minified and gzipped, when it renders Markdown in the browser.
 
 ![Browser bundle: Markdown → HTML (kB, lower is better): tanstack-markdown 7.2, picomark lite (browser) 15, marked 18, picomark (browser) 27, markdown-exit 39, markdown-it 43, unified 51, comark 67, md4x (Zig, WASM) 105](public/benchmarks/bundle-size.svg)
 
-The same, when the page also turns HTML back into Markdown, as an editor does.
+This chart shows the same for a page that also turns HTML back into Markdown, as an editor does.
 
 ![Browser bundle: Markdown ↔ HTML (kB, lower is better): marked + turndown 23, picomark lite (browser) 32, picomark (browser) 43, markdown-it + turndown 47, unified 109](public/benchmarks/bundle-both-ways.svg)
 
-What npm installs, with all dependencies.
+The last two charts show what npm installs, with all dependencies.
 
 ![Install size (MB, lower is better): tanstack-markdown 0.21, picomark (browser) 0.23, markdown-exit 0.56, marked 0.75, picomark (Node.js) 0.96, comark 2.7, markdown-it 2.9, unified 3.1, md4x (Zig) 3.9, Sätteri (Rust) 4.7](public/benchmarks/install-size.svg)
 
@@ -232,7 +232,7 @@ Medians of 10 runs. † varied by more than 5% between runs.
 
 ## Plugins
 
-Markdown to HTML with one plugin that works on the parsed document, for the libraries that can run the same one.
+These benchmarks convert Markdown to HTML and run a plugin that changes the parsed document on the way. They include only the libraries whose plugins can do that, so that all of them run the same plugin.
 
 From here on, we convert a few fixed inputs many times and measure speed, so higher is better. These numbers can't be compared with the ones above.
 
@@ -274,7 +274,7 @@ Medians of 4 runs. † varied by more than 5% between runs.
 
 ## Markdown → Markdown
 
-Parses Markdown and writes it back, as a formatter does. picomark and unified write almost the same Markdown, while comark has its own style.
+This benchmark parses Markdown and writes it back, as a formatter does. picomark and unified write almost the same Markdown, while comark has its own style.
 
 ![Markdown → Markdown, median across inputs (MB/s, higher is better): picomark 34, comark 14, unified 1.3](public/benchmarks/markdown-output.svg)
 
@@ -294,7 +294,7 @@ Medians of 4 runs. † varied by more than 5% between runs.
 
 ## HTML → Markdown
 
-Converts saved web pages, such as a Wikipedia article and a GitHub page, to Markdown. turndown and node-html-markdown write Markdown in their own style, and turndown does less work, as it writes tables, task lists and strikethrough as plain text. node-html-markdown skips the `nodedocs` page, as it takes about 28 s per conversion.
+This benchmark converts saved web pages, such as a Wikipedia article and a GitHub page, to Markdown. turndown and node-html-markdown write Markdown in their own style, and turndown does less work, as it writes tables, task lists and strikethrough as plain text. node-html-markdown skips the `nodedocs` page, as it takes about 28 s per conversion.
 
 ![HTML → Markdown, median across inputs (MB/s, higher is better): picomark 32, picomark lite 32, node-html-markdown 16, turndown 12, unified 4.5](public/benchmarks/html-markdown.svg)
 
@@ -317,7 +317,7 @@ Medians of 4 runs. † varied by more than 5% between runs.
 
 ## Setup
 
-Measured on 2026-12-16 on an AMD Ryzen 7 9800X3D with Linux and Node.js v26.13.0. Each library ran several times, in a new process each time, and the results are medians. See the [benchmark's README](../bench/README.md) for the details, and to run it yourself.
+The benchmarks were measured on 2026-12-16 on an AMD Ryzen 7 9800X3D with Linux and Node.js v26.13.0. Each library ran several times, in a new process each time, and the results are medians. See the [benchmark's README](../bench/README.md) for the details, and to run it yourself.
 
 [^md4x]: md4x's extensions, such as math and alerts, can't be turned off. In our tests, 30 of the 79 npm READMEs and 36 of the 67 Node.js docs pages looked different than with unified, mostly because it styles alerts and shows the backslash of escaped brackets.
 

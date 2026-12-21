@@ -8,7 +8,7 @@ Install the package for where your code runs:
 # Node.js, build tools and Web Workers
 npm install @picomark/node
 
-# Web pages
+# Browsers
 npm install @picomark/browser
 ```
 
@@ -23,51 +23,44 @@ markdownToHtml('# **Hello** world!');
 
 picomark doesn't sanitize HTML. [Sanitize the output](security.md#sanitizing) before showing Markdown you don't trust.
 
-## Which import do I need?
+## Which import should I use?
 
 **1. Pick a package.** Both have the same functions.
 
-| Package | Use it in | Good to know |
-| --- | --- | --- |
-| `@picomark/node` | Servers, build tools, scripts and Web Workers | Includes its own HTML parser |
-| `@picomark/browser` | Web pages | Smaller, as it uses the browser's HTML parser. Needs a DOM. Supports [Trusted Types](trusted-types.md). |
+- **`@picomark/node`** is for servers, build tools, scripts and Web Workers. It uses an external HTML parser, as Node.js doesn't have one built in.
+- **`@picomark/browser`** is for browsers. It's smaller, as it uses the browser's HTML parser. It also supports [Trusted Types](trusted-types.md). The parser needs a DOM, so in Web Workers, use `@picomark/node`.
 
-**2. Pick an entry point.** Add it to the package name, as in `@picomark/node/lite`.
+**2. Pick an entry point.** Each package has five. In browsers, replace `node` with `browser`:
 
-| You want to | Entry point | [Document plugins](plugins.md#document-plugins) | [Syntax plugins](plugins.md#syntax-plugins) | Size (node) | Size (browser) |
-| --- | --- | :---: | :---: | ---: | ---: |
-| Turn Markdown into HTML | `/lite` | ❌ | ✅ | ~26 kB | ~15 kB |
-| Turn Markdown into HTML, Markdown or syntax trees | none | ✅ | ✅ | ~38 kB | ~27 kB |
-| Turn HTML into Markdown | `/html/lite` | ❌ | ✅ | ~64 kB | ~21 kB |
-| Turn HTML into Markdown or a syntax tree | `/html` | ✅ | ✅ | ~81 kB | ~27 kB |
-| Speed up an existing [unified pipeline](migrating.md) | `/compat` | ✅ | ✅ | — | — |
+- **`@picomark/node`** turns Markdown into one of three outputs: HTML, formatted Markdown or a syntax tree. It can run [document plugins](plugins.md#document-plugins), which change the parsed document, for example to add heading IDs.
+- **`@picomark/node/lite`** only turns Markdown into HTML. It's smaller, but can't run document plugins.
+- **`@picomark/node/html`** turns HTML into either Markdown or a syntax tree. It can run document plugins.
+- **`@picomark/node/html/lite`** only turns HTML into Markdown. It's smaller, but can't run document plugins.
+- **`@picomark/node/compat`** replaces the parser in a unified pipeline that you already have, to make it faster. See [migrating from unified](migrating.md).
 
-- **Document plugins** change the parsed document, for example to add heading ids or a table of contents.
-- **Syntax plugins** add new Markdown syntax, such as math and callouts.
+[Syntax plugins](plugins.md#syntax-plugins), which add Markdown syntax such as math, work with all five.
 
-Not sure? Start with `/lite`, and switch when you need document plugins or syntax trees. The output is the same.
+Not sure? Start with `lite`. The functions have the same names and give the same output, so if you need more later, you only change the import:
 
-Sizes are minified and gzipped, for a bundle that uses only `markdownToHtml` or `htmlToMarkdown`, without plugins.
+```ts
+import { markdownToHtml } from '@picomark/node/lite';
+import { htmlToMarkdown } from '@picomark/node/html/lite';
+```
+
+### Bundle size
+
+A bundle that uses only `markdownToHtml` or `htmlToMarkdown`, without plugins, has this size when minified and gzipped:
+
+| Entry point | `@picomark/node` | `@picomark/browser` |
+| --- | ---: | ---: |
+| No suffix | ~37 kB | ~27 kB |
+| `/lite` | ~25 kB | ~15 kB |
+| `/html` | ~80 kB | ~27 kB |
+| `/html/lite` | ~63 kB | ~20 kB |
 
 ## Plugins
 
-A document plugin visits Markdown nodes by type and changes them through `ctx`:
-
-```ts
-import { type Plugin, markdownToHtml } from '@picomark/node';
-
-const headingIds: Plugin = {
-	name: 'heading-ids',
-	heading(node, ctx) {
-		ctx.setAttribute(node, 'id', ctx.textContent(node).toLowerCase().replaceAll(' ', '-'));
-	},
-};
-
-markdownToHtml('# Hello world', { plugins: [headingIds] });
-// '<h1 id="hello-world">Hello world</h1>\n'
-```
-
-[First-party plugins](plugins.md) cover common needs such as heading ids, a table of contents, code highlighting, math and callouts. The [plugin guide](writing-plugins.md) has the full API and more examples. It also covers `markdownToMdast` and `markdownToHast`, which return standard syntax trees.
+You can extend picomark with plugins. Use one of the [available plugins](plugins.md), for example to highlight code or add a table of contents, or [write your own](writing-plugins.md).
 
 ## Frontmatter
 
@@ -76,7 +69,8 @@ markdownToHtml('# Hello world', { plugins: [headingIds] });
 ```ts
 import { frontmatter } from '@picomark/node';
 
-frontmatter('---\ntitle: Hello\n---\n# Hello'); // { kind: 'yaml', value: 'title: Hello' }
+frontmatter('---\ntitle: Hello\n---\n# Hello');
+// { kind: 'yaml', value: 'title: Hello' }
 ```
 
 ## Markdown → Markdown
@@ -86,18 +80,47 @@ frontmatter('---\ntitle: Hello\n---\n# Hello'); // { kind: 'yaml', value: 'title
 ```ts
 import { markdownToMarkdown } from '@picomark/node';
 
-markdownToMarkdown('* a\n\n*b*', { bullet: '-', emphasis: '_' }); // '- a\n\n_b_\n'
+markdownToMarkdown('* a\n\n*b*', { bullet: '-', emphasis: '_' });
+// '- a\n\n_b_\n'
+```
+
+The output always has `\n` line breaks, even if the file had Windows ones (`\r\n`).
+
+## Markdown → syntax tree
+
+`markdownToMdast` and `markdownToHast` return plain objects in the standard [mdast](https://github.com/syntax-tree/mdast) (Markdown) and [hast](https://github.com/syntax-tree/hast) (HTML) formats, for example to [inspect or render them yourself](writing-plugins.md#plain-trees-markdowntomdast-and-markdowntohast):
+
+```ts
+import { markdownToMdast } from '@picomark/node';
+
+markdownToMdast('# Hello').children[0].type; // 'heading'
 ```
 
 ## HTML → Markdown
 
-`htmlToMarkdown` takes the same formatting options and plugins:
+`htmlToMarkdown` turns HTML into Markdown. It can run document plugins, and takes the same [formatting options](options.md#formatting) as `markdownToMarkdown`:
+
+**Setup**
 
 ```ts
 import { htmlToMarkdown } from '@picomark/node/html';
 
-htmlToMarkdown('<h1>Hello</h1><p>Some <em>text</em> and <a href="https://example.com">a link</a>.</p>');
-// '# Hello\n\nSome *text* and [a link](https://example.com).\n'
+const markdown = htmlToMarkdown(html);
+```
+
+**Input**
+
+```html
+<h1>Hello</h1>
+<p>Some <em>text</em> and <a href="https://example.com">a link</a>.</p>
+```
+
+**Output**
+
+```md
+# Hello
+
+Some *text* and [a link](https://example.com).
 ```
 
 In browsers, it also takes DOM nodes:
@@ -108,11 +131,4 @@ import { htmlToMarkdown } from '@picomark/browser/html';
 htmlToMarkdown(document.querySelector('article')!);
 ```
 
-It converts semantic HTML to clean CommonMark/GFM and drops layout and styling that Markdown can't express (similar to `rehype-remark`).
-
-## Good to know
-
-- picomark is new, and its API may still change before 1.0.
-- Everything is synchronous.
-- The `plugins` option takes picomark plugins, not remark or rehype plugins. To keep those, see [migrating from unified](migrating.md).
-- Your own plugins can change the parsed document, but can't add new Markdown syntax.
+It keeps what Markdown can express, such as headings, lists, links and tables. Colors, layout and other styling are lost, but the text stays.

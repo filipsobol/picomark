@@ -20,93 +20,144 @@ function entries(input: string, options?: TocOptions, before: Plugin[] = [], aft
 }
 
 describe('insert', () => {
-	test('replaces the section under the heading with links to the headings after it', () => {
+	test('adds links to the headings after the comment', () => {
 		expect(
-			markdownToHtml('# Intro\n\n## Contents\n\nold\n\n### Old\n\n## Usage\n\n### Options\n\n## API', {
+			markdownToHtml('# Intro\n\n<!-- toc -->\n\n## Usage\n\n### Options\n\n## API', {
 				plugins: [toc()],
 			}),
 		).toBe(
-			'<h1 id="intro">Intro</h1>\n<h2 id="contents">Contents</h2>\n<ul>\n<li><a href="#usage">Usage</a>\n<ul>\n<li><a href="#options">Options</a></li>\n</ul>\n</li>\n<li><a href="#api">API</a></li>\n</ul>\n' +
+			'<h1 id="intro">Intro</h1>\n<!-- toc -->\n<ul>\n<li><a href="#usage">Usage</a>\n<ul>\n<li><a href="#options">Options</a></li>\n</ul>\n</li>\n<li><a href="#api">API</a></li>\n</ul>\n' +
 				'<h2 id="usage">Usage</h2>\n<h3 id="options">Options</h3>\n<h2 id="api">API</h2>\n',
 		);
 	});
 
 	test('writes the list as Markdown that parses back the same', () => {
-		const output = markdown('## Contents\n\n## A\n\n### B\n\n## C');
+		const output = markdown('<!-- toc -->\n\n## A\n\n### B\n\n## C');
 
-		expect(output).toBe('## Contents\n\n* [A](#a)\n  * [B](#b)\n* [C](#c)\n\n## A\n\n### B\n\n## C\n');
+		expect(output).toBe('<!-- toc -->\n\n* [A](#a)\n  * [B](#b)\n* [C](#c)\n\n## A\n\n### B\n\n## C\n');
 		expect(markdownToMarkdown(output)).toBe(output);
 	});
 
-	test.each(['Contents', 'contents', 'Content', 'Table of contents', 'Table-of-Contents', 'TOC', 'toc'])(
-		'matches %s by default',
-		(text) => {
-			expect(markdown(`## ${text}\n\n## A`)).toBe(`## ${text}\n\n* [A](#a)\n\n## A\n`);
-		},
-	);
+	test('adds the list under a heading only with `heading`', () => {
+		const input = '## Contents\n\n## A\n';
 
-	test('matches only the whole heading text', () => {
-		expect(markdown('# Contents of the box\n\n## A')).toBe('# Contents of the box\n\n## A\n');
+		expect(markdown(input)).toBe(input);
+		expect(markdown(input, { heading: 'contents|toc' })).toBe('## Contents\n\n* [A](#a)\n\n## A\n');
 	});
 
-	test('`heading` sets the pattern', () => {
-		expect(markdown('## On this page\n\n## A', { heading: 'on this page|in this article' })).toBe(
-			'## On this page\n\n* [A](#a)\n\n## A\n',
+	test('matches `heading` with the whole text', () => {
+		const input = '## Contents of the box\n\n## A\n';
+
+		expect(markdown(input, { heading: 'contents|toc' })).toBe(input);
+	});
+
+	test('keeps the rest of the section, without linking its subheadings', () => {
+		expect(markdown('## Contents\n\nText\n\n* Item\n\n### Sub\n\n## A', { heading: 'contents' })).toBe(
+			'## Contents\n\n* [A](#a)\n\nText\n\n* Item\n\n### Sub\n\n## A\n',
+		);
+	});
+
+	test.each(['## Contents', '<!-- toc -->'])('replaces only the list directly after %s', (spot) => {
+		expect(markdown(`${spot}\n\n1. old\n\n* Other\n\nText\n\n## A`, { heading: 'contents' })).toBe(
+			`${spot}\n\n* [A](#a)\n\n- Other\n\nText\n\n## A\n`,
+		);
+	});
+
+	test.each(['## Contents', '<!-- toc -->'])('updates the list after %s when it runs again', (spot) => {
+		const options = { heading: 'contents' };
+		const output = markdown(`${spot}\n\n* Other\n\nText\n\n## A\n\n#### B`, options);
+
+		expect(markdown(output, options)).toBe(output);
+		expect(markdown(`${output}\n## C`, options)).toBe(
+			`${spot}\n\n* [A](#a)\n  * * [B](#b)\n* [C](#c)\n\nText\n\n## A\n\n#### B\n\n## C\n`,
+		);
+	});
+
+	test('puts the list after the comment instead of under a matching heading', () => {
+		expect(
+			markdown('# Title\n\n## Contents\n\nText\n\n<!-- toc -->\n\n## A\n\n<!-- toc -->', { heading: 'contents' }),
+		).toBe('# Title\n\n## Contents\n\nText\n\n<!-- toc -->\n\n* [A](#a)\n\n## A\n\n<!-- toc -->\n');
+	});
+
+	test.each(['<!--toc-->', '<!-- TOC -->', '  <!--\n\ttoc  -->  '])('accepts %j as the comment', (comment) => {
+		expect(markdown(`${comment}\n\n## A`)).toContain('\n\n* [A](#a)\n\n## A\n');
+	});
+
+	test.each([
+		'> <!-- toc -->',
+		'* <!-- toc -->',
+		'Text <!-- toc -->',
+		'<!-- toc --> text',
+		'<!-- a --><!-- toc -->',
+		'```\n<!-- toc -->\n```',
+	])('ignores the comment in %j', (input) => {
+		expect(markdown(`${input}\n\n## A`)).toBe(`${input}\n\n## A\n`);
+	});
+
+	test('ignores a matching heading in a block quote', () => {
+		const input = '* keep\n\n> ## Contents\n\n## A\n';
+
+		expect(markdown(input, { heading: 'contents' })).toBe(input);
+	});
+
+	test('links every heading after the comment, whatever its rank', () => {
+		expect(markdown('## Title\n\n<!-- toc -->\n\n### Sub\n\n## A')).toBe(
+			'## Title\n\n<!-- toc -->\n\n* * [Sub](#sub)\n* [A](#a)\n\n### Sub\n\n## A\n',
 		);
 	});
 
 	test('uses only the first matching heading', () => {
-		expect(markdown('## Contents\n\n## A\n\n## Contents')).toBe(
+		expect(markdown('## Contents\n\n## A\n\n## Contents', { heading: 'contents' })).toBe(
 			'## Contents\n\n* [A](#a)\n* [Contents](#contents-1)\n\n## A\n\n## Contents\n',
 		);
 	});
 
-	test('leaves the document unchanged without headings after the section', () => {
-		const input = '## A\n\n## Contents\n\nold\n\n### Old';
+	test('leaves the document unchanged without headings to link', () => {
+		const input = '## A\n\n<!-- toc -->\n\n* old';
 
 		expect(markdownToHtml(input, { plugins: [toc()] })).toBe(markdownToHtml(input));
 	});
 
-	test('leaves the document unchanged without a matching heading', () => {
+	test('leaves the document unchanged without a place for a list', () => {
 		expect(markdownToHtml('## A\n\n## B', { plugins: [toc()] })).toBe('<h2>A</h2>\n<h2>B</h2>\n');
 	});
 
 	test('nests a skipped rank in an item without a link', () => {
-		expect(markdown('## Contents\n\n## A\n\n#### B')).toBe(
-			'## Contents\n\n* [A](#a)\n  * * [B](#b)\n\n## A\n\n#### B\n',
+		expect(markdown('<!-- toc -->\n\n## A\n\n#### B')).toBe(
+			'<!-- toc -->\n\n* [A](#a)\n  * * [B](#b)\n\n## A\n\n#### B\n',
 		);
 	});
 
 	test('keeps formatting, but not links and footnote references', () => {
-		expect(markdown('## Contents\n\n## *A* `b` [c](u)[^1]\n\n[^1]: Note')).toBe(
-			'## Contents\n\n* [*A* `b` c](#a-b-c)\n\n## *A* `b` [c](u)[^1]\n\n[^1]: Note\n',
+		expect(markdown('<!-- toc -->\n\n## *A* `b` [c](u)[^1]\n\n[^1]: Note')).toBe(
+			'<!-- toc -->\n\n* [*A* `b` c](#a-b-c)\n\n## *A* `b` [c](u)[^1]\n\n[^1]: Note\n',
 		);
 		expect(
-			markdownToHtml('## Contents\n\n## *[a](https://b) c*\n\n## *a[^1]*\n\n[^1]: Note', { plugins: [toc()] }),
+			markdownToHtml('<!-- toc -->\n\n## *[a](https://b) c*\n\n## *a[^1]*\n\n[^1]: Note', { plugins: [toc()] }),
 		).toContain('<a href="#a-c"><em>a c</em></a></li>\n<li><a href="#a"><em>a</em></a>');
 	});
 
 	test('`maxDepth` leaves out deeper headings', () => {
-		expect(markdown('## Contents\n\n## A\n\n### B', { maxDepth: 2 })).toBe(
-			'## Contents\n\n* [A](#a)\n\n## A\n\n### B\n',
+		expect(markdown('<!-- toc -->\n\n## A\n\n### B', { maxDepth: 2 })).toBe(
+			'<!-- toc -->\n\n* [A](#a)\n\n## A\n\n### B\n',
 		);
 	});
 
 	test('`skip` leaves out matching headings', () => {
-		expect(markdown('## Contents\n\n## A\n\n## Changelog', { skip: 'changelog|license' })).toBe(
-			'## Contents\n\n* [A](#a)\n\n## A\n\n## Changelog\n',
+		expect(markdown('<!-- toc -->\n\n## A\n\n## Changelog', { skip: 'changelog|license' })).toBe(
+			'<!-- toc -->\n\n* [A](#a)\n\n## A\n\n## Changelog\n',
 		);
 	});
 
 	test('`ordered` makes ordered lists', () => {
-		expect(markdown('## Contents\n\n## A\n\n### B', { ordered: true })).toBe(
-			'## Contents\n\n1. [A](#a)\n   1. [B](#b)\n\n## A\n\n### B\n',
+		expect(markdown('<!-- toc -->\n\n## A\n\n### B', { ordered: true })).toBe(
+			'<!-- toc -->\n\n1. [A](#a)\n   1. [B](#b)\n\n## A\n\n### B\n',
 		);
 	});
 
 	test('`tight: false` spreads items with nested lists', () => {
-		expect(markdown('## Contents\n\n## A\n\n### B\n\n## C', { tight: false })).toBe(
-			'## Contents\n\n* [A](#a)\n\n  * [B](#b)\n\n* [C](#c)\n\n## A\n\n### B\n\n## C\n',
+		expect(markdown('<!-- toc -->\n\n## A\n\n### B\n\n## C', { tight: false })).toBe(
+			'<!-- toc -->\n\n* [A](#a)\n\n  * [B](#b)\n\n* [C](#c)\n\n## A\n\n### B\n\n## C\n',
 		);
 	});
 });
@@ -124,8 +175,8 @@ describe('entries', () => {
 		expect(markdownToHtml('## A', { plugins: [toc({ onEntries: () => {} })] })).toBe('<h2 id="a">A</h2>\n');
 	});
 
-	test('passes the entries of the inserted list', () => {
-		expect(entries('## A\n\n## Contents\n\n## B')).toEqual([{ depth: 2, text: 'B', id: 'b' }]);
+	test.each(['## Contents', '<!-- toc -->'])('passes the entries of the list after %s', (spot) => {
+		expect(entries(`## A\n\n${spot}\n\n## B`, { heading: 'contents' })).toEqual([{ depth: 2, text: 'B', id: 'b' }]);
 	});
 
 	test('numbers repeated headings', () => {
@@ -148,8 +199,8 @@ describe('entries', () => {
 	});
 
 	test('links headings without a slug to `section`, counting empty headings', () => {
-		expect(markdownToHtml('## Contents\n\n##\n\n## !!!', { plugins: [toc()] })).toBe(
-			'<h2 id="contents">Contents</h2>\n<ul>\n<li><a href="#section-1">!!!</a></li>\n</ul>\n<h2 id="section"></h2>\n<h2 id="section-1">!!!</h2>\n',
+		expect(markdownToHtml('<!-- toc -->\n\n##\n\n## !!!', { plugins: [toc()] })).toBe(
+			'<!-- toc -->\n<ul>\n<li><a href="#section-1">!!!</a></li>\n</ul>\n<h2 id="section"></h2>\n<h2 id="section-1">!!!</h2>\n',
 		);
 	});
 
@@ -163,8 +214,8 @@ describe('entries', () => {
 	});
 
 	test('adds `prefix` to generated ids', () => {
-		expect(markdownToHtml('## Contents\n\n## A', { plugins: [toc({ prefix: 'h-' })] })).toBe(
-			'<h2 id="h-contents">Contents</h2>\n<ul>\n<li><a href="#h-a">A</a></li>\n</ul>\n<h2 id="h-a">A</h2>\n',
+		expect(markdownToHtml('<!-- toc -->\n\n## A', { plugins: [toc({ prefix: 'h-' })] })).toBe(
+			'<!-- toc -->\n<ul>\n<li><a href="#h-a">A</a></li>\n</ul>\n<h2 id="h-a">A</h2>\n',
 		);
 	});
 
@@ -180,14 +231,14 @@ describe('entries', () => {
 });
 
 describe('with headingIds', () => {
-	const input = '## Contents\n\n## A\n\n## A';
+	const input = '<!-- toc -->\n\n## A\n\n## A';
 
 	test.each([
 		['before', [headingIds(), toc()]],
 		['after', [toc(), headingIds()]],
 	])('links to its ids when registered %s', (_, plugins) => {
 		expect(markdownToHtml(input, { plugins })).toBe(
-			'<h2 id="contents">Contents</h2>\n<ul>\n<li><a href="#a">A</a></li>\n<li><a href="#a-1">A</a></li>\n</ul>\n' +
+			'<!-- toc -->\n<ul>\n<li><a href="#a">A</a></li>\n<li><a href="#a-1">A</a></li>\n</ul>\n' +
 				'<h2 id="a">A</h2>\n<h2 id="a-1">A</h2>\n',
 		);
 	});
@@ -196,8 +247,8 @@ describe('with headingIds', () => {
 		['before', [headingIds({ prefix: 'h-' }), toc({ prefix: 'h-' })]],
 		['after', [toc({ prefix: 'h-' }), headingIds({ prefix: 'h-' })]],
 	])('gives unlinked headings the same ids when registered %s', (_, plugins) => {
-		expect(markdownToHtml('## A\n\n## Contents\n\n## A\n\n> ## A\n\n## A', { plugins })).toBe(
-			'<h2 id="h-a">A</h2>\n<h2 id="h-contents">Contents</h2>\n<ul>\n<li><a href="#h-a-1">A</a></li>\n<li><a href="#h-a-3">A</a></li>\n</ul>\n' +
+		expect(markdownToHtml('## A\n\n<!-- toc -->\n\n## A\n\n> ## A\n\n## A', { plugins })).toBe(
+			'<h2 id="h-a">A</h2>\n<!-- toc -->\n<ul>\n<li><a href="#h-a-1">A</a></li>\n<li><a href="#h-a-3">A</a></li>\n</ul>\n' +
 				'<h2 id="h-a-1">A</h2>\n<blockquote>\n<h2 id="h-a-2">A</h2>\n</blockquote>\n<h2 id="h-a-3">A</h2>\n',
 		);
 	});
@@ -206,15 +257,15 @@ describe('with headingIds', () => {
 		['before', [headingIds({ autolink: true }), toc()]],
 		['after', [toc(), headingIds({ autolink: true })]],
 	])('leaves out its autolinks when registered %s', (_, plugins) => {
-		expect(markdownToMarkdown(input, { plugins })).toContain('(#contents)Contents\n\n* [A](#a)\n* [A](#a-1)\n\n');
+		expect(markdownToMarkdown(input, { plugins })).toContain('<!-- toc -->\n\n* [A](#a)\n* [A](#a-1)\n\n');
 	});
 
 	test.each([
 		['before', [headingIds(), toc()]],
 		['after', [toc(), headingIds()]],
 	])('links headings without a slug to its ids when registered %s', (_, plugins) => {
-		expect(markdownToHtml('## Contents\n\n##\n\n## !!!', { plugins })).toBe(
-			'<h2 id="contents">Contents</h2>\n<ul>\n<li><a href="#section-1">!!!</a></li>\n</ul>\n<h2 id="section"></h2>\n<h2 id="section-1">!!!</h2>\n',
+		expect(markdownToHtml('<!-- toc -->\n\n##\n\n## !!!', { plugins })).toBe(
+			'<!-- toc -->\n<ul>\n<li><a href="#section-1">!!!</a></li>\n</ul>\n<h2 id="section"></h2>\n<h2 id="section-1">!!!</h2>\n',
 		);
 	});
 

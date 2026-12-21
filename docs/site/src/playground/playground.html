@@ -3,6 +3,9 @@
 	<form
 		class="flex flex-1 flex-col divide-line max-lg:divide-y lg:grid lg:min-h-0 lg:grid-cols-[17rem_minmax(0,1fr)_minmax(0,1fr)] lg:divide-x"
 		id="playground"
+		autocapitalize="off"
+		autocomplete="off"
+		spellcheck="false"
 	>
 		<details class="settings bg-soft lg:overflow-y-auto" id="settings">
 			<summary class="cursor-pointer px-5 py-3 font-medium lg:hidden">Settings</summary>
@@ -29,10 +32,94 @@
 				<fieldset>
 					<legend>Plugins</legend>
 					<label> <code>headingIds</code> <input type="checkbox" name="headingIds" data-plugin /> </label>
+					<div class="plugin-options" role="group" aria-label="headingIds options">
+						<label>
+							<code>prefix</code>
+							<input type="text" name="headingIds.prefix" data-plugin-option maxlength="200" />
+						</label>
+						<label>
+							<code>autolink</code>
+							<select name="headingIds.autolink" data-plugin-option>
+								<option value="">false</option>
+								<option value="prepend">prepend</option>
+								<option value="append">append</option>
+								<option value="wrap">wrap</option>
+							</select>
+						</label>
+					</div>
 					<label> <code>toc</code> <input type="checkbox" name="toc" data-plugin /> </label>
+					<div class="plugin-options" role="group" aria-label="toc options">
+						<label>
+							<code>prefix</code>
+							<input type="text" name="toc.prefix" data-plugin-option maxlength="200" />
+						</label>
+						<label>
+							<code>heading</code>
+							<input
+								type="text"
+								name="toc.heading"
+								data-plugin-option
+								maxlength="200"
+								placeholder="regex"
+							/>
+						</label>
+						<label>
+							<code>maxDepth</code>
+							<select name="toc.maxDepth" data-plugin-option>
+								<option value="6">6</option>
+								<option value="5">5</option>
+								<option value="4">4</option>
+								<option value="3">3</option>
+								<option value="2">2</option>
+								<option value="1">1</option>
+							</select>
+						</label>
+						<label>
+							<code>skip</code>
+							<input type="text" name="toc.skip" data-plugin-option maxlength="200" placeholder="regex" />
+						</label>
+						<label>
+							<code>tight</code> <input type="checkbox" name="toc.tight" data-plugin-option checked />
+						</label>
+						<label>
+							<code>ordered</code> <input type="checkbox" name="toc.ordered" data-plugin-option />
+						</label>
+					</div>
 					<label>
 						<code>externalLinks</code> <input type="checkbox" name="externalLinks" data-plugin />
 					</label>
+					<div class="plugin-options" role="group" aria-label="externalLinks options">
+						<label>
+							<code>protocols</code>
+							<input
+								type="text"
+								name="externalLinks.protocols"
+								data-plugin-option
+								maxlength="200"
+								value="http https"
+							/>
+						</label>
+						<label>
+							<code>rel</code>
+							<input
+								type="text"
+								name="externalLinks.rel"
+								data-plugin-option
+								maxlength="200"
+								value="nofollow"
+							/>
+						</label>
+						<label>
+							<code>target</code>
+							<select name="externalLinks.target" data-plugin-option>
+								<option value="">none</option>
+								<option value="_blank">_blank</option>
+								<option value="_parent">_parent</option>
+								<option value="_self">_self</option>
+								<option value="_top">_top</option>
+							</select>
+						</label>
+					</div>
 					<label> <code>alerts</code> <input type="checkbox" name="alerts" data-plugin /> </label>
 					<label> <code>math</code> <input type="checkbox" name="math" data-plugin /> </label>
 					<label> <code>directives</code> <input type="checkbox" name="directives" data-plugin /> </label>
@@ -165,8 +252,7 @@
 				class="w-full flex-1 resize-none bg-transparent p-5 font-mono leading-relaxed outline-none max-lg:min-h-[45vh]"
 				name="input"
 				aria-label="Input"
-				spellcheck="false"
-				autocomplete="off"
+				autocapitalize="sentences"
 			></textarea>
 		</div>
 		<div class="flex min-h-0 flex-col">

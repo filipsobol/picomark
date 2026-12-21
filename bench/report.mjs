@@ -58,12 +58,12 @@ const SUITES = {
 	'markdown-output': {
 		heading: '## Markdown → Markdown',
 		chart: 'Markdown → Markdown',
-		intro: 'Parses Markdown and writes it back, as a formatter does. picomark and unified write almost the same Markdown, while comark has its own style.',
+		intro: 'This benchmark parses Markdown and writes it back, as a formatter does. picomark and unified write almost the same Markdown, while comark has its own style.',
 	},
 	'html-markdown': {
 		heading: '## HTML → Markdown',
 		chart: 'HTML → Markdown',
-		intro: 'Converts saved web pages, such as a Wikipedia article and a GitHub page, to Markdown. turndown and node-html-markdown write Markdown in their own style, and turndown does less work, as it writes tables, task lists and strikethrough as plain text.',
+		intro: 'This benchmark converts saved web pages, such as a Wikipedia article and a GitHub page, to Markdown. turndown and node-html-markdown write Markdown in their own style, and turndown does less work, as it writes tables, task lists and strikethrough as plain text.',
 	},
 };
 
@@ -157,7 +157,7 @@ function buildSections(builds, charts, cold) {
 
 	return [
 		'## Static site build\n',
-		`How long a static site generator spends on Markdown: a new Node.js process imports the library and renders every file once. We use two sets of files: ${byCorpus.map(([{ corpus, files, bytes }]) => `${CORPUS_SOURCES[corpus]} (${files} files, ${num(bytes / 1e6)} MB)`).join(' and ')}.\n`,
+		`This benchmark measures how long a static site generator spends on Markdown: a new Node.js process imports the library and renders every file once. We use two sets of files: ${byCorpus.map(([{ corpus, files, bytes }]) => `${CORPUS_SOURCES[corpus]} (${files} files, ${num(bytes / 1e6)} MB)`).join(' and ')}.\n`,
 		...corpusCharts(
 			builds,
 			charts,
@@ -169,7 +169,7 @@ function buildSections(builds, charts, cold) {
 		),
 		...cold,
 		'## Long-running server\n',
-		'The same files, in a process that has been running for a while, as on a server. JavaScript libraries are faster here, because the engine has optimized their code by then. The time is for rendering every file once.\n',
+		'This benchmark renders the same files in a process that has been running for a while, as on a server. JavaScript libraries are faster here, because the engine has optimized their code by then. The time is for rendering every file once.\n',
 		...corpusCharts(
 			builds,
 			charts,
@@ -180,7 +180,7 @@ function buildSections(builds, charts, cold) {
 			false,
 		),
 		'## Memory\n',
-		'The most memory that the process of the static site build used, including Node.js itself.\n',
+		'The charts show the most memory that the process of the static site build used, including Node.js itself.\n',
 		...corpusCharts(
 			builds,
 			charts,
@@ -362,7 +362,7 @@ function fixtureSections(runs, charts) {
 		...(plugins.length
 			? [
 					'## Plugins\n',
-					'Markdown to HTML with one plugin that works on the parsed document, for the libraries that can run the same one.\n',
+					'These benchmarks convert Markdown to HTML and run a plugin that changes the parsed document on the way. They include only the libraries whose plugins can do that, so that all of them run the same plugin.\n',
 					"From here on, we convert a few fixed inputs many times and measure speed, so higher is better. These numbers can't be compared with the ones above.\n",
 					...plugins.flatMap(section),
 				]
@@ -436,7 +436,7 @@ function footprintSection({ markdown, html, both = [] }, charts) {
 
 	return [
 		'## Install and bundle size\n',
-		'What visitors of a page download, minified and gzipped, when it renders Markdown in the browser.\n',
+		'This chart shows what visitors of a page download, minified and gzipped, when it renders Markdown in the browser.\n',
 		...barChart(
 			charts,
 			'bundle-size',
@@ -451,7 +451,7 @@ function footprintSection({ markdown, html, both = [] }, charts) {
 		),
 		...(both.length
 			? [
-					'The same, when the page also turns HTML back into Markdown, as an editor does.\n',
+					'This chart shows the same for a page that also turns HTML back into Markdown, as an editor does.\n',
 					...barChart(
 						charts,
 						'bundle-both-ways',
@@ -462,7 +462,7 @@ function footprintSection({ markdown, html, both = [] }, charts) {
 					),
 				]
 			: []),
-		'What npm installs, with all dependencies.\n',
+		'The last two charts show what npm installs, with all dependencies.\n',
 		...barChart(
 			charts,
 			'install-size',
@@ -588,7 +588,7 @@ function highlightsSection(byType) {
 
 const setupSection = (env) => [
 	'## Setup\n',
-	`Measured on ${env.date.slice(0, 10)} on an ${env.cpu.replace(/ \d+-Core Processor$/, '')} with Linux and Node.js ${env.node}. Each library ran several times, in a new process each time, and the results are medians. See the [benchmark's README](../bench/README.md) for the details, and to run it yourself.\n`,
+	`The benchmarks were measured on ${env.date.slice(0, 10)} on an ${env.cpu.replace(/ \d+-Core Processor$/, '')} with Linux and Node.js ${env.node}. Each library ran several times, in a new process each time, and the results are medians. See the [benchmark's README](../bench/README.md) for the details, and to run it yourself.\n`,
 ];
 
 /** Generates `docs/benchmarks.md` markdown and its charts (SVG by name) for a run's JSONL text. */
@@ -602,7 +602,7 @@ export function report(jsonl) {
 	const [env] = byType.get('env');
 	const output = [
 		'# Benchmarks\n',
-		'How fast picomark and other Markdown libraries are, how much memory they use, and how big they are. The times depend on the computer, so compare the libraries with each other rather than the exact numbers.\n',
+		'This page shows how fast picomark and other Markdown libraries are, how much memory they use, and how big they are. The times depend on the computer, so compare the libraries with each other rather than the exact numbers.\n',
 		...highlightsSection(byType),
 		...contendersSection(byType, env),
 	];

@@ -14,15 +14,19 @@ const EXAMPLE = `# Hello, picomark!
 Edit this **Markdown**, or pick another output.
 
 - [x] Tables, task lists and other GFM
-- [ ] A [link](https://example.com) and an image:
-
-![A cat](https://example.com/cat.png)
+- [ ] A [link](https://picomark.dev) and a footnote[^1]
 
 | Option | Default |
 | --- | --- |
 | \`gfm\` | \`true\` |
 
-<button onclick="alert('Hi!')">Raw HTML is kept</button>
+\`\`\`js
+markdownToHtml('# Hello');
+\`\`\`
+
+Raw HTML is kept, such as <kbd>Ctrl</kbd> + <kbd>C</kbd>.
+
+[^1]: Footnotes are on by default too.
 `;
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -217,7 +221,7 @@ form.addEventListener('input', (event) => {
 	}
 
 	clearTimeout(typing);
-	typing = window.setTimeout(run, event.target === input ? TYPING_DELAY : 0);
+	typing = window.setTimeout(run, event instanceof InputEvent ? TYPING_DELAY : 0);
 });
 
 byId('run').addEventListener('click', run);

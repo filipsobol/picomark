@@ -23,8 +23,11 @@
 		"@picomark/vite": "workspace:*",
 		"@tailwindcss/typography": "0.5.20",
 		"@tailwindcss/vite": "4.3.5",
+		"@types/react": "19.3.4",
 		"parse5": "8.1.1",
 		"playwright": "1.65.1",
+		"satori": "0.66.1",
+		"sharp": "0.35.6",
 		"shiki": "4.6.1",
 		"tailwindcss": "4.3.5",
 		"vite": "8.4.4"

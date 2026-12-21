@@ -8,7 +8,8 @@ export type Request = {
 	output: Output;
 	input: string;
 	options: Record<string, boolean | string>;
-	plugins: string[];
+	/** Options of the enabled plugins, by the name of the plugin. */
+	plugins: Record<string, Record<string, unknown>>;
 };
 
 /** The worker says when it has `loaded` picomark. Then it answers with a `result` or an `error`, and after the `result` of a preview, with what `scan` found. */

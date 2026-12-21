@@ -33,15 +33,25 @@ function load(version: string): Promise<Library> {
 		: import(/* @vite-ignore */ new URL(`/releases/${version}.js`, location.origin).href);
 }
 
-function createPlugins(release: Library, names: readonly (keyof Library)[], enabled: string[], version: string) {
+function createPlugins(
+	release: Library,
+	names: readonly (keyof Library)[],
+	enabled: Request['plugins'],
+	version: string,
+) {
 	return names
-		.filter((name) => enabled.includes(name))
+		.filter((name) => name in enabled)
 		.map((name) => {
 			if (!(name in release)) {
 				throw new Error(`picomark ${version} doesn't have the ${name} plugin`);
 			}
 
-			return (release[name] as () => never)();
+			try {
+				return (release[name] as (options: object) => never)(enabled[name]);
+			} catch (error) {
+				// Such as for an invalid regular expression, which Firefox doesn't include in the message.
+				throw new Error(`${name}: ${error}`, { cause: error });
+			}
 		});
 }
 

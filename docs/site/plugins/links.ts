@@ -1,32 +1,40 @@
 import { existsSync } from 'node:fs';
 import type { Plugin } from '@picomark/node';
 
-const DOCS = new URL('../../', import.meta.url);
-const REPOSITORY = 'https://github.com/filipsobol/picomark/blob/main/docs/';
+const ROOT = new URL('../../../', import.meta.url);
+const REPOSITORY = 'https://github.com/filipsobol/picomark/';
+const PACKAGE = /^packages\/(plugin-[^/]+|vite)(\/README\.md)?$/;
 
-// The docs link to each other as files, so that the links also work on GitHub. `extension` is that of the pages to link
-// to, as each page is also published as Markdown.
+// The docs link to each other as files, so that the links also work on GitHub. Links from and to the READMEs of packages
+// are GitHub URLs, so that they also work on npm. `extension` is that of the pages to link to, as each page is also
+// published as Markdown.
 export function siteLinks(extension: '' | '.md'): Plugin {
 	const resolve = (url: string): string => {
-		if (url.startsWith('#') || URL.canParse(url)) {
+		if (url.startsWith('#') || (URL.canParse(url) && !url.startsWith(REPOSITORY))) {
 			return url;
 		}
 
-		const target = new URL(url, REPOSITORY);
+		const target = new URL(url, `${REPOSITORY}blob/main/docs/`);
+		const path = target.pathname.replace(/^\/filipsobol\/picomark\/(blob|tree)\/main\//, '');
+		const packageName = PACKAGE.exec(path)?.[1];
 
-		if (!target.href.startsWith(REPOSITORY)) {
+		if (!packageName && !path.startsWith('docs/')) {
 			return target.href;
 		}
 
-		const path = target.pathname.slice(new URL(REPOSITORY).pathname.length);
-
-		if (!existsSync(new URL(path, DOCS))) {
+		if (!existsSync(new URL(path, ROOT))) {
 			throw new Error(`Broken link in the docs: ${url}`);
 		}
 
-		return path.startsWith('public/')
-			? path.slice('public'.length)
-			: `/docs/${path.replace(/\.md$/, extension)}${target.hash}`;
+		if (path.startsWith('docs/public/')) {
+			return path.slice('docs/public'.length);
+		}
+
+		const page = packageName ?? path.slice('docs/'.length).replace(/\.md$/, '');
+		// On GitHub, `#readme` leads to the README below the list of files.
+		const hash = target.hash === '#readme' ? '' : target.hash;
+
+		return `/docs/${page}${extension}${hash}`;
 	};
 
 	return {

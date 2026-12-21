@@ -1,10 +1,20 @@
 # Changelog
 
+picomark is new, and its API may still change before 1.0.
+
 All packages share one version. Changes go under "Unreleased" until the next release, and the release workflow copies each version's section into its GitHub release.
 
 ## Unreleased
 
-- New package `@picomark/vite`: a Vite plugin that imports Markdown files as HTML, a table of contents and frontmatter.
+### Breaking changes
+
+- `@picomark/plugin-toc` no longer adds the list under headings such as `## Contents` by default. Add a `<!-- toc -->` comment where you want it instead. To keep adding it under a heading, set the [`heading` option](https://github.com/filipsobol/picomark/tree/main/packages/plugin-toc#using-a-heading-instead).
+- `@picomark/plugin-toc` no longer replaces the whole section under that heading. It replaces only a list directly under it and keeps everything else.
+
+### Other changes
+
+- New package `@picomark/vite`: a Vite plugin that imports Markdown files as HTML and frontmatter, and can export what plugins find in them, such as a table of contents.
+- `@picomark/node` and `@picomark/browser` export two more types: `Syntax`, for the plugins in the `syntax` option, and `NodeType`, for node names such as `'heading'`.
 
 ## 0.4.1
 

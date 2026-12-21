@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'parse5';
 import { chromium, firefox } from 'playwright';
+import sharp from 'sharp';
 import { build, preview } from 'vite';
 import { afterAll, beforeAll, describe, test } from 'vitest';
 import { HEADERS } from '../src/headers.ts';
@@ -61,6 +62,36 @@ test('links inside the site lead somewhere', ({ expect }) => {
 
 	expect(pages.length).toBeGreaterThan(10);
 	expect(broken).toEqual([]);
+});
+
+test('every page has its own social preview image', async ({ expect }) => {
+	const pages = readdirSync(DIST, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.html'));
+	const images = pages.flatMap((page) =>
+		attributes(page, ['content']).filter((content) => content.startsWith('https://picomark.dev/og/')),
+	);
+
+	expect(new Set(images).size).toBe(pages.length);
+
+	for (const image of images) {
+		expect(await sharp(join(DIST, new URL(image).pathname)).metadata()).toMatchObject({
+			format: 'png',
+			width: 1200,
+			height: 630,
+		});
+	}
+});
+
+test('links to docs and packages on GitHub lead to pages of the site instead', ({ expect }) => {
+	const onGitHub = readdirSync(join(DIST, 'docs'))
+		.filter((file) => file.endsWith('.html'))
+		.flatMap((page) => attributes(join('docs', page), ['href']))
+		.filter((link) =>
+			/^https:\/\/github\.com\/filipsobol\/picomark\/(blob|tree)\/main\/(docs|packages\/(plugin-|vite))/.test(
+				link,
+			),
+		);
+
+	expect(onGitHub).toEqual([]);
 });
 
 test('production sends the same headers as the preview server of the tests', ({ expect }) => {
@@ -247,5 +278,81 @@ describe.concurrent.each([
 
 		await page.locator('#run').click();
 		await expect.poll(() => page.locator('#text').textContent()).toBe('- a\n\n*b* $x$\n');
+	});
+
+	test('shows the options of the plugins that are on, and applies them', async ({ expect }) => {
+		const page = await open({});
+		const prefix = page.getByRole('group', { name: 'headingIds options' }).getByLabel('prefix');
+		const output = () => page.locator('#text').textContent();
+
+		await page.locator('[name=input]').fill('# Contents\n\n# A\n\n[b](https://b.c)');
+		await page.getByText('HTML', { exact: true }).last().click();
+		expect(await page.locator('.plugin-options').filter({ visible: true }).count()).toBe(0);
+
+		await page.locator('[name=headingIds]').check();
+		await prefix.fill('h-');
+		await page.locator('[name="headingIds.autolink"]').selectOption('wrap');
+		await expect.poll(output).toContain('<h1 id="h-a"><a href="#h-a">A</a></h1>');
+
+		await page.locator('[name=headingIds]').uncheck();
+		expect(await prefix.isVisible()).toBe(false);
+		await expect.poll(output).toContain('<h1>A</h1>');
+
+		await page.locator('[name=externalLinks]').check();
+		await page.locator('[name="externalLinks.rel"]').fill('');
+		await page.locator('[name="externalLinks.target"]').selectOption('_blank');
+		await expect.poll(output).toContain('<a href="https://b.c" target="_blank">');
+		await page.locator('[name="externalLinks.protocols"]').fill('http mailto');
+		await expect.poll(output).toContain('<a href="https://b.c">');
+
+		await page.locator('[name=toc]').check();
+		await page.locator('[name="toc.heading"]').fill('contents');
+		await expect.poll(output).toContain('<li>');
+		await page.locator('[name="toc.heading"]').fill('b');
+		await expect.poll(output).not.toContain('<li>');
+		await page.locator('[name="toc.heading"]').fill('(');
+		await status(page, expect).toContain('toc: SyntaxError');
+	});
+
+	test('restores plugin options from a link, and ignores invalid ones', async ({ expect }) => {
+		const page = await open({
+			input: '# Contents\n\n# A\n\n## B\n\n## C',
+			output: 'markdown',
+			toc: '1',
+			'toc.heading': 'contents',
+			'toc.maxDepth': '7',
+			'toc.skip': 'b',
+			'toc.ordered': '1',
+			'toc.prefix': 'x'.repeat(201),
+			'toc.onEntries': 'alert(1)',
+			'headingIds.autolink': 'evil',
+		});
+		const list = '# Contents\n\n1. [A](#a)\n   1. [C](#c)\n\n# A\n\n## B\n\n## C\n';
+
+		await page.locator('#run').click();
+		await expect.poll(() => page.locator('#text').textContent()).toBe(list);
+
+		await page.locator('#copy').click();
+
+		const params = new URLSearchParams(new URL(page.url()).hash.slice(1));
+
+		expect([...params].filter(([name]) => name.includes('.'))).toEqual([
+			['toc.heading', 'contents'],
+			['toc.skip', 'b'],
+			['toc.ordered', '1'],
+		]);
+
+		await page.locator('#start-over').click();
+		await status(page, expect).toContain('Converted');
+		expect(await page.locator('[name="toc.skip"]').inputValue()).toBe('');
+		expect(await page.locator('[name="toc.ordered"]').isChecked()).toBe(false);
+	});
+
+	test('stops a slow regular expression from a link', async ({ expect }) => {
+		const page = await open({ input: `# ${'a'.repeat(50)}`, toc: '1', 'toc.heading': '(a+)+b' });
+
+		expect(page.workers()).toEqual([]);
+		await page.locator('#run').click();
+		await status(page, expect).toBe('Stopped after 5 seconds.');
 	});
 });

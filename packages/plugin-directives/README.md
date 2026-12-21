@@ -1,6 +1,6 @@
 # @picomark/plugin-directives
 
-Custom blocks for [picomark](https://github.com/filipsobol/picomark), such as notes and warnings.
+The `directives` plugin adds custom blocks, such as notes and warnings.
 
 A block starts with `:::name` and ends with `:::`. After the name, you can add a `[label]` and `{attributes}`.
 
@@ -10,7 +10,9 @@ npm install @picomark/plugin-directives
 
 ## Usage
 
-It works with both `@picomark/node` and `@picomark/browser`.
+The plugin works with both `@picomark/node` and `@picomark/browser`.
+
+**Setup**
 
 ```ts
 import { markdownToHtml } from '@picomark/node';
@@ -18,12 +20,31 @@ import { directives } from '@picomark/plugin-directives';
 
 const syntax = [
 	directives({
-		html: ({ name }) => (name === 'note' ? { hName: 'aside', hProperties: { className: 'note' } } : undefined),
-	}),
+		html: ({ name }) =>
+			name === 'note'
+				? { hName: 'aside', hProperties: { className: 'note' } }
+				: undefined
+	})
 ];
 
-markdownToHtml(':::note[Read *this*]\nHello\n:::', { syntax });
-// '<aside class="note">\n<p>Read <em>this</em></p>\n<p>Hello</p>\n</aside>\n'
+const html = markdownToHtml(markdown, { syntax });
+```
+
+**Input**
+
+```md
+:::note[Read *this*]
+Hello
+:::
+```
+
+**Output**
+
+```html
+<aside class="note">
+	<p>Read <em>this</em></p>
+	<p>Hello</p>
+</aside>
 ```
 
 The label becomes the first paragraph of the block, marked with `data.directiveLabel` in the syntax tree. To put a block inside another, give the outer one more colons:

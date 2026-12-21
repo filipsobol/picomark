@@ -28,35 +28,44 @@ async function load(source: string, plugin: Plugin, query = ''): Promise<Markdow
 	return import(`data:text/javascript,${encodeURIComponent(output[0].code)}`);
 }
 
-test('exports the HTML and the headings', async () => {
-	expect({ ...(await load('# A & B\n\n## `c`\n\n"\u2028${d}`', markdown())) }).toEqual({
-		html: '<h1 id="a--b">A &amp; B</h1>\n<h2 id="c"><code>c</code></h2>\n<p>&quot;\u2028${d}`</p>\n',
-		toc: [
-			{ depth: 1, text: 'A & B', id: 'a--b' },
-			{ depth: 2, text: 'c', id: 'c' },
-		],
+test('exports the HTML', async () => {
+	expect({ ...(await load('# A\n\n"\u2028${d}`', markdown())) }).toEqual({
+		html: '<h1>A</h1>\n<p>&quot;\u2028${d}`</p>\n',
 		frontmatter: null,
 	});
 });
 
-test('passes the options on, and lists the headings as other plugins leave them', async () => {
-	const { html, toc } = await load(
-		'# a\nb',
+test('passes the options on', async () => {
+	const { html } = await load(
+		'# a\nb\nc',
 		markdown({
 			breaks: true,
 			plugins: [{ name: 'ids', heading: (node, ctx) => ctx.setAttribute(node, 'id', 'x') }],
 		}),
 	);
 
-	expect(html).toBe('<h1 id="x">a</h1>\n<p>b</p>\n');
-	expect(toc).toEqual([{ depth: 1, text: 'a', id: 'x' }]);
+	expect(html).toBe('<h1 id="x">a</h1>\n<p>b<br />\nc</p>\n');
 });
 
-test('keeps the section under a "Contents" heading', async () => {
-	const { html, toc } = await load('# a\n\n## Contents\n\nb\n\n## c', markdown());
+test('exports what the options set on the page, for each file', async () => {
+	const plugin = markdown((page) => ({
+		breaks: true,
+		plugins: [
+			{
+				name: 'title',
+				heading(node, ctx) {
+					page.title = { text: ctx.textContent(node) };
+				},
+			},
+		],
+	}));
 
-	expect(html).toContain('<h2 id="contents">Contents</h2>\n<p>b</p>');
-	expect(toc.map(({ text }) => text)).toEqual(['a', 'Contents', 'c']);
+	expect({ ...(await load('# a\n\nb\nc', plugin)) }).toEqual({
+		html: '<h1>a</h1>\n<p>b<br />\nc</p>\n',
+		title: { text: 'a' },
+		frontmatter: null,
+	});
+	expect(await load('b', plugin)).not.toHaveProperty('title');
 });
 
 test('exports the raw frontmatter, unless the option is off', async () => {

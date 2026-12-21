@@ -79,25 +79,39 @@
 
 	.side-nav {
 		& p {
-			@apply mb-2 font-medium;
+			@apply mb-2 font-semibold;
 		}
 
 		& ul {
-			@apply mb-6 space-y-1.5;
+			@apply mb-6;
 		}
 
 		& a {
 			@apply text-muted hover:text-ink;
 		}
 
+		/* A line next to the links of each group, which is darker for the current page. */
+		& li a {
+			@apply block border-l-2 border-line py-1 pl-3 hover:border-muted;
+		}
+
 		& [aria-current] {
-			@apply font-medium text-ink;
+			@apply border-ink font-medium text-ink hover:border-ink;
 		}
 	}
 
 	/* Takes the width of its container. */
 	.chart {
 		@apply w-full;
+	}
+
+	/* Its text shrinks with it, so narrow screens scroll. */
+	.anatomy {
+		@apply h-auto w-full min-w-xl;
+	}
+
+	:has(> .anatomy) {
+		@apply overflow-x-auto;
 	}
 }
 
@@ -108,8 +122,18 @@
 	}
 
 	.toolbar select,
-	.settings select {
+	.settings select,
+	.settings [type='text'] {
 		@apply h-7 rounded-md border border-line bg-page px-1.5;
+	}
+
+	.plugin-options {
+		@apply mb-2 border-l border-line pl-3;
+
+		/* Only shows below a plugin that's on. */
+		label:not(:has(:checked)) + & {
+			@apply hidden;
+		}
 	}
 
 	/* Only shows when a conversion is slow, so that typing doesn't make it flicker. */
@@ -144,14 +168,18 @@
 			@apply text-[0.8125rem];
 		}
 
-		& input {
+		& [type='checkbox'] {
 			@apply size-4 accent-ink;
+		}
+
+		& [type='text'] {
+			@apply w-32 min-w-0 font-mono text-xs text-ink placeholder:text-muted;
 		}
 	}
 }
 
 @utility article {
-	@apply prose max-w-none prose-headings:scroll-mt-6 prose-headings:font-serif prose-headings:font-semibold prose-code:text-[0.9em] prose-code:font-normal prose-code:before:content-none prose-code:after:content-none prose-pre:rounded-lg prose-pre:border prose-pre:border-line/60 prose-pre:bg-soft!;
+	@apply prose max-w-none wrap-break-word prose-headings:scroll-mt-6 prose-headings:font-serif prose-headings:font-semibold prose-code:text-[0.9em] prose-code:font-normal prose-code:before:content-none prose-code:after:content-none prose-pre:rounded-lg prose-pre:border prose-pre:border-line/60 prose-pre:bg-soft!;
 
 	--tw-prose-body: var(--color-ink);
 	--tw-prose-headings: var(--color-ink);
@@ -170,13 +198,64 @@
 		@apply rounded-sm bg-strong px-1 py-0.5;
 	}
 
+	/* The background of a changed line is as wide as the longest line, also when the block scrolls. */
+	& .diff code {
+		@apply block w-max min-w-full;
+	}
+
+	& .diff .line {
+		@apply inline-block w-full pl-[2ch];
+	}
+
+	/* In the padding of the line, so it doesn't shift the tab stops of the code. */
+	& .diff .marker {
+		@apply -ml-[2ch] inline-block w-[2ch];
+	}
+
+	& .added {
+		background: light-dark(#dafbe1, #23402f);
+	}
+
+	& .removed {
+		background: light-dark(#ffebe9, #4a292d);
+	}
+
+	/* Code blocks with titles that follow each other share one box. */
+	& .code-title {
+		@apply mt-6 mb-0 rounded-t-lg border border-line bg-strong px-4 py-2 text-sm;
+	}
+
+	& .code-title + pre {
+		@apply mt-0 rounded-t-none border-t-0 border-line;
+	}
+
+	& .code-title + pre:has(+ .code-title) {
+		@apply mb-0 rounded-b-none border-b-0;
+	}
+
+	& .code-title + pre + .code-title {
+		@apply mt-0 rounded-t-none;
+	}
+
 	& th {
 		@apply font-sans;
 	}
 
-	/* Wide tables scroll on their own instead of widening the page. */
+	& .table-scroll {
+		@apply my-6 overflow-x-auto;
+	}
+
 	& table {
-		@apply block overflow-x-auto;
+		@apply my-0;
+	}
+
+	/* The version that added an option or a method */
+	& .since {
+		@apply rounded-full border border-line px-2 py-0.5 text-xs text-muted;
+	}
+
+	& p:has(> .since) {
+		@apply my-2;
 	}
 
 	& .anchor {

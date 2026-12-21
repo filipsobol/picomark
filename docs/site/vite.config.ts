@@ -1,7 +1,9 @@
 import tailwindcss from '@tailwindcss/vite';
 import { createHighlighterCoreSync } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
+import html from 'shiki/langs/html.mjs';
 import javascript from 'shiki/langs/javascript.mjs';
+import markdownLanguage from 'shiki/langs/markdown.mjs';
 import shell from 'shiki/langs/shellscript.mjs';
 import typescript from 'shiki/langs/typescript.mjs';
 import oneDarkPro from 'shiki/themes/one-dark-pro.mjs';
@@ -10,10 +12,15 @@ import { defineConfig } from 'vite';
 import { alerts } from '@picomark/plugin-alerts';
 import { headingIds } from '@picomark/plugin-heading-ids';
 import { highlight } from '@picomark/plugin-highlight';
+import { toc } from '@picomark/plugin-toc';
 import { markdown } from '@picomark/vite';
 import { charts } from './plugins/charts.ts';
+import { codeTitles } from './plugins/code-titles.ts';
+import { parseDiff } from './plugins/diff.ts';
 import { siteLinks } from './plugins/links.ts';
+import { ogImages } from './plugins/og-images.ts';
 import { pages } from './plugins/pages.ts';
+import { tables } from './plugins/tables.ts';
 import { HEADERS } from './src/headers.ts';
 import type { UserConfig } from 'vite';
 
@@ -21,7 +28,7 @@ const SOURCE = '@picomark/source';
 
 const shiki = createHighlighterCoreSync({
 	themes: [oneLight, oneDarkPro],
-	langs: [javascript, shell, typescript],
+	langs: [html, javascript, markdownLanguage, shell, typescript],
 	engine: createJavaScriptRegexEngine(),
 });
 
@@ -41,11 +48,18 @@ const config: UserConfig = defineConfig({
 	preview: { headers: HEADERS },
 	plugins: [
 		tailwindcss(),
-		markdown({
+		markdown((page) => ({
 			plugins: [
 				charts,
+				tables,
+				codeTitles,
 				siteLinks(''),
 				alerts(),
+				toc({
+					onEntries: (entries) => {
+						page.toc = entries;
+					},
+				}),
 				headingIds({
 					autolink: {
 						behavior: 'append',
@@ -54,9 +68,12 @@ const config: UserConfig = defineConfig({
 					},
 				}),
 				highlight({
-					highlight: (code, lang) =>
-						shiki.codeToHtml(code, {
-							lang: lang ?? 'text',
+					highlight: (code, lang, meta) => {
+						// ```diff ts
+						const diff = lang === 'diff' ? parseDiff(code) : null;
+
+						return shiki.codeToHtml(diff?.code ?? code, {
+							lang: (diff ? meta : lang) ?? 'text',
 							themes: { light: 'one-light', dark: 'one-dark-pro' },
 							defaultColor: 'light-dark()',
 							// The comments of both themes are too faint.
@@ -64,11 +81,14 @@ const config: UserConfig = defineConfig({
 								'one-light': { '#a0a1a7': '#696c77' },
 								'one-dark-pro': { '#7f848e': '#989da8' },
 							},
-						}),
+							transformers: diff ? [diff.transformer] : [],
+						});
+					},
 				}),
 			],
-		}),
+		})),
 		pages(),
+		ogImages(),
 	],
 });
 
