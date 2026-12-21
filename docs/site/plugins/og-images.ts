@@ -30,7 +30,7 @@ const LOGO = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3
 // The title and description of the landing page repeat the name, which is already in the image.
 const LANDING: Card = {
 	title: 'A fast Markdown processor for JavaScript',
-	description: 'Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown.',
+	description: 'Turn Markdown into HTML and back, and customize it with plugins.',
 };
 
 const box = (style: Style, children: unknown) => ({
@@ -49,7 +49,8 @@ async function render({ title, description }: Card): Promise<Buffer> {
 				boxSizing: 'border-box',
 				flexDirection: 'column',
 				justifyContent: 'space-between',
-				padding: 72,
+				// X shows the title of the page over the bottom left corner.
+				padding: '72px 72px 136px',
 				background: '#F6F0E4',
 				color: '#181716',
 				fontFamily: 'Inter',
