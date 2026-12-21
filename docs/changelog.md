@@ -15,6 +15,7 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 - New package `@picomark/vite`: a Vite plugin that imports Markdown files as HTML and frontmatter, and can export what plugins find in them, such as a table of contents.
 - `@picomark/node` and `@picomark/browser` export two more types: `Syntax`, for the plugins in the `syntax` option, and `NodeType`, for node names such as `'heading'`.
+- `@picomark/plugin-toc` with the `heading` option is faster for documents with many matching headings inside quotes or lists.
 - URLs in square brackets, such as `[see https://example.com]`, now become links, as in unified. Before, only email addresses did. The text of links and images stays the same.
 
 ## 0.4.1

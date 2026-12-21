@@ -67,7 +67,7 @@ export function toc(options: TocOptions = {}): Plugin {
 			const found = Array.from(ctx.descendants(root, 'heading'), (node) => read(node, ctx));
 			const spot =
 				children.find((child) => child.type === 'html' && COMMENT.test(child.value)) ??
-				found.find(({ node, text }) => heading?.test(text) && children.includes(node))?.node;
+				found.find(({ node, text }) => heading?.test(text) && ctx.parent(node) === root)?.node;
 
 			if (!spot && !onEntries) {
 				return;

@@ -5,6 +5,7 @@ import { Budget, ELEMENT_COST } from '../../core/src/common/budget.ts';
 import { TEXT, Tree } from '../../core/src/tree/arena.ts';
 import { directives } from '../../plugin-directives/src/index.ts';
 import { math } from '../../plugin-math/src/index.ts';
+import { toc } from '../../plugin-toc/src/index.ts';
 import { noop } from './helpers.ts';
 import type { Context, HastNode, HastRoot, NodeView, Plugin } from '@picomark/node';
 
@@ -1051,6 +1052,16 @@ test('linear on footnote labels that give the same id', { retry: 2 }, () => {
 	};
 
 	expectLinear(markdownToHtml, make, 1000);
+});
+
+test('the `heading` option of toc() takes linear time with many matching headings in containers', () => {
+	const plugins = [toc({ heading: 'contents' })];
+
+	expectLinear(
+		(markdown) => markdownToHtml(markdown, { plugins }),
+		(n) => '> # contents\n\n'.repeat(n),
+		20_000,
+	);
 });
 
 function expectLinear(render: Render, make: (n: number) => string, n: number): void {
