@@ -6,4 +6,6 @@
 		"directory": "docs/site/dist",
 		"not_found_handling": "404-page",
 	},
+	// Cloudflare can't deploy previews of other branches without this block, even though it's empty.
+	"previews": {},
 }
