@@ -179,7 +179,7 @@
 }
 
 @utility article {
-	@apply prose max-w-none wrap-break-word prose-headings:scroll-mt-6 prose-headings:font-serif prose-headings:font-semibold prose-code:text-[0.9em] prose-code:font-normal prose-code:before:content-none prose-code:after:content-none prose-pre:rounded-lg prose-pre:border prose-pre:border-line/60 prose-pre:bg-soft!;
+	@apply prose max-w-none wrap-break-word prose-headings:scroll-mt-6 prose-headings:font-serif prose-headings:font-semibold prose-h2:text-[1.75em] prose-h3:text-[1.375em] prose-h4:text-[1.125em] prose-code:text-[0.9em] prose-code:font-normal prose-code:before:content-none prose-code:after:content-none prose-pre:rounded-lg prose-pre:border prose-pre:border-line/60 prose-pre:bg-soft!;
 
 	--tw-prose-body: var(--color-ink);
 	--tw-prose-headings: var(--color-ink);
