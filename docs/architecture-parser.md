@@ -56,7 +56,9 @@ The result is a list of _slots_. A slot is a piece of the text, with a note on w
 
 Two classes read slots. `InlineRenderer` writes HTML from them, and `InlineBuilder` (`tree/inline-tree.ts`) makes tree nodes from them. So one parser serves both paths.
 
-Slots never move. The parser only knows whether a `*` is emphasis once it finds the matching `*`. A `[` is only a link if the right text follows its `]`. When the parser finds out, it adds a note to the slots that already exist. Nothing has to be inserted or parsed again.
+Slots never move. The parser only knows whether a `*` is emphasis once it finds the matching `*`. A `[` is only a link if the right text follows its `]`. When the parser finds out, it adds a note to the slots that already exist. Nothing has to be inserted.
+
+Only a URL in brackets, as in `[see https://example.com]`, makes the parser read a text twice. Links can't contain other links, so the first scan skips the URL until it's clear that the brackets aren't a link or image. The second scan then links it.
 
 ### Emphasis
 

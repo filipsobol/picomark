@@ -79,6 +79,14 @@ const CASES: [name: string, n: number, make: (n: number) => string][] = [
 	['underscores in an email domain', 5000, (n) => 'a@b' + '_'.repeat(n) + 'c.de ' + 'a@b.c_-'.repeat(n)],
 	['www literals', 5000, (n) => 'www.'.repeat(n)],
 	['http literals', 5000, (n) => 'http://'.repeat(n)],
+	['http literals in unclosed brackets', 5000, (n) => '[http://a.b/*'.repeat(n)],
+	[
+		'brackets after an http literal in a bracket',
+		5000,
+		(n) => '[http://a.b '.repeat(n) + '[a'.repeat(n) + ']'.repeat(n),
+	],
+	['http literals with invalid domains in a bracket', 5000, (n) => '[' + 'http://a_b/'.repeat(n)],
+	['www literals with invalid domains in a bracket', 5000, (n) => '[' + 'www._'.repeat(n)],
 	['literal after underscores', 5000, (n) => 'x_'.repeat(n) + '.www.a_b'],
 	['dots in a literal', 5000, (n) => 'www.a' + '.'.repeat(n) + '/x'],
 ];
