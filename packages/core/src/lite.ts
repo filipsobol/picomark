@@ -40,10 +40,16 @@ export type SyntaxOptions = {
 /** Options of `markdownToHtml` from `/lite`. */
 export type LiteOptions = SyntaxOptions & {
 	/**
-	 * GFM's tag filter: escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags. It isn't a sanitizer.
-	 * Default: `false`.
+	 * GFM's tag filter: escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags. It isn't a sanitizer,
+	 * and only matters with `allowDangerousHtml` or for HTML from plugins. Default: `false`.
 	 */
 	tagFilter?: boolean;
+
+	/**
+	 * Keeps raw HTML and comments as the Markdown has them. Only turn it on for Markdown you trust, or sanitize the
+	 * output. By default, raw HTML shows as text, except for `<br>`, and comments are left out. Default: `false`.
+	 */
+	allowDangerousHtml?: boolean;
 };
 
 export function markdownToHtml(markdown: string, options: LiteOptions | undefined, decode: EntityDecoder): string {

@@ -17,8 +17,6 @@ markdownToHtml('# **Hello** world!');
 // '<h1><strong>Hello</strong> world!</h1>\n'
 ```
 
-picomark doesn't sanitize HTML. Sanitize the output before showing Markdown you don't trust.
-
 `@picomark/browser` needs a DOM, so it doesn't work in Web Workers. Use [`@picomark/node`](https://www.npmjs.com/package/@picomark/node) there.
 
 Documentation: [picomark.dev](https://picomark.dev) · Source: [github.com/filipsobol/picomark](https://github.com/filipsobol/picomark)

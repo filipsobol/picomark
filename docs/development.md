@@ -16,7 +16,7 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 
 ## Making changes
 
-- **Checking other parsers:** compare with remark through `remark-rehype` and `rehype-stringify`. Turn on `allowDangerousHtml`, or raw HTML disappears from remark's output and the comparison is wrong. Don't only test an input at the end of the document. Also try it with text after it and inside other blocks, such as lists and block quotes. A fix can match GitHub and remark at the end of the document and still break a list when more content follows.
+- **Checking other parsers:** compare with remark through `remark-rehype` and `rehype-stringify`. Turn on `allowDangerousHtml` in both. Otherwise, raw HTML disappears from remark's output and shows as text in picomark's. Don't only test an input at the end of the document. Also try it with text after it and inside other blocks, such as lists and block quotes. A fix can match GitHub and remark at the end of the document and still break a list when more content follows.
 - **Differences from unified that we don't fix:**
   - Output that renders the same, such as attribute order, `<br />`, entity style, blank lines and extra escaping.
   - Positions or `spread` in rare cases.

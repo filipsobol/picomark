@@ -11,7 +11,7 @@ export const charts: Plugin = {
 		if (DRAWINGS.some((folder) => node.url.startsWith(folder))) {
 			const value = readFileSync(new URL(`../../${node.url}`, import.meta.url), 'utf8');
 
-			ctx.replace(node, { type: 'html', value });
+			ctx.replace(node, { type: 'raw', value });
 		}
 	},
 };

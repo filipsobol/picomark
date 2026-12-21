@@ -17,7 +17,7 @@ Syntax trees have the same format as in unified. Positions and a few details dif
 
 ## HTML output
 
-**Raw HTML is kept.** unified drops it unless you set `allowDangerousHtml`. [Sanitize the output](security.md#sanitizing) if you don't trust the Markdown.
+**Raw HTML shows as text,** while unified drops it. With [`allowDangerousHtml: true`](options.md#allowdangeroushtml), picomark keeps it, as unified does with its option of the same name. **Links to URLs such as `javascript:` always become plain text,** while unified keeps them. The same goes for `markdownToHast`.
 
 The HTML has the same elements and attributes as in unified, including footnotes, tables and task lists. Some of it is written differently. Browsers show it the same way, but tests that compare HTML as strings can fail:
 

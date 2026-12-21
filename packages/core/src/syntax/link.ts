@@ -31,6 +31,15 @@ export function normalizeUri(text: string): string {
 	return text.includes('%') ? url.replaceAll(/%25(?=[\da-z]{2})/gi, '%') : url;
 }
 
+// Schemes that can run code or read local files, except images that can't, the same ones as in markdown-it.
+const UNSAFE_URL = /^(?:javascript|vbscript|file|data(?!:image\/(?:gif|png|jpeg|webp)[;,])):/i;
+
+// Only for URLs that `normalizeUri` encodes for the output. Browsers ignore some characters in others, such as a tab in
+// `java\tscript:`.
+export function unsafeUrl(url: string): boolean {
+	return UNSAFE_URL.test(url);
+}
+
 export function urlHtml(text: string): string {
 	const url = normalizeUri(text);
 

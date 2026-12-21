@@ -65,6 +65,13 @@ export function markdownToMarkdown(
 	return document.tree.budget.check(renderMarkdown(document, settings, options));
 }
 
-export function markdownToHast(markdown: string, options: TreeOptions | undefined, decode: EntityDecoder): HastRoot {
-	return toHast(parseTree(markdown, options, decode), options?.position ?? true);
+/** Options of `markdownToHast`. */
+export type MarkdownToHastOptions = TreeOptions & Pick<LiteOptions, 'allowDangerousHtml'>;
+
+export function markdownToHast(
+	markdown: string,
+	options: MarkdownToHastOptions | undefined,
+	decode: EntityDecoder,
+): HastRoot {
+	return toHast(parseTree(markdown, options, decode), options?.position ?? true, options);
 }

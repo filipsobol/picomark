@@ -17,7 +17,7 @@ describe('ids', () => {
 
 	test('uses inline code but not inline HTML tags or image alt text', () => {
 		expect(markdownToHtml('# Use `markdownToHtml` <b>now</b> ![logo](x.png)', { plugins: [headingIds()] })).toBe(
-			'<h1 id="use-markdowntohtml-now-">Use <code>markdownToHtml</code> <b>now</b> <img src="x.png" alt="logo" /></h1>\n',
+			'<h1 id="use-markdowntohtml-now-">Use <code>markdownToHtml</code> &lt;b&gt;now&lt;/b&gt; <img src="x.png" alt="logo" /></h1>\n',
 		);
 	});
 
@@ -112,6 +112,16 @@ describe('autolink', () => {
 		expect(markdownToHtml('# A *b*', { plugins: [headingIds({ autolink: { behavior: 'wrap' } })] })).toBe(
 			'<h1 id="a-b"><a href="#a-b">A <em>b</em></a></h1>\n',
 		);
+	});
+
+	test('keeps HTML as content only in a `raw` node', () => {
+		const heading = (type: string) =>
+			markdownToHtml('# A', {
+				plugins: [headingIds({ autolink: { content: { type, value: '<svg></svg>' } } })],
+			});
+
+		expect(heading('raw')).toContain('<svg></svg></a>');
+		expect(heading('html')).toContain('&lt;svg&gt;&lt;/svg&gt;</a>');
 	});
 
 	test('accepts mdast nodes as content', () => {

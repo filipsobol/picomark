@@ -277,6 +277,7 @@ ctx.setAttribute(link, 'href', null); // Removes it
 - For ARIA attributes, pass `'true'` as a string. The boolean `true` writes a name without a value.
 - The names used in hast work too: `className` sets `class`, and `ariaHidden` sets `aria-hidden`.
 - Values are escaped, but not checked. Don't pass on an `onclick`, a `style` or a URL from a document you don't trust.
+- `href` and `src` don't bring back a [blocked link or image](security.md#raw-html-and-links), which has no element. To change its URL, use `ctx.set(link, 'url', …)`. The new URL is checked too.
 
 `markdownToHtml` and `markdownToHast` render attributes and `hName`. `markdownToMdast` returns them in `data`. `markdownToMarkdown` and `htmlToMarkdown` ignore them.
 
@@ -368,7 +369,30 @@ ctx.insertAfter(heading, {
 
 `data.hChildren` throws, and other fields of `data` are dropped, except `directiveLabel`.
 
-The `value` of an `html` node is written as it is, so never put text from the document in it without escaping. It must be complete HTML, not half a tag or comment. `markdownToMarkdown` leaves out an unclosed block such as `<!--` or `<pre>` with content after it.
+### Raw HTML
+
+To insert HTML, such as an icon, use a `raw` node. picomark adds its `value` to the output without escaping it:
+
+```ts
+ctx.append(heading, {
+	type: 'raw',
+	value: '<svg>…</svg>'
+});
+```
+
+Never put text from the document in a `raw` node without escaping it.
+
+An `html` node, on the other hand, is HTML from the document. It shows as text, also if you insert it, unless [`allowDangerousHtml`](options.md#allowdangeroushtml) is on.
+
+After you insert a `raw` node, it becomes an `html` node in the tree, because mdast has no `raw` type. picomark remembers that it came from a plugin and still doesn't escape it. This affects how you work with it later:
+
+- To find it, use an `html` visitor or `ctx.descendants(root, 'html')`.
+- To move or copy it, insert its [view](#content). A plain copy shows as text.
+- To change it, [replace](#ctxreplace) it with a new `raw` node. After `ctx.set(node, 'value', …)`, it shows as text, as the new value may have HTML from the document.
+
+`markdownToHast` returns it as a `raw` node, like in unified. If you pass that tree to `rehype-stringify`, turn on its `allowDangerousHtml` option. Otherwise, the HTML shows as text.
+
+The `value` must be complete HTML, not half a tag or comment. `markdownToMarkdown` leaves out an unclosed block such as `<!--` or `<pre>` with content after it.
 
 ## Errors
 

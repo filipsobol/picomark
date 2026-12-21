@@ -89,6 +89,11 @@ export function containerKind(kind: number): boolean {
 	return (kind >= QUOTE && kind <= ITEM) || kind === FOOTNOTE || kind === DIRECTIVE;
 }
 
+// Whether HTML and code in a node of this kind are blocks.
+export function holdsBlocks(kind: number): boolean {
+	return kind === ROOT || containerKind(kind);
+}
+
 // Kinds that only the `syntax` option makes.
 export function syntaxKind(kind: number): kind is keyof SyntaxHooks {
 	return kind === INLINE_MATH || kind === MATH || kind === DIRECTIVE;
@@ -116,6 +121,8 @@ export const CHECKED = 16;
 export const NO_START: number = -Infinity;
 // Code and block HTML: the block ended with a line ending.
 export const NEWLINE = 1;
+// HTML that a plugin inserted as a `raw` node.
+export const TRUSTED = 2;
 // Tables inserted without `align`: rows render all their cells.
 export const NO_ALIGN = 1;
 // Images and image references inserted without `alt`.

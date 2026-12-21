@@ -13,8 +13,8 @@ import {
 import { CLOSE_NODE, DELIMITER, LEAF, OPEN_NODE, RUN, VALUE } from '../parse/inline-scan.ts';
 import { renderCodeSpan } from '../syntax/code-span.ts';
 import { FootnoteRefs, renderFootnoteReference } from '../syntax/footnote.ts';
-import { titleAttribute, urlHtml } from '../syntax/link.ts';
-import { renderRawHtml } from '../syntax/raw-html.ts';
+import { titleAttribute, unsafeUrl, urlHtml } from '../syntax/link.ts';
+import { htmlText, renderHtml } from '../syntax/raw-html.ts';
 import { escapeHtml } from '../syntax/shared.ts';
 import type { Budget } from '../common/budget.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
@@ -32,6 +32,7 @@ export class InlineRenderer {
 	private readonly inline: Inline;
 	readonly syntax: SyntaxHooks | undefined;
 	readonly tagFilter: boolean;
+	readonly dangerous: boolean;
 	readonly budget: Budget;
 	readonly notes: FootnoteRefs;
 	private readonly nodes: number[] = [];
@@ -41,6 +42,7 @@ export class InlineRenderer {
 		this.inline = inline;
 		this.syntax = inline.syntax;
 		this.tagFilter = options?.tagFilter ?? false;
+		this.dangerous = options?.allowDangerousHtml === true;
 		this.budget = budget;
 		this.notes = new FootnoteRefs(() => inline.footnotes.keys());
 	}
@@ -98,7 +100,7 @@ export class InlineRenderer {
 						alt--;
 					}
 
-					if (alt === 0) {
+					if (alt === 0 && !unsafeUrl(inline.value[open])) {
 						html += image ? '"' + titleAttribute(inline.extra[open]) + ' />' : '</a>';
 					}
 
@@ -126,7 +128,9 @@ export class InlineRenderer {
 			case INLINE_CODE:
 				return renderCodeSpan(value, alt);
 			case HTML:
-				return renderRawHtml(value, alt, this.tagFilter);
+				return alt === 0
+					? renderHtml(this, value, false)
+					: escapeHtml(this.dangerous ? value : htmlText(value));
 			case INLINE_MATH:
 				return alt === 0 ? '<' + this.syntax![INLINE_MATH]!.html(value).join('') : escapeHtml(value);
 			default:
@@ -135,8 +139,14 @@ export class InlineRenderer {
 		}
 	}
 
+	// Links and images with unsafe URLs render as their text.
 	private open(slot: number): string {
 		const inline = this.inline;
+
+		if (unsafeUrl(inline.value[slot])) {
+			return '';
+		}
+
 		const url = urlHtml(inline.value[slot]);
 
 		return nodeKind[slot] === IMAGE

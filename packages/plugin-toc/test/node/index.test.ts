@@ -26,7 +26,7 @@ describe('insert', () => {
 				plugins: [toc()],
 			}),
 		).toBe(
-			'<h1 id="intro">Intro</h1>\n<!-- toc -->\n<ul>\n<li><a href="#usage">Usage</a>\n<ul>\n<li><a href="#options">Options</a></li>\n</ul>\n</li>\n<li><a href="#api">API</a></li>\n</ul>\n' +
+			'<h1 id="intro">Intro</h1>\n<ul>\n<li><a href="#usage">Usage</a>\n<ul>\n<li><a href="#options">Options</a></li>\n</ul>\n</li>\n<li><a href="#api">API</a></li>\n</ul>\n' +
 				'<h2 id="usage">Usage</h2>\n<h3 id="options">Options</h3>\n<h2 id="api">API</h2>\n',
 		);
 	});
@@ -200,7 +200,7 @@ describe('entries', () => {
 
 	test('links headings without a slug to `section`, counting empty headings', () => {
 		expect(markdownToHtml('<!-- toc -->\n\n##\n\n## !!!', { plugins: [toc()] })).toBe(
-			'<!-- toc -->\n<ul>\n<li><a href="#section-1">!!!</a></li>\n</ul>\n<h2 id="section"></h2>\n<h2 id="section-1">!!!</h2>\n',
+			'<ul>\n<li><a href="#section-1">!!!</a></li>\n</ul>\n<h2 id="section"></h2>\n<h2 id="section-1">!!!</h2>\n',
 		);
 	});
 
@@ -215,7 +215,7 @@ describe('entries', () => {
 
 	test('adds `prefix` to generated ids', () => {
 		expect(markdownToHtml('<!-- toc -->\n\n## A', { plugins: [toc({ prefix: 'h-' })] })).toBe(
-			'<!-- toc -->\n<ul>\n<li><a href="#h-a">A</a></li>\n</ul>\n<h2 id="h-a">A</h2>\n',
+			'<ul>\n<li><a href="#h-a">A</a></li>\n</ul>\n<h2 id="h-a">A</h2>\n',
 		);
 	});
 
@@ -238,7 +238,7 @@ describe('with headingIds', () => {
 		['after', [toc(), headingIds()]],
 	])('links to its ids when registered %s', (_, plugins) => {
 		expect(markdownToHtml(input, { plugins })).toBe(
-			'<!-- toc -->\n<ul>\n<li><a href="#a">A</a></li>\n<li><a href="#a-1">A</a></li>\n</ul>\n' +
+			'<ul>\n<li><a href="#a">A</a></li>\n<li><a href="#a-1">A</a></li>\n</ul>\n' +
 				'<h2 id="a">A</h2>\n<h2 id="a-1">A</h2>\n',
 		);
 	});
@@ -248,7 +248,7 @@ describe('with headingIds', () => {
 		['after', [toc({ prefix: 'h-' }), headingIds({ prefix: 'h-' })]],
 	])('gives unlinked headings the same ids when registered %s', (_, plugins) => {
 		expect(markdownToHtml('## A\n\n<!-- toc -->\n\n## A\n\n> ## A\n\n## A', { plugins })).toBe(
-			'<h2 id="h-a">A</h2>\n<!-- toc -->\n<ul>\n<li><a href="#h-a-1">A</a></li>\n<li><a href="#h-a-3">A</a></li>\n</ul>\n' +
+			'<h2 id="h-a">A</h2>\n<ul>\n<li><a href="#h-a-1">A</a></li>\n<li><a href="#h-a-3">A</a></li>\n</ul>\n' +
 				'<h2 id="h-a-1">A</h2>\n<blockquote>\n<h2 id="h-a-2">A</h2>\n</blockquote>\n<h2 id="h-a-3">A</h2>\n',
 		);
 	});
@@ -265,7 +265,7 @@ describe('with headingIds', () => {
 		['after', [toc(), headingIds()]],
 	])('links headings without a slug to its ids when registered %s', (_, plugins) => {
 		expect(markdownToHtml('<!-- toc -->\n\n##\n\n## !!!', { plugins })).toBe(
-			'<!-- toc -->\n<ul>\n<li><a href="#section-1">!!!</a></li>\n</ul>\n<h2 id="section"></h2>\n<h2 id="section-1">!!!</h2>\n',
+			'<ul>\n<li><a href="#section-1">!!!</a></li>\n</ul>\n<h2 id="section"></h2>\n<h2 id="section-1">!!!</h2>\n',
 		);
 	});
 

@@ -24,6 +24,7 @@ import {
 	UNCHECKED,
 	CHECKED,
 	NEWLINE,
+	TRUSTED,
 } from './arena.ts';
 import { checkDepth, checkField, checkStart, checkedFlag, setAlt } from './mdast-insert.ts';
 import { article } from './mdast.ts';
@@ -70,6 +71,9 @@ export function setField(tree: Tree, n: number, field: string, value: unknown): 
 
 			if (type === 'code') {
 				tree.setFlags(n, value ? tree.flags(n) | NEWLINE : tree.flags(n) & ~NEWLINE);
+			} else if (kind === HTML) {
+				// The new value may have HTML from the document.
+				tree.setFlags(n, flags & ~TRUSTED);
 			}
 
 			break;

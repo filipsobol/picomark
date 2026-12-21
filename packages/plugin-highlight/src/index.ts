@@ -40,7 +40,7 @@ export function highlight(options: HighlightOptions): Plugin {
 				return;
 			}
 
-			ctx.replace(node, { type: 'html', value: options.wrap ? wrapInPre(html, code, lang) : html });
+			ctx.replace(node, { type: 'raw', value: options.wrap ? wrapInPre(html, code, lang) : html });
 		},
 	};
 }

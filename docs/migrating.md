@@ -74,7 +74,7 @@ Start with the pipeline itself, which becomes one function call:
 
 You don't need a replacement for `remark-gfm` and `remark-frontmatter`, as both are on by default.
 
-Raw HTML is always kept, while unified drops it unless you set `allowDangerousHtml`. So [sanitize the output](security.md#sanitizing) if you don't trust the Markdown.
+By default, raw HTML in the Markdown shows as text, while unified drops it. If your pipeline sets `allowDangerousHtml`, set [`allowDangerousHtml: true`](options.md#allowdangeroushtml) in picomark too. Links to URLs such as `javascript:` always become plain text, while unified keeps them.
 
 Then replace your plugins with [first-party ones](#plugins) where they exist. For example, `headingIds()` replaces `rehype-slug`:
 
@@ -100,6 +100,7 @@ The table shows what to use in picomark instead of plugins and options of other 
 | --- | --- |
 | `remark-gfm`, `markdown-it-footnote`, `markdown-it-task-lists`, `marked-footnote` | Built in, on by default |
 | `remark-frontmatter`, `markdown-it-front-matter` | Built in, on by default. [`frontmatter()`](getting-started.md#frontmatter) returns it. |
+| `allowDangerousHtml` in `remark-rehype` and `rehype-stringify`, `html` in markdown-it, `allowHtml` in TanStack Markdown | Built-in [`allowDangerousHtml: true`](options.md#allowdangeroushtml) option |
 | `tagfilter` in `rehype-raw` | Built-in [`tagFilter: true`](options.md#tagfilter) option |
 | `turndown` with `turndown-plugin-gfm` | [`htmlToMarkdown`](getting-started.md#html--markdown) |
 | `rehype-slug`, `rehype-autolink-headings`, `markdown-it-anchor` | [`@picomark/plugin-heading-ids`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-heading-ids#readme) |

@@ -21,7 +21,7 @@ markdownToHtml('# **Hello** world!');
 // '<h1><strong>Hello</strong> world!</h1>\n'
 ```
 
-picomark doesn't sanitize HTML. [Sanitize the output](security.md#sanitizing) before showing Markdown you don't trust.
+HTML in the Markdown shows as text. To keep it, use the [`allowDangerousHtml`](options.md#allowdangeroushtml) option.
 
 ## Which import should I use?
 

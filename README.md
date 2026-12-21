@@ -21,7 +21,7 @@ markdownToHtml('# **Hello** world!');
 // '<h1><strong>Hello</strong> world!</h1>\n'
 ```
 
-picomark is new, and its API may still change before 1.0. It doesn't sanitize HTML, so [sanitize the output](https://picomark.dev/docs/security#sanitizing) before showing Markdown you don't trust.
+picomark is new, and its API may still change before 1.0.
 
 **[Read the docs](https://picomark.dev)** or **[try it in the playground](https://picomark.dev/playground)**.
 

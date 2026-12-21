@@ -191,5 +191,5 @@ test.each([
 	['[www.a.com [b](c)', '<p>[<a href="http://www.a.com">www.a.com</a> <a href="c">b</a></p>\n'],
 	['a \t\nb', '<p>a\nb</p>\n'],
 ])('inline content after unclosed constructs: %j', (markdown, html) => {
-	expect(renderBoth(markdown)).toBe(html);
+	expect(renderBoth(markdown, { allowDangerousHtml: true })).toBe(html);
 });

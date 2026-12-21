@@ -648,6 +648,10 @@ export const fuzzers: Record<string, Fuzzer> = {
 				options.tagFilter = true;
 			}
 
+			if (random() < 0.5) {
+				options.allowDangerousHtml = true;
+			}
+
 			return { parts, options };
 		},
 		check(input, options) {
@@ -696,6 +700,10 @@ export const fuzzers: Record<string, Fuzzer> = {
 				options.tagFilter = true;
 			}
 
+			if (random() < 0.5) {
+				options.allowDangerousHtml = true;
+			}
+
 			return { parts, options };
 		},
 		check(input, options) {
@@ -719,7 +727,7 @@ export const fuzzers: Record<string, Fuzzer> = {
 			}
 
 			const tree = markdownToMdast(input, { gfm: options.gfm as boolean | undefined });
-			const problem = checkEscaping(rendered, tree);
+			const problem = checkEscaping(rendered, tree, options.allowDangerousHtml === true);
 
 			return problem ? { problem: 'escaping: ' + problem, output: rendered } : undefined;
 		},
@@ -857,8 +865,10 @@ export const fuzzers: Record<string, Fuzzer> = {
 
 			markdownToHtml(input, { ...tree, tagFilter: true });
 			markdownToHtml(input, { ...tree, plugins: [noop] });
+			markdownToHtml(input, { ...tree, allowDangerousHtml: true, tagFilter: true });
 			markdownToMdast(input, tree);
 			markdownToHast(input, tree);
+			markdownToHast(input, { ...tree, allowDangerousHtml: true });
 			markdownToMarkdown(input, options as MarkdownToMarkdownOptions);
 			htmlToMarkdown(input, options);
 			htmlToMdast(input);
@@ -886,7 +896,23 @@ const ESCAPE = ['[t](<a"b\'c>&<>`>)', '[t](u "a\\"b\'&<>`&#34;")', "[t](u 'x\"y&
 ESCAPE.push('[r]\n\n[r]: <"><&> \'"&<>\'\n\n', '~~~ a"\'<>&`\nx\n~~~\n', '``` a&#34;b&lt;\nx\n```\n', '[^"><&\']');
 ESCAPE.push('[^"><&\']: n\n\n', '# "<>&\'\n', '<http://a.co/"\'<>&>', '<a"b@c.de>', 'www.a.co/"\'&lt;', '\0', '&#0;');
 ESCAPE.push('<http://a.co/"\'&`>', "<a'b&c@d.ef>", '<mailto:a"b&c>', "<x:&quot;'&amp;>", '[^&]', '[^&]: n\n\n');
-ESCAPE.push('![<b title="x" onerror="y">](u)');
+ESCAPE.push(
+	'![<b title="x" onerror="y">](u)',
+	'<br>',
+	'<br onclick=x>',
+	'<br\u00a0>',
+	'<!-- ',
+	' -->',
+	'<script>',
+	'</div>',
+);
+ESCAPE.push(
+	'[t](JavaScript:x)',
+	'![t](data:text/html,x)',
+	'[t](javascript&colon;x)',
+	'<vbscript:x>',
+	'[r]: file:///x\n\n',
+);
 ESCAPE.push('[t](a&#10;b)', '[t]("&#x22;" "")', '![\n](u)', '- [x] t\n', '| a |\n| :-: |\n| "<> |\n');
 
 const HOSTILE = ['\ud800', '\udc00', '\uFFFF', '\uFFFE', '%zz', 'İ', 'ı', 'ß', '__proto__', 'constructor'];

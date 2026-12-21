@@ -9,7 +9,6 @@
 import { autolink } from '../syntax/autolink.ts';
 import { isLineEnding, isSpace, spaces, whitespace } from '../syntax/shared.ts';
 import {
-	ROOT,
 	LIST,
 	ITEM,
 	PARAGRAPH,
@@ -35,7 +34,7 @@ import {
 	LINK_REF,
 	UNCHECKED,
 	CHECKED,
-	containerKind,
+	holdsBlocks,
 	phrasingKind,
 	attentionKind,
 	moveChildren,
@@ -78,7 +77,7 @@ function reshape(tree: Tree, root: number): number[] {
 			wrapRuns(tree, n, (child) => tree.kind(child) !== ROW, ROW);
 		} else if (kind === ROW) {
 			wrapRuns(tree, n, (child) => tree.kind(child) !== CELL, CELL);
-		} else if (kind === ROOT || containerKind(kind)) {
+		} else if (holdsBlocks(kind)) {
 			unwrapCells(tree, n);
 			wrapRuns(
 				tree,

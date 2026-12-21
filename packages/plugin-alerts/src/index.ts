@@ -75,7 +75,7 @@ export function alerts(options: AlertsOptions = {}): Plugin {
 				type: 'paragraph',
 				data: { hProperties: { className: ['markdown-alert-title'] } },
 				children: [
-					{ type: 'html', value: ICONS[type] },
+					{ type: 'raw', value: ICONS[type] },
 					{ type: 'text', value: titles[type] },
 				],
 			});

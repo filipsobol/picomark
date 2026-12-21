@@ -12,6 +12,7 @@ const noop: Plugin = { name: 'noop', text() {} };
 const MARKDOWN_ENTRIES: Record<string, (input: string) => unknown> = {
 	markdownToHtml,
 	'markdownToHtml with a plugin': (input) => markdownToHtml(input, { plugins: [noop] }),
+	'markdownToHtml with raw HTML': (input) => markdownToHtml(input, { allowDangerousHtml: true, tagFilter: true }),
 	markdownToMdast,
 	markdownToHast,
 	markdownToMarkdown,

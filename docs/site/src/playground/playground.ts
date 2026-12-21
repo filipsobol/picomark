@@ -24,7 +24,7 @@ Edit this **Markdown**, or pick another output.
 markdownToHtml('# Hello');
 \`\`\`
 
-Raw HTML is kept, such as <kbd>Ctrl</kbd> + <kbd>C</kbd>.
+Raw HTML shows as text, such as <kbd>Ctrl</kbd>, unless you allow it.
 
 [^1]: Footnotes are on by default too.
 `;

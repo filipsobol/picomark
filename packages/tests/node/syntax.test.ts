@@ -51,7 +51,7 @@ const MATH_SAMPLES = [
 const unescapeGreaterThan = (html: string): string => html.trimEnd().replaceAll('&gt;', '>');
 
 test.each(MATH_SAMPLES)('parses and renders like remark-math: %j', (markdown) => {
-	const options = { gfm: false, frontmatter: false, syntax };
+	const options = { allowDangerousHtml: true, gfm: false, frontmatter: false, syntax };
 	// Both escape the same characters, rehype with numeric references.
 	const html = String(remarkMathHtml.processSync(markdown))
 		.replaceAll('&#x3C;', '&lt;')

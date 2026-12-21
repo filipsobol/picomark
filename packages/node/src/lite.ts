@@ -6,7 +6,7 @@ export type { LiteOptions as MarkdownToHtmlOptions };
 
 /**
  * Converts Markdown to HTML, like `markdownToHtml` from the main entry, but only with syntax plugins, so it loads
- * faster and makes smaller bundles. It doesn't sanitize the HTML. Throws if the output would get far too big.
+ * faster and makes smaller bundles. Throws if the output would get far too big.
  */
 export function markdownToHtml(markdown: string, options?: LiteOptions): string {
 	return coreToHtml(markdown, options, decodeEntity);

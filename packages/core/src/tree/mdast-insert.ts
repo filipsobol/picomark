@@ -3,7 +3,6 @@ import { describe } from '../common/describe.ts';
 import { MAX_HEADING_LEVEL } from '../syntax/shared.ts';
 import {
 	ROOT,
-	QUOTE,
 	LIST,
 	ITEM,
 	HEADING,
@@ -34,12 +33,14 @@ import {
 	UNCHECKED,
 	CHECKED,
 	NEWLINE,
+	TRUSTED,
 	CLEAN,
 	NO_ALIGN,
 	NO_ALT,
 	REFERENCE_TYPES,
 	definitionKind,
 	hasChildren,
+	holdsBlocks,
 	looseList,
 	syntaxKind,
 	addAttribute,
@@ -141,7 +142,8 @@ function kindOf(node: MdastNode, tree: Tree): number {
 		throw new TypeError('picomark: content must be mdast nodes, node views or strings, got ' + describe(node));
 	}
 
-	const kind = KINDS.get(node.type);
+	// Like in hast, `raw` is HTML to write as it is. `html` may come from the document.
+	const kind = node.type === 'raw' ? HTML : KINDS.get(node.type);
 
 	if (kind === undefined || kind === ROOT || (syntaxKind(kind) && !tree.syntax?.[kind])) {
 		throw new TypeError(
@@ -162,14 +164,9 @@ function makeKind(tree: Tree, node: MdastNode, kind: number, parentKind: number)
 		case TOML:
 			return tree.make(kind, 0, required(node, 'value'), null, null, -1, -1);
 		case HTML: {
-			const block =
-				parentKind === ROOT ||
-				parentKind === QUOTE ||
-				parentKind === ITEM ||
-				parentKind === FOOTNOTE ||
-				parentKind === DIRECTIVE;
+			const flags = (holdsBlocks(parentKind) ? NEWLINE : 0) | (node.type === 'raw' ? TRUSTED : 0);
 
-			return tree.make(HTML, block ? NEWLINE : 0, required(node, 'value'), null, null, -1, -1);
+			return tree.make(HTML, flags, required(node, 'value'), null, null, -1, -1);
 		}
 		case CODE: {
 			const value = required(node, 'value');
@@ -322,7 +319,7 @@ function setData(tree: Tree, n: number, data: MdastNode['data']): void {
 	// `markdownToMdast` gives math the children of its element.
 	if (data?.hChildren != null && !syntaxKind(tree.kind(n))) {
 		throw new TypeError(
-			"picomark: `data.hChildren` isn't supported; insert mdast children or an `html` node instead",
+			"picomark: `data.hChildren` isn't supported; insert mdast children or a `raw` node instead",
 		);
 	}
 

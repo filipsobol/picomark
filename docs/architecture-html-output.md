@@ -36,12 +36,14 @@ Footnotes are numbered in the order of their first reference, not in the order o
 
 ## hast
 
-`toHast` (`tree/to-hast.ts`) makes the same tree as `remark-rehype`. It shares little code with the HTML renderers, because hast has information that HTML text doesn't, such as positions. So a change to the HTML usually needs the same change in `toHast`.
+`toHast` (`tree/to-hast.ts`) makes the same tree as `remark-rehype`, except for [raw HTML and unsafe links](security.md#raw-html-and-links). It shares little code with the HTML renderers, because hast has information that HTML text doesn't, such as positions. So a change to the HTML usually needs the same change in `toHast`.
 
 In a few rare cases, HTML and hast differ on purpose: `markdownToHtml` follows GitHub, but `markdownToHast` follows `remark-rehype`.
 
 ## What must stay true
 
-- **Escape everything that comes from the document.** Use `escapeHtml` for text and attributes, and `urlHtml` for URLs. Raw HTML from the document is the only exception.
+- **Escape everything that comes from the document.** Use `escapeHtml` for text and attributes, and `urlHtml` for URLs. Raw HTML goes through `renderHtml` (`syntax/raw-html.ts`), and only `allowDangerousHtml` or the `TRUSTED` flag, for `raw` nodes from plugins, keeps it.
+- **Block unsafe URLs in links and images** with `unsafeUrl` (`syntax/link.ts`), before they're percent-encoded. No option turns this off.
+- **Decide about raw HTML when writing the output, not when parsing.** Plugins, mdast and Markdown output need the original, for example to find `<!-- toc -->`.
 - **Check the size of the output while it grows.** Call `budget.fit` in any loop that can write much more than it reads, such as a loop that adds missing cells to short table rows. The [Limits](architecture-packages.md#limits) section explains why.
 - **Don't use recursion for nested nodes.** A document can have thousands of nested quotes or lists, and recursion that deep overflows the call stack.

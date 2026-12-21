@@ -3,9 +3,9 @@ import { describe } from '../common/describe.ts';
 import { renderCodeSpanNode } from '../syntax/code-span.ts';
 import { renderCodeNode } from '../syntax/code.ts';
 import { FootnoteRefs, renderFootnoteReferenceNode, renderFootnoteSectionNode } from '../syntax/footnote.ts';
-import { normalizeLabel, titleAttribute, urlHtml } from '../syntax/link.ts';
+import { normalizeLabel, titleAttribute, unsafeUrl, urlHtml } from '../syntax/link.ts';
 import { listAttributes } from '../syntax/list-item.ts';
-import { renderHtmlNode } from '../syntax/raw-html.ts';
+import { htmlText, renderHtmlNode } from '../syntax/raw-html.ts';
 import { escapeHtml, spaces } from '../syntax/shared.ts';
 import { enterCell, enterRow, enterTable, exitCell, exitRow, exitTable } from '../syntax/table.ts';
 import { TASK_ITEM_CLASS, rendered, taskInput, taskCheckbox } from '../syntax/task-list.ts';
@@ -92,6 +92,7 @@ export class HtmlRenderer {
 	readonly tree: Tree;
 	readonly document: Document;
 	readonly tagFilter: boolean;
+	readonly dangerous: boolean;
 	html = '';
 	column = 0;
 	readonly notes: FootnoteRefs;
@@ -105,6 +106,7 @@ export class HtmlRenderer {
 		this.tree = document.tree;
 		this.document = document;
 		this.tagFilter = options?.tagFilter ?? false;
+		this.dangerous = options?.allowDangerousHtml === true;
 		this.names = document.tree.hNames;
 
 		// Edited definitions: pending content must resolve its references against the tree.
@@ -406,8 +408,14 @@ export class HtmlRenderer {
 		return this.tree.kind(n) === PARAGRAPH && (this.names === undefined || (this.names.get(n) ?? 'p') === 'p');
 	}
 
-	// The node holding the destination and title of a link or image, or 0 for a reference without definition.
+	// The node holding the destination and title of a link or image, or 0 without one or with an unsafe URL.
 	#target(n: number): number {
+		const target = this.#resolve(n);
+
+		return target && unsafeUrl(this.tree.value(target)) ? 0 : target;
+	}
+
+	#resolve(n: number): number {
 		const kind = this.tree.kind(n);
 
 		if (kind === LINK || kind === IMAGE) {
@@ -492,8 +500,10 @@ export class HtmlRenderer {
 				case INLINE_CODE:
 					alt += spaces(tree.value(n));
 					break;
-				case TEXT:
 				case HTML:
+					alt += this.dangerous ? tree.value(n) : htmlText(tree.value(n));
+					break;
+				case TEXT:
 				case INLINE_MATH:
 					alt += tree.value(n);
 					break;

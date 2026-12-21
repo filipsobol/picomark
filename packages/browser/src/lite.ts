@@ -6,8 +6,8 @@ export type { LiteOptions as MarkdownToHtmlOptions };
 
 /**
  * Converts Markdown to HTML, like `markdownToHtml` from the main entry, but only with syntax plugins, so it loads
- * faster and makes smaller bundles. It doesn't sanitize the HTML. Throws if the output would get far too big, or where
- * there is no DOM, such as in Web Workers.
+ * faster and makes smaller bundles. Throws if the output would get far too big, or where there is no DOM,
+ * such as in Web Workers.
  */
 export function markdownToHtml(markdown: string, options?: LiteOptions): string {
 	requireDom();

@@ -2,6 +2,7 @@ import { propertyName } from '../common/attributes.ts';
 import { unescapeMarkdown } from '../syntax/character-reference.ts';
 import { footnoteKey } from '../syntax/footnote.ts';
 import { labelOf, normalizeLabel } from '../syntax/link.ts';
+import { htmlText } from '../syntax/raw-html.ts';
 import {
 	TYPES,
 	LIST,
@@ -95,7 +96,8 @@ export function association(tree: Tree, n: number): string {
 }
 
 // The text content of `n` like mdast-util-to-string: literal values (frontmatter too) and image alts, without breaks.
-export function textContent(tree: Tree, n: number): string {
+// `comments` keeps those in raw HTML.
+export function textContent(tree: Tree, n: number, comments = true): string {
 	let text = '';
 
 	for (let node = n; node; node = tree.following(node, n, true)) {
@@ -111,7 +113,7 @@ export function textContent(tree: Tree, n: number): string {
 			kind === YAML ||
 			kind === TOML
 		) {
-			text += tree.value(node);
+			text += kind === HTML && !comments ? htmlText(tree.value(node)) : tree.value(node);
 		}
 	}
 
@@ -335,8 +337,9 @@ export function toMdastNode(tree: Tree, root: number, position: boolean): MdastN
 /**
  * Content that plugins insert with `ctx.replace`, `ctx.insertBefore`, `ctx.insertAfter`, `ctx.prepend` and `ctx.append`:
  * a plain mdast node (whose children may also be node views or strings), a node view, which is copied with its
- * positions, or a string, which becomes a `text` node. `data.hName` and `data.hProperties` render as in remark-rehype,
- * `data.hChildren` throws, and other `data` fields are dropped.
+ * positions, or a string, which becomes a `text` node. HTML in an `html` node shows as text without
+ * `allowDangerousHtml`, and in a `raw` node, it's always written as it is. `data.hName` and `data.hProperties` render
+ * as in remark-rehype, `data.hChildren` throws, and other `data` fields are dropped.
  */
 export type Content =
 	| string

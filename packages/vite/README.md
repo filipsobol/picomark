@@ -51,11 +51,9 @@ console.log(frontmatter);
 
 Imports with a query, such as `./page.md?raw`, are left to Vite.
 
-picomark doesn't sanitize HTML. Import only Markdown you trust, or [sanitize the output](https://github.com/filipsobol/picomark/blob/main/docs/security.md#sanitizing).
-
 ## Options
 
-`markdown()` takes the options of `markdownToHtml`, such as [`plugins`](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md). See [all options](https://github.com/filipsobol/picomark/blob/main/docs/options.md).
+`markdown()` takes the options of `markdownToHtml`, such as [`plugins`](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md), or [`allowDangerousHtml`](https://github.com/filipsobol/picomark/blob/main/docs/options.md#allowdangeroushtml) to keep HTML in the Markdown instead of showing it as text. See [all options](https://github.com/filipsobol/picomark/blob/main/docs/options.md).
 
 ```ts
 import { headingIds } from '@picomark/plugin-heading-ids';

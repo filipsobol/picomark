@@ -11,8 +11,8 @@ You don't need a plugin for these features, although other libraries often do:
 | Tables, strikethrough, task lists, footnotes and links from bare URLs | On by default, `gfm: false` turns them off |
 | Frontmatter (YAML and TOML) | Left out of the HTML by default. [`frontmatter()`](getting-started.md#frontmatter) returns it. |
 | Line breaks as `<br />` | `breaks: true` |
-| Raw HTML in Markdown | Kept by default, so [sanitize](security.md#sanitizing) Markdown you don't trust |
-| GitHub's filter for tags such as `<script>` | `tagFilter: true`. It isn't a sanitizer. |
+| Raw HTML in Markdown | Shows as text by default. To keep it as HTML, set [`allowDangerousHtml: true`](options.md#allowdangeroushtml). |
+| GitHub's filter for tags such as `<script>` | `tagFilter: true`, together with `allowDangerousHtml` |
 | Formatting Markdown | [`markdownToMarkdown`](getting-started.md#markdown--markdown) |
 | HTML to Markdown | [`htmlToMarkdown`](getting-started.md#html--markdown) |
 

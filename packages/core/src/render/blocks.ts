@@ -19,7 +19,7 @@ import {
 import { ROOT_BLOCK, TASK } from '../parse/block-data.ts';
 import { renderCode } from '../syntax/code.ts';
 import { isOrdered, listAttributes } from '../syntax/list-item.ts';
-import { renderHtmlBlock } from '../syntax/raw-html.ts';
+import { renderHtml } from '../syntax/raw-html.ts';
 import { renderTable } from '../syntax/table.ts';
 import { TASK_ITEM_CLASS, taskInput } from '../syntax/task-list.ts';
 import type { Block, BlockData } from '../parse/block-data.ts';
@@ -119,7 +119,7 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 						: renderCode(data.text(block), data.info(block));
 				break;
 			case HTML:
-				html += renderHtmlBlock(data.text(block), inline.tagFilter);
+				html += renderHtml(inline, data.text(block).replaceAll('\0', '\uFFFD'), true);
 				break;
 			case TABLE:
 				html = renderTable(inline, html + '<table>\n', data.text(block), data.info(block)) + '</table>\n';

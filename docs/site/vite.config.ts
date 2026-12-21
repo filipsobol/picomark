@@ -49,6 +49,7 @@ const config: UserConfig = defineConfig({
 	plugins: [
 		tailwindcss(),
 		markdown((page) => ({
+			allowDangerousHtml: true,
 			plugins: [
 				charts,
 				tables,

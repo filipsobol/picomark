@@ -135,17 +135,17 @@ async function comarkParser(options) {
 // Markdown → HTML with GFM on, for the corpus workloads. Each contender uses its fastest documented setup; the line
 // above each loader cites it.
 export const markdown = {
-	// picomark's own README: one `markdownToHtml` call, no setup.
+	// picomark's own README: one `markdownToHtml` call. Raw HTML on, as for the others.
 	async picomark() {
 		const { markdownToHtml } = await importDist('@picomark/node');
 
-		return markdownToHtml;
+		return (source) => markdownToHtml(source, RAW_HTML);
 	},
 	// The same call from the entry without document plugins.
 	async 'picomark-lite'() {
 		const { markdownToHtml } = await importDist('@picomark/node/lite');
 
-		return markdownToHtml;
+		return (source) => markdownToHtml(source, RAW_HTML);
 	},
 	// unified with @picomark/node/compat in place of remark-parse and remark-gfm, as in `unified` below.
 	async 'picomark-compat'() {
@@ -252,7 +252,7 @@ const pluginsLight = {
 	async picomark() {
 		const { markdownToHtml } = await importDist('@picomark/node');
 		// Frontmatter off, as for Sätteri and unified here.
-		const options = { frontmatter: false, plugins: [picomarkHeadingPlugin] };
+		const options = { ...RAW_HTML, frontmatter: false, plugins: [picomarkHeadingPlugin] };
 
 		return (source) => markdownToHtml(source, options);
 	},
@@ -280,7 +280,7 @@ const pluginsLight = {
 const pluginsHeavy = {
 	async picomark() {
 		const { markdownToHtml } = await importDist('@picomark/node');
-		const options = { frontmatter: false, plugins: [countingPlugin] };
+		const options = { ...RAW_HTML, frontmatter: false, plugins: [countingPlugin] };
 
 		return (source) => markdownToHtml(source, options);
 	},

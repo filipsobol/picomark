@@ -4,7 +4,7 @@ import type { Plugin } from '@picomark/node';
 export const tables: Plugin = {
 	name: 'tables',
 	table(node, ctx) {
-		ctx.insertBefore(node, { type: 'html', value: '<div class="table-scroll">' });
-		ctx.insertAfter(node, { type: 'html', value: '</div>' });
+		ctx.insertBefore(node, { type: 'raw', value: '<div class="table-scroll">' });
+		ctx.insertAfter(node, { type: 'raw', value: '</div>' });
 	},
 };

@@ -1,6 +1,7 @@
 // The HTML oracle of the `escape` fuzzer: parsed by a browser's rules (parse5), the HTML that markdownToHtml writes may
-// only hold elements and attributes from picomark's own output, or elements that the input's raw HTML has, and the
-// URLs, titles and language classes it writes must be the ones in the tree, so nothing breaks out of an attribute.
+// only hold elements and attributes from picomark's own output, or with `allowDangerousHtml`, elements that the input's
+// raw HTML has. The URLs, titles and language classes it writes must be the ones in the tree, so nothing breaks out of
+// an attribute.
 
 import { parseFragment } from 'parse5';
 import { normalizeUri } from '../../core/src/syntax/link.ts';
@@ -48,13 +49,13 @@ for (const tag of ['h1', 'h3', 'h4', 'h5', 'h6']) {
 const CLASSES = new Set(['contains-task-list', 'task-list-item', 'footnotes', 'sr-only', 'data-footnote-backref']);
 
 /** Returns what's wrong with `html`, the markdownToHtml output for the Markdown whose tree is `tree`, or undefined. */
-export function checkEscaping(html: string, tree: MdastNode): string | undefined {
+export function checkEscaping(html: string, tree: MdastNode, dangerous: boolean): string | undefined {
 	// Raw HTML may use any element, and may have links and images of its own or hide picomark's in a comment or script.
 	const raw = new Set<string>();
 	let hasRaw = false;
 
 	for (const node of walk(tree)) {
-		if (node.type !== 'html') {
+		if (!dangerous || node.type !== 'html') {
 			continue;
 		}
 
@@ -165,6 +166,9 @@ export function checkEscaping(html: string, tree: MdastNode): string | undefined
 	return problems.length ? problems.join(', ') : undefined;
 }
 
+// Browsers skip control characters and spaces before a URL, and tabs and line endings in it. picomark encodes them.
+const isUnsafe = (url: string) => /^(?:javascript|vbscript|file|data(?!:image\/(?:gif|png|jpeg|webp)[;,])):/i.test(url);
+
 // What links, images and code blocks should write, outside footnotes, as sorted lists.
 function expected(nodes: MdastNode[]) {
 	const resolve = resolver(nodes);
@@ -174,7 +178,7 @@ function expected(nodes: MdastNode[]) {
 		const reference = node.type === 'linkReference' || node.type === 'imageReference';
 		const target = reference ? resolve(node) : node;
 
-		if (!target) {
+		if (!target || isUnsafe(String(target.url ?? ''))) {
 			continue;
 		}
 
@@ -193,8 +197,9 @@ function expected(nodes: MdastNode[]) {
 }
 
 // Alt text compared without whitespace: markdownToHtml writes line endings and hard breaks in it as spaces
-// (docs/compatibility.md, image descriptions), and NUL as U+FFFD.
+// (docs/compatibility.md, image descriptions), and NUL as U+FFFD. Without `allowDangerousHtml`, it leaves out comments.
 const withoutWhitespace = (value: unknown) =>
 	String(value ?? '')
 		.replaceAll('\0', '\uFFFD')
+		.replace(/<!--(?:-?>|[^]*?(?:-->|$))/g, '')
 		.replace(/\s+/g, '');

@@ -6,7 +6,7 @@ picomark is plain TypeScript, with no native code or WebAssembly. It's still muc
 - **Few objects.** picomark stores [blocks](architecture-parser.md#how-blocks-are-stored) and [tree nodes](architecture-tree.md#the-arena) as numbers in large arrays, not as one object each. This leaves little work for the garbage collector.
 - **Plugins only pay for what they use.** With `markdownToHtml`, picomark doesn't parse the text inside blocks unless a plugin [visits or reads it](architecture-tree.md#pending-nodes). For example, a plugin that only changes headings doesn't make paragraphs slower.
 - **Fast search for plain text.** The parser skips over plain text with `indexOf` and regular expressions. They run in native code, so they're fast from the first call, unlike a loop in JavaScript.
-- **Linear time.** The time a conversion takes depends on how long the input is, not on what's in it, [even if the input is hostile](security.md#untrusted-input).
+- **Linear time.** The time a conversion takes depends on how long the input is, not on what's in it, [even if the input is hostile](security.md#hostile-input).
 - **Small entry points.** `/lite` and `/html/lite` [leave out the code for plugins](architecture-packages.md#entry-points), so they load faster and make bundles smaller.
 
 ## Getting the most out of it

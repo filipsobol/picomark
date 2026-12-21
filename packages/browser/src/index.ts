@@ -7,6 +7,7 @@ import {
 import { decodeEntity, requireDom } from './entity.ts';
 import type {
 	HastRoot,
+	MarkdownToHastOptions,
 	MarkdownToHtmlOptions,
 	MarkdownToMarkdownOptions,
 	MdastRoot,
@@ -14,11 +15,13 @@ import type {
 } from '@picomark/core';
 
 export {
+	frontmatter,
 	type Content,
 	type Context,
 	type Frontmatter,
 	type HastNode,
 	type HastRoot,
+	type MarkdownToHastOptions,
 	type MarkdownToHtmlOptions,
 	type MarkdownToMarkdownOptions,
 	type MdastNode,
@@ -30,12 +33,11 @@ export {
 	type Syntax,
 	type TreeOptions,
 	type Visitor,
-	frontmatter,
 } from '@picomark/core';
 
 /**
- * Converts Markdown to HTML, following CommonMark and, by default, GFM. It doesn't sanitize the HTML: sanitize the
- * output before showing Markdown you don't trust. Throws if the output would get far too big, or where there is no
+ * Converts Markdown to HTML, following CommonMark and, by default, GFM. Raw HTML shows as text, unless you set
+ * `allowDangerousHtml`, and unsafe links are blocked. Throws if the output would get far too big, or where there is no
  * DOM, such as in Web Workers.
  *
  * ```ts
@@ -75,11 +77,11 @@ export function markdownToMarkdown(markdown: string, options?: MarkdownToMarkdow
 }
 
 /**
- * Parses Markdown to a plain hast tree, as remark-rehype makes it with `allowDangerousHtml: true`. Raw HTML stays in
- * `raw` nodes, unsanitized. Throws if the tree would get far too big, or where there is no DOM, such as in Web
- * Workers.
+ * Parses Markdown to a plain hast tree, like remark-rehype. Unsafe links are blocked, and raw HTML becomes text. With
+ * `allowDangerousHtml`, it stays in `raw` nodes, like the `raw` nodes that plugins insert. Throws if the tree would get
+ * far too big, or where there is no DOM, such as in Web Workers.
  */
-export function markdownToHast(markdown: string, options?: TreeOptions): HastRoot {
+export function markdownToHast(markdown: string, options?: MarkdownToHastOptions): HastRoot {
 	requireDom();
 
 	return coreToHast(markdown, options, decodeEntity);

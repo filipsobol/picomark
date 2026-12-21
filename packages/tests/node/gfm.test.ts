@@ -31,7 +31,9 @@ const DIFFERENT = new Map([
 
 for (const { example, section, extension, markdown, html } of examples) {
 	test(`GFM ${example}: ${section}`, () => {
-		expect(markdownToHtml(markdown, { tagFilter: extension === 'tagfilter' })).toBe(DIFFERENT.get(example) ?? html);
+		expect(markdownToHtml(markdown, { allowDangerousHtml: true, tagFilter: extension === 'tagfilter' })).toBe(
+			DIFFERENT.get(example) ?? html,
+		);
 	});
 }
 
@@ -55,8 +57,10 @@ test('gfm: false turns off every extension', () => {
 test('the tag filter is off by default and covers raw HTML blocks and inline tags', () => {
 	const input = '<script>\nx\n</script>\n\na <title>t</title> <xmp/> <b>\n';
 
-	expect(markdownToHtml(input)).toBe(input.replace('\n\na', '\n<p>a').replace('<b>\n', '<b></p>\n'));
-	expect(markdownToHtml(input, { tagFilter: true })).toBe(
+	expect(markdownToHtml(input, { allowDangerousHtml: true })).toBe(
+		input.replace('\n\na', '\n<p>a').replace('<b>\n', '<b></p>\n'),
+	);
+	expect(markdownToHtml(input, { allowDangerousHtml: true, tagFilter: true })).toBe(
 		'&lt;script>\nx\n&lt;/script>\n<p>a &lt;title>t&lt;/title> &lt;xmp/> <b></p>\n',
 	);
 });
@@ -65,25 +69,25 @@ test('the tag filter covers its nine tags in any case and leaves other tags alon
 	const TAGS = ['title', 'textarea', 'style', 'xmp', 'iframe', 'noembed', 'noframes', 'script', 'plaintext'];
 	const filtered = TAGS.flatMap((tag) => [tag, tag.toUpperCase()]).map((tag) => `<${tag}></${tag}>`);
 
-	expect(renderBoth('a ' + filtered.join(' '), { tagFilter: true })).toBe(
+	expect(renderBoth('a ' + filtered.join(' '), { allowDangerousHtml: true, tagFilter: true })).toBe(
 		`<p>a ${filtered.join(' ').replaceAll('<', '&lt;')}</p>\n`,
 	);
 
 	const other = 'a <p> <i>b</i> <s>c</s> </p> <scripts> <titlex> <style-x>';
 
-	expect(renderBoth(other, { tagFilter: true })).toBe(`<p>${other}</p>\n`);
+	expect(renderBoth(other, { allowDangerousHtml: true, tagFilter: true })).toBe(`<p>${other}</p>\n`);
 });
 
 test('the tag filter treats `/` and the end of a block as the end of a tag name', () => {
 	expect(
 		renderBoth(
 			'<div>\n<script/src=//e.example/x.js></script>\n<iframe/src=x><textarea/x><title/x><xmp/x>\n</div>',
-			{ tagFilter: true },
+			{ allowDangerousHtml: true, tagFilter: true },
 		),
 	).toBe(
 		'<div>\n&lt;script/src=//e.example/x.js>&lt;/script>\n&lt;iframe/src=x>&lt;textarea/x>&lt;title/x>&lt;xmp/x>\n</div>\n',
 	);
-	expect(renderBoth('<div>\n<script', { tagFilter: true })).toBe('<div>\n&lt;script\n');
+	expect(renderBoth('<div>\n<script', { allowDangerousHtml: true, tagFilter: true })).toBe('<div>\n&lt;script\n');
 });
 
 test('literal autolinks drop trailing punctuation and unbalanced parentheses', () => {

@@ -35,7 +35,7 @@ export type HeadingIdsOptions = {
 const NOT_SLUG = /[^\p{Alpha}\p{M}\p{Nd}\p{Pc} -]/gu;
 // Like TanStack Markdown and Pandoc, for headings without letters or digits, such as `## 🎉`.
 const EMPTY_SLUG = 'section';
-const DEFAULT_CONTENT: Content = { type: 'html', value: '<span class="icon icon-link"></span>' };
+const DEFAULT_CONTENT: Content = { type: 'raw', value: '<span class="icon icon-link"></span>' };
 const DEFAULT_PROPERTIES = { ariaHidden: 'true', tabIndex: -1 };
 
 /**

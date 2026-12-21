@@ -1,4 +1,4 @@
-import { HTML, NEWLINE } from '../common/kinds.ts';
+import { HTML, NEWLINE, TRUSTED, holdsBlocks } from '../common/kinds.ts';
 import { escapeHtml, letter, matchEnd, skipSpace } from './shared.ts';
 import { filterTags } from './tag-filter.ts';
 import type { Blocks } from '../parse/block.ts';
@@ -141,10 +141,40 @@ export function htmlBlockStart(
 	return true;
 }
 
-export function renderHtmlBlock(text: string, tagFilter: boolean): string {
-	const raw = text.replaceAll('\0', '\uFFFD');
+// Like browsers, `<!-->` and `<!--->` are whole comments, and one that never closes takes the rest.
+const COMMENT = /<!--(?:-?>|[\s\S]*?(?:-->|$))/g;
 
-	return tagFilter ? filterTags(raw) : raw;
+// The only tag that stays HTML, before and after escaping: keep both in sync. `\s` would match characters that browsers
+// read as part of the tag name.
+export const BR: RegExp = /(<br[ \t\n\f\r]*\/?>)/i;
+
+const ESCAPED_BR = /&lt;(br[ \t\n\f\r]*\/?)&gt;/gi;
+
+// Raw HTML as text, without comments, which authors don't mean to show.
+export function htmlText(html: string): string {
+	return html.replace(COMMENT, '');
+}
+
+// Raw HTML from the document as text, except for `<br>`, or as is if it's `trusted`.
+export function renderHtml(
+	{ dangerous, tagFilter }: Pick<HtmlRenderer, 'dangerous' | 'tagFilter'>,
+	html: string,
+	block: boolean,
+	trusted: boolean = dangerous,
+): string {
+	if (trusted) {
+		return tagFilter ? filterTags(html) : html;
+	}
+
+	const text = escapeHtml(htmlText(html)).replace(ESCAPED_BR, '<$1>');
+
+	if (!block) {
+		return text;
+	}
+
+	const content = text.trim();
+
+	return content && '<p>' + content + '</p>\n';
 }
 
 export function parseRawHtml(inline: Inline, text: string, i: number): number {
@@ -157,17 +187,11 @@ export function parseRawHtml(inline: Inline, text: string, i: number): number {
 	return end;
 }
 
-export function renderRawHtml(value: string, alt: number, tagFilter: boolean): string {
-	if (alt !== 0) {
-		return escapeHtml(value);
-	}
-
-	return tagFilter ? filterTags(value) : value;
-}
-
 export function renderHtmlNode(renderer: HtmlRenderer, n: number): string {
 	const tree = renderer.tree;
-	const raw = tree.value(n);
+	const trusted = renderer.dangerous || (tree.flags(n) & TRUSTED) !== 0;
+	const block = holdsBlocks(tree.kind(tree.parent(n)));
+	const html = renderer.wrap(n, renderHtml(renderer, tree.value(n), block, trusted));
 
-	return renderer.wrap(n, renderer.tagFilter ? filterTags(raw) : raw) + (tree.flags(n) & NEWLINE ? '\n' : '');
+	return trusted && tree.flags(n) & NEWLINE ? html + '\n' : html;
 }

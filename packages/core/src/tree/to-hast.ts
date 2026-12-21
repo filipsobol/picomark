@@ -2,7 +2,8 @@
 import { ELEMENT_COST, weigh } from '../common/budget.ts';
 import { describe } from '../common/describe.ts';
 import { FootnoteIds, footnoteKey } from '../syntax/footnote.ts';
-import { normalizeLabel, normalizeUri } from '../syntax/link.ts';
+import { normalizeLabel, normalizeUri, unsafeUrl } from '../syntax/link.ts';
+import { BR, htmlText } from '../syntax/raw-html.ts';
 import { trimLines } from '../syntax/shared.ts';
 import {
 	ROOT,
@@ -41,13 +42,16 @@ import {
 	CHECKED,
 	NO_ALIGN,
 	NO_ALT,
+	TRUSTED,
 	TYPES,
 	hasChildren,
+	holdsBlocks,
 	looseList,
 	positionOf,
 } from './arena.ts';
 import { ALIGN, indexDefinitions, mdastData, own, textContent } from './mdast.ts';
 import type { Budget } from '../common/budget.ts';
+import type { LiteOptions } from '../lite.ts';
 import type { Position, Tree } from './arena.ts';
 import type { Document } from './build.ts';
 
@@ -71,15 +75,17 @@ type Result = HastNode | HastNode[] | undefined;
 // A node being converted: its next child, or 0, what the ones before it became, and whether it's a loose list.
 type Frame = { n: number; child: number; results: HastNode[]; loose: boolean };
 
+type HtmlOptions = Pick<LiteOptions, 'allowDangerousHtml'>;
+
 const LINE_ENDING = /\r?\n|\r/g;
 
-/** Like mdast-util-to-hast with `allowDangerousHtml`. */
-export function toHast(document: Document, positions: boolean): HastRoot {
+/** Like mdast-util-to-hast, but unsafe URLs are left out, and without `allowDangerousHtml`, raw HTML becomes text. */
+export function toHast(document: Document, positions: boolean, options: HtmlOptions | undefined): HastRoot {
 	if (document.stale) {
 		indexDefinitions(document);
 	}
 
-	const result = new HastBuilder(document, positions).run();
+	const result = new HastBuilder(document, positions, options).run();
 
 	document.tree.release();
 
@@ -91,13 +97,17 @@ class HastBuilder {
 	readonly #tree: Tree;
 	readonly #budget: Budget;
 	readonly #positions: boolean;
+	readonly #dangerous: boolean;
+	// Paragraphs that show raw HTML.
+	readonly #blocks = new Set<HastNode>();
 	readonly #notes = new FootnoteIds(() => this.#document.footnotes.keys(), normalizeUri);
 
-	constructor(document: Document, positions: boolean) {
+	constructor(document: Document, positions: boolean, options: HtmlOptions | undefined) {
 		this.#document = document;
 		this.#tree = document.tree;
 		this.#budget = document.tree.budget;
 		this.#positions = positions;
+		this.#dangerous = options?.allowDangerousHtml === true;
 	}
 
 	run(): HastRoot {
@@ -236,7 +246,7 @@ class HastBuilder {
 			case FOOTNOTE_REF:
 				return this.#footnoteReference(n);
 			case HTML:
-				return this.#finish(n, { type: 'raw', value: own(tree.value(n)) });
+				return this.#html(n);
 			case IMAGE:
 			case IMAGE_REF:
 			case LINK:
@@ -287,6 +297,40 @@ class HastBuilder {
 		}
 	}
 
+	#html(n: number): Result {
+		const tree = this.#tree;
+		const value = tree.value(n);
+
+		if (this.#dangerous || tree.flags(n) & TRUSTED) {
+			return this.#finish(n, { type: 'raw', value: own(value) });
+		}
+
+		const block = holdsBlocks(tree.kind(tree.parent(n)));
+		const text = htmlText(value);
+		const nodes = (block ? text.trim() : text)
+			.split(BR)
+			.map((part, i) => (i % 2 ? element('br', {}, []) : this.#text(own(part))))
+			.filter((node) => node.value !== '');
+
+		const name = mdastData(tree, n)?.hName;
+		let result = nodes;
+
+		if (block && nodes.length > 0) {
+			result = [element('p', {}, nodes)];
+			this.#blocks.add(result[0]);
+		}
+
+		result.forEach((node) => this.#patch(n, node));
+
+		// Like in the HTML, `hName` wraps the paragraph of a block instead of renaming it.
+		return typeof name === 'string' ? this.#element(n, name, {}, result) : result;
+	}
+
+	// Whether `node` is from a paragraph, and not from a block of raw HTML.
+	#paragraph(node: HastNode | undefined): boolean {
+		return node?.tagName === 'p' && !this.#blocks.has(node);
+	}
+
 	#finish(n: number, result: HastNode): HastNode {
 		return applyData(mdastData(this.#tree, n), this.#patch(n, result));
 	}
@@ -314,15 +358,15 @@ class HastBuilder {
 		return this.#patch(n, element('pre', {}, [this.#finish(n, code)]));
 	}
 
-	// A reference without a definition renders as its text.
+	// Without a definition or with an unsafe URL, renders as its text.
 	#resource(n: number, kind: number, results: HastNode[]): Result {
 		const tree = this.#tree;
 		const image = kind === IMAGE || kind === IMAGE_REF;
 		const definition =
 			kind === LINK || kind === IMAGE ? n : this.#document.definitions.get(normalizeLabel(tree.label(n)!));
-		const alt = image && !(tree.flags(n) & NO_ALT) ? own(textContent(tree, n)) : undefined;
+		const alt = image && !(tree.flags(n) & NO_ALT) ? own(textContent(tree, n, this.#dangerous)) : undefined;
 
-		if (definition === undefined) {
+		if (definition === undefined || unsafeUrl(tree.value(definition))) {
 			return image ? this.#text(alt ?? '') : results;
 		}
 
@@ -419,7 +463,7 @@ class HastBuilder {
 		const children: HastNode[] = [];
 
 		if (state) {
-			if (results[0]?.tagName !== 'p') {
+			if (!this.#paragraph(results[0])) {
 				results.unshift(element('p', {}, []));
 				this.#budget.spend(ELEMENT_COST);
 			}
@@ -440,11 +484,11 @@ class HastBuilder {
 		for (let i = 0; i < results.length; i++) {
 			const child = results[i];
 
-			if (loose || i !== 0 || child.tagName !== 'p') {
+			if (loose || i !== 0 || !this.#paragraph(child)) {
 				children.push(this.#text('\n'));
 			}
 
-			if (child.tagName === 'p' && !loose) {
+			if (this.#paragraph(child) && !loose) {
 				for (const item of child.children!) {
 					children.push(item);
 				}
@@ -455,7 +499,7 @@ class HastBuilder {
 
 		const tail = results[results.length - 1];
 
-		if (tail && (loose || tail.tagName !== 'p')) {
+		if (tail && (loose || !this.#paragraph(tail))) {
 			children.push(this.#text('\n'));
 		}
 
@@ -553,7 +597,7 @@ class HastBuilder {
 		const tail = content[content.length - 1];
 		let target = content;
 
-		if (tail?.tagName === 'p') {
+		if (this.#paragraph(tail)) {
 			target = tail.children!;
 
 			const last = target[target.length - 1];

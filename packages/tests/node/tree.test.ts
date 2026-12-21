@@ -66,7 +66,7 @@ const keyOrder = (tree: unknown) =>
 
 test('markdownToMdast and markdownToHast match remark on fixtures and spec examples, positions included', () => {
 	// remark without remark-frontmatter, which isn't a dev dependency.
-	const options = { frontmatter: false };
+	const options = { allowDangerousHtml: true, frontmatter: false };
 
 	for (const { name, markdown } of inputs) {
 		const mdast = parser.parse(markdown);
@@ -177,9 +177,10 @@ test('markdownToMdast can leave out positions and GFM', () => {
 test('the plugin path renders the same HTML as the direct path', () => {
 	for (const { name, markdown } of inputs) {
 		expect(markdownToHtml(markdown, { plugins: [noop] }), name).toBe(markdownToHtml(markdown));
-		expect(markdownToHtml(markdown, { gfm: false, tagFilter: true, plugins: [noop] }), name).toBe(
-			markdownToHtml(markdown, { gfm: false, tagFilter: true }),
-		);
+		expect(
+			markdownToHtml(markdown, { allowDangerousHtml: true, gfm: false, tagFilter: true, plugins: [noop] }),
+			name,
+		).toBe(markdownToHtml(markdown, { allowDangerousHtml: true, gfm: false, tagFilter: true }));
 	}
 });
 
@@ -397,8 +398,8 @@ test.each<[string, Type, string, string]>([
 	['a link', 'link', '[a](u)', '<p><a href="u">XaY</a></p>\n'],
 ])('ctx.prepend and ctx.append add to %s', (_, type, markdown, html) => {
 	const plugin = edit(type, (node, ctx) => {
-		ctx.append(node, { type: 'html', value: 'Y' });
-		ctx.prepend(node, { type: 'html', value: 'X' });
+		ctx.append(node, { type: 'raw', value: 'Y' });
+		ctx.prepend(node, { type: 'raw', value: 'X' });
 	});
 
 	expect(markdownToHtml(markdown, { plugins: [plugin] })).toBe(html);
@@ -1309,9 +1310,12 @@ test('plugin edits render in markdownToHtml and markdownToHast as remark-rehype 
 		const plugins = [plugin];
 		const hast = toRemarkHast.runSync((mdast ?? markdownToMdast(markdown, { plugins, position: false })) as never);
 
-		expect(plain(markdownToHast(markdown, { plugins, position: false })), name).toStrictEqual(plain(hast));
+		expect(
+			plain(markdownToHast(markdown, { allowDangerousHtml: true, plugins, position: false })),
+			name,
+		).toStrictEqual(plain(hast));
 
-		const html = markdownToHtml(markdown, { plugins }).replaceAll(' />', '>').trimEnd();
+		const html = markdownToHtml(markdown, { allowDangerousHtml: true, plugins }).replaceAll(' />', '>').trimEnd();
 
 		if (TO_HTML_DIFFERENCES.has(name)) {
 			expect(html, name + ': listed in TO_HTML_DIFFERENCES').not.toBe(stringify.stringify(hast as never));
@@ -1496,9 +1500,10 @@ test.each<[Type, string, unknown, string, string]>([
 	'ctx.set on %s sets %s to %j in markdownToHtml, markdownToHast and markdownToMdast',
 	(type, field, value, markdown, html) => {
 		const plugins = [set(type, field, value)];
+		const options = { allowDangerousHtml: true, plugins };
 
-		expect(markdownToHtml(markdown, { plugins }).replaceAll(' />', '>').trimEnd()).toBe(html);
-		expect(stringify.stringify(markdownToHast(markdown, { plugins }) as never)).toBe(html);
+		expect(markdownToHtml(markdown, options).replaceAll(' />', '>').trimEnd()).toBe(html);
+		expect(stringify.stringify(markdownToHast(markdown, options) as never)).toBe(html);
 		expect(
 			stringify.stringify(toRemarkHast.runSync(markdownToMdast(markdown, { plugins }) as never) as never),
 		).toBe(html);
@@ -1909,9 +1914,9 @@ test.each([
 	],
 	['the rule of three', '*a***b*', '<p><em>a</em>*<em>b</em></p>\n'],
 ])('markdownToHtml differs from remark on %s', (_, markdown, html) => {
-	expect(markdownToHtml(markdown)).toBe(html);
+	expect(markdownToHtml(markdown, { allowDangerousHtml: true })).toBe(html);
 
 	const remark = stringify.stringify(toRemarkHast.runSync(parser.parse(markdown)) as never);
 
-	expect(stringify.stringify(markdownToHast(markdown) as never)).not.toBe(remark);
+	expect(stringify.stringify(markdownToHast(markdown, { allowDangerousHtml: true }) as never)).not.toBe(remark);
 });

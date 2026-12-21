@@ -673,7 +673,9 @@ test('markdownToMarkdown keeps a paragraph that starts with HTML out of an HTML 
 	// A line of only an inline tag starts an HTML block, so it gets an encoded space.
 	expect(markdownToMarkdown('<b>&#10;&lt;img src=x&gt;')).toBe('&#x20;<b>\n\\<img src=x>\n');
 	expect(markdownToMarkdown('<a id="x"></a>\n<a id="y"></a>')).toBe('<a id="x"></a>\n<a id="y"></a>\n');
-	expect(markdownToHtml(markdownToMarkdown('<b>&#10;&lt;img src=x&gt;'))).toBe('<p> <b>\n&lt;img src=x&gt;</p>\n');
+	expect(markdownToHtml(markdownToMarkdown('<b>&#10;&lt;img src=x&gt;'), { allowDangerousHtml: true })).toBe(
+		'<p> <b>\n&lt;img src=x&gt;</p>\n',
+	);
 });
 
 test('markdownToMarkdown encodes the start of a line only before HTML that the parser reads as an HTML block', () => {
@@ -1343,7 +1345,7 @@ test('markdownToMarkdown leaves out blank HTML and empty paragraphs from plugins
 		const written = markdownToMarkdown('p', { ...options, plugins: [replaceWith(node)] });
 
 		expect(written).toBe(output);
-		expect(markdownToHtml(written)).toBe(rendered);
+		expect(markdownToHtml(written, { allowDangerousHtml: true })).toBe(rendered);
 	}
 });
 
@@ -1509,7 +1511,7 @@ test('markdownToMarkdown encodes the start of a paragraph before plugin HTML tha
 		const output = markdownToMarkdown('p', { plugins: [replaceWith(paragraph)] });
 
 		expect(output).toBe(`${start}\`${IMG}\`\n`);
-		expect(markdownToHtml(output)).not.toContain('<img');
+		expect(markdownToHtml(output, { allowDangerousHtml: true })).not.toContain('<img');
 	}
 });
 
@@ -1519,7 +1521,7 @@ test('markdownToMarkdown keeps the text in attributes of inline HTML that a plug
 	for (const markdown of ["> <b c='\n===\n<img src=x>'>y", "<b c='\n    > <script>'>"]) {
 		const output = markdownToMarkdown(markdown, { plugins: [unwrap] });
 
-		expect(markdownToHtml(output), markdown).toMatch(/<p> ?<b c='[^']*'>/);
+		expect(markdownToHtml(output, { allowDangerousHtml: true }), markdown).toMatch(/<p> ?<b c='[^']*'>/);
 	}
 });
 

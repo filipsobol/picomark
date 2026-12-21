@@ -17,16 +17,17 @@ This is a maintainer-run open-source project; reports are triaged on a best-effo
 
 ## Scope
 
-picomark is designed with linear-time algorithms, non-recursive Markdown traversal, and output/depth/plugin budgets, but we still recommend defense in depth when processing untrusted input. See [docs/security.md](docs/security.md#untrusted-input).
+picomark is designed with linear-time algorithms, non-recursive Markdown traversal, and output/depth/plugin budgets, but we still recommend defense in depth when processing untrusted input. See [docs/security.md](docs/security.md#limiting-resources).
 
 **In scope:**
 - Quadratic or worse time on any Markdown or HTML input.
 - Unbounded memory or output amplification bypassing picomark's limits.
 - Stack overflows on deeply nested Markdown or HTML input.
 - `markdownToMarkdown()` / `htmlToMarkdown()` turning plain text into links, images, or raw HTML when picomark or another CommonMark and GFM parser with the same extensions reads the output.
+- XSS from Markdown input with the default options.
 - Security bugs (such as escaping issues, quadratic behavior, or DOM clobbering) in first-party `@picomark/plugin-*` packages.
 
 **Out of scope:**
-- Harmful or broken third-party or custom plugins. Plugins are trusted code.
+- Harmful or broken third-party or custom plugins. picomark doesn't check the HTML and attributes that plugins add.
 - Output that only goes wrong in parsers that don't follow CommonMark and GFM, or that lack an extension the Markdown uses, such as footnotes.
-- XSS from raw HTML or `javascript:` URLs in Markdown input. picomark passes raw HTML through, as the CommonMark spec allows. Always sanitize HTML rendered from untrusted sources, for example with DOMPurify. See [docs/security.md](docs/security.md#sanitizing).
+- XSS from raw HTML in Markdown input with `allowDangerousHtml: true`, or from `raw` nodes that a custom plugin inserts. Sanitize that HTML, for example with DOMPurify. See [docs/security.md](docs/security.md#sanitizing).

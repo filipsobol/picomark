@@ -48,7 +48,7 @@ It takes a name, not HTML, and drops everything except letters and digits. Whate
 
 ## Showing the HTML
 
-`markdownToHtml` returns a plain string that isn't sanitized, so the browser refuses it as well. Sanitize it, and let the sanitizer return a trusted value. With [DOMPurify](https://github.com/cure53/DOMPurify):
+`markdownToHtml` returns a plain string, so the browser refuses it as well. Pass it through a sanitizer that returns a trusted value. With [DOMPurify](https://github.com/cure53/DOMPurify):
 
 ```ts
 import { markdownToHtml } from '@picomark/browser';

@@ -11,9 +11,9 @@ const GFM_AUTOLINKS = new Set([602, 606, 608, 611, 612]);
 
 for (const { example, section, markdown, html } of examples) {
 	test(`${example}: ${section}`, () => {
-		expect(markdownToHtml(markdown, { gfm: false, frontmatter: false })).toBe(html);
+		expect(markdownToHtml(markdown, { allowDangerousHtml: true, gfm: false, frontmatter: false })).toBe(html);
 
-		const gfm = expect(markdownToHtml(markdown, { frontmatter: false }), 'with GFM');
+		const gfm = expect(markdownToHtml(markdown, { allowDangerousHtml: true, frontmatter: false }), 'with GFM');
 
 		if (GFM_AUTOLINKS.has(example)) {
 			gfm.not.toBe(html);

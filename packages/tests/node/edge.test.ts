@@ -9,23 +9,30 @@ test('an interrupting list item can start with indented code', () => {
 });
 
 test("a standalone inline tag lazily continues a quoted paragraph, as the spec's laziness rule says", () => {
-	expect(renderBoth('> a\n<x>\n')).toBe('<blockquote>\n<p>a\n<x></p>\n</blockquote>\n');
-	expect(renderBoth('- a\n<span>')).toBe('<ul>\n<li>a\n<span></li>\n</ul>\n');
-	expect(markdownToHtml('> a\n> <x>')).toBe('<blockquote>\n<p>a\n<x></p>\n</blockquote>\n');
+	expect(renderBoth('> a\n<x>\n', { allowDangerousHtml: true })).toBe('<blockquote>\n<p>a\n<x></p>\n</blockquote>\n');
+	expect(renderBoth('- a\n<span>', { allowDangerousHtml: true })).toBe('<ul>\n<li>a\n<span></li>\n</ul>\n');
+	expect(markdownToHtml('> a\n> <x>', { allowDangerousHtml: true })).toBe(
+		'<blockquote>\n<p>a\n<x></p>\n</blockquote>\n',
+	);
 	// Other HTML block types still interrupt, and a new container starts fresh.
-	expect(markdownToHtml('> a\n<div>\n')).toBe('<blockquote>\n<p>a</p>\n</blockquote>\n<div>\n');
-	expect(markdownToHtml('> a\n- <x>\n')).toBe(
+	expect(markdownToHtml('> a\n<div>\n', { allowDangerousHtml: true })).toBe(
+		'<blockquote>\n<p>a</p>\n</blockquote>\n<div>\n',
+	);
+	expect(markdownToHtml('> a\n- <x>\n', { allowDangerousHtml: true })).toBe(
 		'<blockquote>\n<p>a</p>\n</blockquote>\n<ul>\n<li>\n<x>\n</li>\n</ul>\n',
 	);
 });
 
 test('a list goes on after an inline tag that lazily continues its item, like commonmark.js, markdown-it and remark', () => {
 	// GitHub ends the list instead, and its HTML block takes in the next item.
-	expect(renderBoth('- a\n<b>\n- c')).toBe('<ul>\n<li>a\n<b></li>\n<li>c</li>\n</ul>\n');
+	expect(renderBoth('- a\n<b>\n- c', { allowDangerousHtml: true })).toBe(
+		'<ul>\n<li>a\n<b></li>\n<li>c</li>\n</ul>\n',
+	);
 });
 
 test('only whole names of block tags start HTML blocks that can interrupt a paragraph', () => {
-	const starts = (tag: string) => markdownToHtml('a\n' + tag) === '<p>a</p>\n' + tag + '\n';
+	const starts = (tag: string) =>
+		markdownToHtml('a\n' + tag, { allowDangerousHtml: true }) === '<p>a</p>\n' + tag + '\n';
 
 	for (const tag of ['<p>', '</UL', '<Address x', '<track/>', '<h1>', '<h6>', '<PRE>', '<textarea']) {
 		expect(starts(tag), tag).toBe(true);
@@ -54,9 +61,9 @@ test('whitespace-only lines in a fence keep what deep containers leave of them',
 });
 
 test('CRLF, CR and NUL work in prose, destinations, code and raw HTML', () => {
-	expect(markdownToHtml('a\0b\r\n\r[link](<a\0b>)\r\n\r\n`x\0y`\r\r<div>\0</div>')).toBe(
-		'<p>a�b</p>\n<p><a href="a%EF%BF%BDb">link</a></p>\n<p><code>x�y</code></p>\n<div>�</div>\n',
-	);
+	expect(
+		markdownToHtml('a\0b\r\n\r[link](<a\0b>)\r\n\r\n`x\0y`\r\r<div>\0</div>', { allowDangerousHtml: true }),
+	).toBe('<p>a�b</p>\n<p><a href="a%EF%BF%BDb">link</a></p>\n<p><code>x�y</code></p>\n<div>�</div>\n');
 });
 
 test('a leading byte order mark is skipped, like remark', () => {
@@ -166,7 +173,9 @@ test('a title in parentheses holds `(` only after a backslash', () => {
 });
 
 test('self-closing raw text tags start an HTML block', () => {
-	expect(renderBoth('<pre/>\n*a*\n\n<script/>\n*b*\n')).toBe('<pre/>\n*a*\n<script/>\n*b*\n');
+	expect(renderBoth('<pre/>\n*a*\n\n<script/>\n*b*\n', { allowDangerousHtml: true })).toBe(
+		'<pre/>\n*a*\n<script/>\n*b*\n',
+	);
 });
 
 test('deeply nested brackets and large emphasis runs render without recursion', () => {
@@ -208,7 +217,7 @@ test("an autolink doesn't prevent a surrounding link or image, as in the spec an
 test('form feed in an unquoted attribute does not prevent a raw HTML block', () => {
 	const input = '<x a=b\f>\n*text*\n';
 
-	expect(markdownToHtml(input)).toBe(input);
+	expect(markdownToHtml(input, { allowDangerousHtml: true })).toBe(input);
 });
 
 test('blank runs keep list boundaries and preserve code and raw HTML', () => {
@@ -216,7 +225,7 @@ test('blank runs keep list boundaries and preserve code and raw HTML', () => {
 		'<ul>\n<li>\n<ul>\n<li>x</li>\n</ul>\n</li>\n</ul>\n<p>end</p>\n',
 	);
 	expect(markdownToHtml('- ```\n\n \t\n  ```\n')).toBe('<ul>\n<li>\n<pre><code>\n  \n</code></pre>\n</li>\n</ul>\n');
-	expect(markdownToHtml('<!-- a\n\n \t\n-->\n')).toBe('<!-- a\n\n \t\n-->\n');
+	expect(markdownToHtml('<!-- a\n\n \t\n-->\n', { allowDangerousHtml: true })).toBe('<!-- a\n\n \t\n-->\n');
 });
 
 test('trees have LF line endings, also in titles, labels, code, HTML and frontmatter', () => {
@@ -345,7 +354,7 @@ test.each([
 	['_a_\tb', '<p><em>a</em>\tb</p>\n'],
 	['*\fa*', '<p>*\fa*</p>\n'],
 ])('markdownToHtml renders %j', (markdown, html) => {
-	expect(renderBoth(markdown)).toBe(html);
+	expect(renderBoth(markdown, { allowDangerousHtml: true })).toBe(html);
 });
 
 test('breaks option turns soft line breaks into hard breaks across all outputs', () => {

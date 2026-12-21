@@ -8,13 +8,45 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ### Breaking changes
 
+#### Safe by default
+
+Many Markdown libraries keep raw HTML and links such as `javascript:` in their output, and leave it to you to sanitize it. picomark did the same, and its docs asked you to sanitize the output if you don't trust the Markdown. We think a safe default is better, so you now opt in to raw HTML when you need it.
+
+The new default applies to `markdownToHtml`, `markdownToHast`, `/lite` and `@picomark/vite`. `markdownToMdast`, `markdownToMarkdown` and `/compat` keep raw HTML and links as before.
+
+1. **Raw HTML now shows as text.** HTML comments are removed from the output. `<br>` stays HTML, as it's the only way to break a line in a table cell. To keep all HTML and comments, as before, set [`allowDangerousHtml`](https://picomark.dev/docs/options#allowdangeroushtml). Use it for Markdown you trust, or together with a sanitizer:
+
+    ```ts
+    markdownToHtml('Press <kbd>Esc</kbd>');
+    // '<p>Press &lt;kbd&gt;Esc&lt;/kbd&gt;</p>\n'
+
+    markdownToHtml('Press <kbd>Esc</kbd>', { allowDangerousHtml: true });
+    // '<p>Press <kbd>Esc</kbd></p>\n'
+    ```
+
+2. **Unsafe links now become text.** For example, `[click me](javascript:…)` becomes `click me`. The same goes for `vbscript:`, `file:` and `data:` URLs, and images with such URLs become their description. PNG, JPEG, GIF and WebP images in `data:` URLs stay. If you need one of the other URLs, write the link or image as HTML and set `allowDangerousHtml`.
+
+3. **Plugins now insert HTML with `raw` nodes.** If you wrote a plugin that adds HTML, or pass HTML to `autolink.content` of `headingIds`, change the node type from `html` to `raw`. Otherwise, the HTML shows as text:
+
+    ```ts
+    // Before
+    ctx.append(node, { type: 'html', value: '<svg>…</svg>' });
+
+    // Now
+    ctx.append(node, { type: 'raw', value: '<svg>…</svg>' });
+    ```
+
+    picomark doesn't escape `raw` nodes, so [escape any text from the document](https://picomark.dev/docs/plugin-api#raw-html) that you put in them. If you use picomark's own plugins, update them together with picomark.
+
+#### Table of contents
+
 - `@picomark/plugin-toc` no longer adds the list under headings such as `## Contents` by default. Add a `<!-- toc -->` comment where you want it instead. To keep adding it under a heading, set the [`heading` option](https://github.com/filipsobol/picomark/tree/main/packages/plugin-toc#using-a-heading-instead).
 - `@picomark/plugin-toc` no longer replaces the whole section under that heading. It replaces only a list directly under it and keeps everything else.
 
 ### Other changes
 
 - New package `@picomark/vite`: a Vite plugin that imports Markdown files as HTML and frontmatter, and can export what plugins find in them, such as a table of contents.
-- `@picomark/node` and `@picomark/browser` export two more types: `Syntax`, for the plugins in the `syntax` option, and `NodeType`, for node names such as `'heading'`.
+- `@picomark/node` and `@picomark/browser` export three more types: `Syntax`, for the plugins in the `syntax` option, `NodeType`, for node names such as `'heading'`, and `MarkdownToHastOptions`, for the options of `markdownToHast`.
 - `@picomark/plugin-toc` with the `heading` option is faster for documents with many matching headings inside quotes or lists.
 - URLs in square brackets, such as `[see https://example.com]`, now become links, as in unified. Before, only email addresses did. The text of links and images stays the same.
 

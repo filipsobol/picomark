@@ -113,18 +113,45 @@ markdownToHtml('# Hello', {
 // '<h1 id="hello">Hello</h1>\n'
 ```
 
+### `allowDangerousHtml`
+
+```ts
+allowDangerousHtml?: boolean; // Default: false
+```
+
+Keeps raw HTML and comments as they are in the Markdown. Turn it on only for Markdown you trust, or [sanitize the output](security.md#sanitizing).
+
+By default, [raw HTML shows as text](security.md#raw-html-and-links).
+
+Works in `markdownToHtml` and `markdownToHast`.
+
+```ts
+const markdown = 'Press <kbd>Esc</kbd>';
+
+markdownToHtml(markdown);
+// '<p>Press &lt;kbd&gt;Esc&lt;/kbd&gt;</p>\n'
+
+markdownToHtml(markdown, { allowDangerousHtml: true });
+// '<p>Press <kbd>Esc</kbd></p>\n'
+```
+
 ### `tagFilter`
 
 ```ts
 tagFilter?: boolean; // Default: false
 ```
 
-Escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags, so they show up as text instead of running or changing the page. It isn't a sanitizer: [sanitize the output](security.md#sanitizing) if you don't trust the Markdown.
+Escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags, so they show up as text instead of running or changing the page. It isn't a [sanitizer](security.md#sanitizing).
+
+It only matters together with [`allowDangerousHtml`](#allowdangeroushtml), or for HTML that plugins add. Without it, all other raw HTML already shows as text.
 
 Works in `markdownToHtml`.
 
 ```ts
-markdownToHtml('<script>alert(1)</script>', { tagFilter: true });
+markdownToHtml('<script>alert(1)</script>', {
+	allowDangerousHtml: true,
+	tagFilter: true
+});
 // '&lt;script>alert(1)&lt;/script>\n'
 ```
 

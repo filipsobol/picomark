@@ -12,8 +12,8 @@ import {
 	ROOT,
 	TEXT,
 	attentionKind,
-	containerKind,
 	hasChildren,
+	holdsBlocks,
 	moveChildren,
 } from '../tree/arena.ts';
 import { collapseWhitespace } from './text.ts';
@@ -77,19 +77,12 @@ export function collapseText(tree: Tree, root: number): void {
 
 		// Most values have nothing to collapse.
 		if (
-			(kind === TEXT || kind === INLINE_CODE || (kind === CODE && !flowParent(tree, n))) &&
+			(kind === TEXT || kind === INLINE_CODE || (kind === CODE && !holdsBlocks(tree.kind(tree.parent(n))))) &&
 			UNCOLLAPSED.test(tree.value(n))
 		) {
 			tree.setValue(n, collapseWhitespace(tree.value(n), false));
 		}
 	}
-}
-
-// Whether `n` is in the root or a container, where code is written as a block.
-function flowParent(tree: Tree, n: number): boolean {
-	const kind = tree.kind(tree.parent(n));
-
-	return kind === ROOT || containerKind(kind);
 }
 
 function setText(tree: Tree, n: number, value: string): void {

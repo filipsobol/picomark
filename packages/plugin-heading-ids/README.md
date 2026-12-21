@@ -92,7 +92,7 @@ markdownToHtml('## Usage', {
 | Option | Default | Description |
 | --- | --- | --- |
 | `behavior` | `'prepend'` | Where the link goes: first in the heading (`'prepend'`), last (`'append'`) or around its content (`'wrap'`). |
-| `content` | an empty `<span class="icon icon-link">` | Content of a prepended or appended link: a string, or mdast nodes such as `{ type: 'html', value: '<svg>…</svg>' }`. |
+| `content` | an empty `<span class="icon icon-link">` | Content of a prepended or appended link: a string, or mdast nodes such as `{ type: 'raw', value: '<svg>…</svg>' }`. HTML in an `html` node [shows as text](https://github.com/filipsobol/picomark/blob/main/docs/plugin-api.md#raw-html). |
 | `properties` | `{ ariaHidden: 'true', tabIndex: -1 }` for `'prepend'` and `'append'`, none for `'wrap'` | HTML attributes of the link. Both HTML names (`aria-hidden`) and hast names (`ariaHidden`) work. |
 
 Use `autolink` only when you output HTML. `markdownToMarkdown` leaves out IDs but writes the links, so with `behavior: 'wrap'`, `# Usage` becomes `# [Usage](#usage)`.

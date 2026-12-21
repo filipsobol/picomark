@@ -7,6 +7,7 @@ import {
 import { decodeEntity } from './entity.ts';
 import type {
 	HastRoot,
+	MarkdownToHastOptions,
 	MarkdownToHtmlOptions,
 	MarkdownToMarkdownOptions,
 	MdastRoot,
@@ -19,6 +20,7 @@ export {
 	type Frontmatter,
 	type HastNode,
 	type HastRoot,
+	type MarkdownToHastOptions,
 	type MarkdownToHtmlOptions,
 	type MarkdownToMarkdownOptions,
 	type MdastNode,
@@ -34,8 +36,8 @@ export {
 } from '@picomark/core';
 
 /**
- * Converts Markdown to HTML, following CommonMark and, by default, GFM. It doesn't sanitize the HTML: sanitize the
- * output before showing Markdown you don't trust. Throws if the output would get far too big.
+ * Converts Markdown to HTML, following CommonMark and, by default, GFM. Raw HTML shows as text, unless you set
+ * `allowDangerousHtml`, and unsafe links are blocked. Throws if the output would get far too big.
  *
  * ```ts
  * markdownToHtml('# **Hello** world!'); // '<h1><strong>Hello</strong> world!</h1>\n'
@@ -66,9 +68,10 @@ export function markdownToMarkdown(markdown: string, options?: MarkdownToMarkdow
 }
 
 /**
- * Parses Markdown to a plain hast tree, as remark-rehype makes it with `allowDangerousHtml: true`. Raw HTML stays in
- * `raw` nodes, unsanitized. Throws if the tree would get far too big.
+ * Parses Markdown to a plain hast tree, like remark-rehype. Unsafe links are blocked, and raw HTML becomes text. With
+ * `allowDangerousHtml`, it stays in `raw` nodes, like the `raw` nodes that plugins insert. Throws if the tree would get
+ * far too big.
  */
-export function markdownToHast(markdown: string, options?: TreeOptions): HastRoot {
+export function markdownToHast(markdown: string, options?: MarkdownToHastOptions): HastRoot {
 	return coreToHast(markdown, options, decodeEntity);
 }

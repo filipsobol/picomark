@@ -46,6 +46,8 @@ test.each<[string, string, string, string]>([
 	['[a](u)', 'href="u"', 'href="javascript:x"', 'links'],
 	['[a](u "t\\"x")', 't&quot;x', 't"x', 'attribute a x"'],
 	['\\<img src=x onerror=y>', '&lt;', '<', 'attribute img onerror'],
+	['a <b>', '&lt;b&gt;', '<b>', 'element b'],
+	['[a](javascript:x)', 'a', '<a href="javascript:x">a</a>', 'links'],
 	['![a](i)', 'src="i"', 'src="j"', 'images'],
 	['![a](i)', 'alt="a"', 'alt="a" onerror="y"', 'attribute img onerror'],
 	['```\nx\n```', '<code>', '<code class="language-x">', 'classes'],
@@ -56,9 +58,9 @@ test.each<[string, string, string, string]>([
 	const html = markdownToHtml(markdown);
 	const tree = markdownToMdast(markdown);
 
-	expect(checkEscaping(html, tree)).toBeUndefined();
+	expect(checkEscaping(html, tree, false)).toBeUndefined();
 	expect(html).toContain(from);
-	expect(checkEscaping(html.replace(from, to), tree)).toContain(problem);
+	expect(checkEscaping(html.replace(from, to), tree, false)).toContain(problem);
 });
 
 test('repeatsIds() reports a repeated footnote id', () => {
