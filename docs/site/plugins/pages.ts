@@ -48,6 +48,12 @@ export function pages(): Plugin {
 				.filter(([name]) => !name.endsWith('.html'))
 				.forEach(([fileName, source]) => this.emitFile({ type: 'asset', fileName, source }));
 		},
+		// The pages are rendered on the server, so Vite doesn't know that the browser shows these files.
+		hotUpdate({ modules, server }) {
+			if (this.environment.name === 'ssr' && modules.length > 0) {
+				server.ws.send({ type: 'full-reload' });
+			}
+		},
 		configureServer(server) {
 			return () => {
 				server.middlewares.use(async (request, response, next) => {

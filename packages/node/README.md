@@ -4,7 +4,7 @@
 
 # @picomark/node
 
-A fast Markdown processor for servers, build tools and scripts. Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown.
+`@picomark/node` is a fast Markdown processor for servers, build tools and scripts. Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown.
 
 ```sh
 npm install @picomark/node

@@ -1,9 +1,9 @@
 import { readdirSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { markdownToMarkdown } from '@picomark/node';
 import chart from '../../public/benchmarks/static-build-node.svg?raw';
 import { siteLinks } from '../plugins/links.ts';
 import { article } from './article.ts';
-import * as example from './example.md';
 import { HEADERS } from './headers.ts';
 import landing from './landing.html?raw';
 import { SITE, layout } from './layout.ts';
@@ -12,16 +12,25 @@ import notFound from './not-found.html?raw';
 import playground from './playground/playground.html?raw';
 import { fill } from './template.ts';
 import type { Files } from '../plugins/pages.ts';
-import type { MarkdownModule } from '@picomark/vite';
+import type { MarkdownPage } from './article.ts';
+import type { Link, Page } from './navigation.ts';
 
 const DESCRIPTION =
 	'A fast Markdown processor for JavaScript. Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown.';
 
-const rendered = import.meta.glob<MarkdownModule>('../../*.md', { eager: true });
-const sources = import.meta.glob<string>('../../*.md', { eager: true, query: '?raw', import: 'default' });
+const rendered = import.meta.glob<MarkdownPage>(['../../*.md', '../../../packages/{plugin-*,vite}/README.md'], {
+	eager: true,
+});
+const sources = import.meta.glob<string>(['../../*.md', '../../../packages/{plugin-*,vite}/README.md'], {
+	eager: true,
+	query: '?raw',
+	import: 'default',
+});
 
-const docs = NAVIGATION.flatMap(({ pages }) => pages);
-const unlisted = Object.keys(rendered).filter((file) => !docs.some(({ slug }) => file === `../../${slug}.md`));
+const isPage = (page: Page | Link): page is Page => !('link' in page);
+const docs = NAVIGATION.flatMap(({ pages }) => pages.filter(isPage));
+const fileNames = new Map(Object.keys(rendered).map((file) => [basename(file.replace('/README.md', ''), '.md'), file]));
+const unlisted = [...fileNames].filter(([name]) => !docs.some(({ slug }) => slug === name)).map(([, file]) => file);
 
 if (unlisted.length > 0) {
 	throw new Error(`Add these files to src/navigation.ts: ${unlisted.join(', ')}`);
@@ -43,7 +52,7 @@ export const files: Files = {
 		title: 'picomark: a fast Markdown processor for JavaScript',
 		description: DESCRIPTION,
 		path: '/',
-		main: fill(landing, { example: example.html, chart }),
+		main: fill(landing, { chart }),
 	}),
 	'playground.html': layout({
 		title: 'Playground | picomark',
@@ -59,13 +68,17 @@ export const files: Files = {
 		main: notFound,
 	}),
 	...Object.fromEntries(
-		docs.flatMap((page) => [
-			[`docs/${page.slug}.html`, article(page, rendered[`../../${page.slug}.md`])],
-			[
-				`docs/${page.slug}.md`,
-				markdownToMarkdown(sources[`../../${page.slug}.md`], { bullet: '-', plugins: [siteLinks('.md')] }),
-			],
-		]),
+		docs.flatMap((page) => {
+			const file = fileNames.get(page.slug)!;
+
+			return [
+				[`docs/${page.slug}.html`, article(page, join('docs/site/src', file), rendered[file])],
+				[
+					`docs/${page.slug}.md`,
+					markdownToMarkdown(sources[file], { bullet: '-', plugins: [siteLinks('.md')] }),
+				],
+			];
+		}),
 	),
 	'sitemap.xml': `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -78,7 +91,10 @@ ${['/', '/playground', ...docs.map(({ slug }) => `/docs/${slug}`)].map((path) =>
 
 ${NAVIGATION.map(
 	({ title, pages }) =>
-		`## ${title}\n\n${pages.map((page) => `- [${page.title}](${SITE}/docs/${page.slug}.md): ${page.description}`).join('\n')}`,
+		`## ${title}\n\n${pages
+			.filter(isPage)
+			.map((page) => `- [${page.title}](${SITE}/docs/${page.slug}.md): ${page.description}`)
+			.join('\n')}`,
 ).join('\n\n')}
 `,
 	_headers: `/*

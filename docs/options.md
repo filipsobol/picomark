@@ -1,40 +1,301 @@
 # Options
 
-Pass options as the second argument: `markdownToHtml(markdown, { gfm: false })`.
+All functions that convert Markdown or HTML, such as `markdownToHtml` and `htmlToMarkdown`, take an object with options as their second argument:
 
-| Option | Default | What it does | Works in |
-| --- | --- | --- | --- |
-| `gfm` | `true` | GitHub Flavored Markdown: tables, task lists, strikethrough, literal autolinks (bare URLs and `www.`) and footnotes | `markdownToHtml`, `markdownToMarkdown`, `markdownToMdast`, `markdownToHast` |
-| `frontmatter` | `true` | Recognizes YAML (`---`) and TOML (`+++`) frontmatter. `markdownToHtml` leaves it out of the HTML. | `markdownToHtml`, `markdownToMarkdown`, `markdownToMdast`, `markdownToHast` |
-| `breaks` | `false` | Turns soft line breaks in text into `<br />` | `markdownToHtml`, `markdownToMarkdown`, `markdownToMdast`, `markdownToHast` |
-| `plugins` | none | [Document plugins](plugins.md) to run, in order | Everything except `lite`, `html/lite` and `frontmatter()` |
-| `syntax` | none | Extra Markdown syntax to turn on | Everything except `htmlToMdast` and `frontmatter()` |
-| `tagFilter` | `false` | GFM's tag filter: escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags. It isn't a sanitizer. | `markdownToHtml` |
-| `position` | `true` | Adds source positions to nodes. Turn it off for more speed. | `markdownToMdast`, `markdownToHast`, and `htmlToMdast` and `htmlToMarkdown` from `@picomark/node/html` |
+```ts
+import { markdownToHtml } from '@picomark/node';
+
+markdownToHtml('~~old~~', { gfm: false }); // '<p>~~old~~</p>\n'
+```
+
+Set only the ones you want to change. Not every option works in every function, so this page says where each one does.
+
+## Markdown syntax
+
+The options in this section set which Markdown picomark understands. They work in every function that takes Markdown, except `frontmatter()`, and in [`compat`](migrating.md).
 
 For plain CommonMark, pass `{ gfm: false, frontmatter: false }`.
 
+### `gfm`
+
+```ts
+gfm?: boolean; // Default: true
+```
+
+Turns on GitHub Flavored Markdown: tables, task lists, strikethrough, footnotes, and links from bare URLs such as `www.example.com`.
+
+### `frontmatter`
+
+```ts
+frontmatter?: boolean; // Default: true
+```
+
+Frontmatter is a block of metadata at the start of a document, between `---` lines for YAML or `+++` lines for TOML:
+
+```
+---
+title: Hello
+---
+
+Text
+```
+
+With this option on, picomark knows that the block isn't part of the text, so it doesn't show up in the HTML. With `false`, the block is treated as normal Markdown:
+
+```ts
+markdownToHtml(markdown);
+// '<p>Text</p>\n'
+
+markdownToHtml(markdown, { frontmatter: false });
+// '<hr />\n<h2>title: Hello</h2>\n<p>Text</p>\n'
+```
+
+To read the metadata, use the [`frontmatter()`](getting-started.md#frontmatter) function. In [plugins](writing-plugins.md#edit-frontmatter) and [syntax trees](getting-started.md#markdown--syntax-tree), it's a `yaml` or `toml` node.
+
+### `breaks`
+
+<span class="since">Introduced in 0.4.0</span>
+
+```ts
+breaks?: boolean; // Default: false
+```
+
+Normally, a single line break in Markdown doesn't start a new line on the page: browsers show it as a space. With this option on, it does:
+
+```ts
+markdownToHtml('one\ntwo');
+// '<p>one\ntwo</p>\n'
+
+markdownToHtml('one\ntwo', { breaks: true });
+// '<p>one<br />\ntwo</p>\n'
+```
+
+`markdownToMarkdown` writes these line breaks as a backslash at the end of the line. In syntax trees, they're `break` nodes (mdast) or `br` elements (hast).
+
+### `syntax`
+
+<span class="since">Introduced in 0.3.0</span>
+
+```ts
+syntax?: readonly Syntax[]; // Default: none
+```
+
+Turns on extra Markdown syntax, such as math, from [syntax plugins](plugins.md#syntax-plugins).
+
+```ts
+import { math } from '@picomark/plugin-math';
+
+markdownToHtml('$x^2$', {
+	syntax: [math()]
+});
+```
+
+`htmlToMarkdown` takes this option too. There, it escapes text that looks like that syntax, so that it stays text. `htmlToMdast` doesn't take it.
+
+## Plugins and output
+
+### `plugins`
+
+```ts
+plugins?: Plugin[]; // Default: none
+```
+
+[Document plugins](plugins.md#document-plugins) to run, in order. It takes picomark plugins, not remark or rehype plugins. To keep those, see [migrating from unified](migrating.md).
+
+Works everywhere except in `/lite`, `/html/lite` and `frontmatter()`.
+
+```ts
+import { headingIds } from '@picomark/plugin-heading-ids';
+
+markdownToHtml('# Hello', {
+	plugins: [headingIds()]
+});
+// '<h1 id="hello">Hello</h1>\n'
+```
+
+### `tagFilter`
+
+```ts
+tagFilter?: boolean; // Default: false
+```
+
+Escapes `<script>`, `<style>`, `<iframe>` and a few other raw HTML tags, so they show up as text instead of running or changing the page. It isn't a sanitizer: [sanitize the output](security.md#sanitizing) if you don't trust the Markdown.
+
+Works in `markdownToHtml`.
+
+```ts
+markdownToHtml('<script>alert(1)</script>', { tagFilter: true });
+// '&lt;script>alert(1)&lt;/script>\n'
+```
+
+### `position`
+
+```ts
+position?: boolean; // Default: true
+```
+
+Adds to each node [where it is in the source](plugin-api.md#position). Turn it off for more speed.
+
+Works in `markdownToMdast`, `markdownToHast` and `compat`, and in `htmlToMdast` and `htmlToMarkdown` from `@picomark/node/html`.
+
 ## Formatting
 
-`markdownToMarkdown` and `htmlToMarkdown` also take formatting options, with the same names and defaults as in `remark-stringify` and `remark-gfm`:
+The options in this section set how `markdownToMarkdown` and `htmlToMarkdown` write Markdown. They have the same names and defaults as in `remark-stringify` and `remark-gfm`. A value that isn't allowed throws.
 
-| Option | Default | What it does |
-| --- | --- | --- |
-| `bullet` | `'*'` | Marker of bullet lists: `'*'`, `'+'` or `'-'` |
-| `bulletOther` | `'-'`, or `'*'` if `bullet` isn't `'*'` | Marker of a bullet list right after another one |
-| `bulletOrdered` | `'.'` | Marker after list numbers: `'.'` or `')'` |
-| `incrementListMarker` | `true` | Counts list numbers up. `false` repeats the first number. |
-| `listItemIndent` | `'one'` | Indentation of list items: `'one'` space, a `'tab'` stop, or `'mixed'` (a tab stop only in loose lists and spread items) |
-| `emphasis` | `'*'` | Marker of emphasis: `'*'` or `'_'` |
-| `strong` | `'*'` | Marker of strong text: `'*'` or `'_'` |
-| `fence` | `` '`' `` | Marker of code fences: `` '`' `` or `'~'` |
-| `rule` | `'*'` | Marker of thematic breaks: `'*'`, `'-'` or `'_'` |
-| `quote` | `'"'` | Quotes around link titles: `'"'` or `"'"` |
-| `setext` | `false` | Underlines headings 1 and 2 instead of using `#` |
-| `closeAtx` | `false` | Adds closing `#`s to headings |
-| `resourceLink` | `false` | Always writes `[text](url)`, never `<url>` |
-| `tightDefinitions` | `false` | No blank lines between link definitions |
-| `firstLineBlank` | `false` | Starts footnote content on its own line |
-| `tableCellPadding` | `true` | Spaces between pipes and cell content |
-| `tablePipeAlign` | `true` | Lines up the pipes of tables |
-| `stringLength` | `value => value.length` | Measures text to line up pipes, for example for wide characters |
+```ts
+import { markdownToMarkdown } from '@picomark/node';
+
+markdownToMarkdown('* one\n* two', { bullet: '-' }); // '- one\n- two\n'
+```
+
+### `bullet`
+
+```ts
+bullet?: '*' | '+' | '-'; // Default: '*'
+```
+
+Marker of bullet lists.
+
+### `bulletOther`
+
+```ts
+bulletOther?: '*' | '+' | '-'; // Default: '-', or '*' if `bullet` isn't '*'
+```
+
+Marker of a bullet list right after another one, so that the two don't merge. Must differ from `bullet`.
+
+### `bulletOrdered`
+
+```ts
+bulletOrdered?: '.' | ')'; // Default: '.'
+```
+
+Marker after the numbers of ordered lists.
+
+### `incrementListMarker`
+
+```ts
+incrementListMarker?: boolean; // Default: true
+```
+
+Counts list numbers up. With `false`, every item repeats the first number.
+
+### `listItemIndent`
+
+```ts
+listItemIndent?: 'one' | 'tab' | 'mixed'; // Default: 'one'
+```
+
+Space between the marker and the content of list items:
+
+- `'one'`: one space.
+- `'tab'`: up to the next tab stop, which is every 4 characters.
+- `'mixed'`: like `'tab'` for items with blank lines in or between them, and like `'one'` for others.
+
+```ts
+markdownToMarkdown('- one', { listItemIndent: 'tab' }); // '*   one\n'
+```
+
+### `emphasis`
+
+```ts
+emphasis?: '*' | '_'; // Default: '*'
+```
+
+Marker of emphasis: `*text*` or `_text_`.
+
+### `strong`
+
+```ts
+strong?: '*' | '_'; // Default: '*'
+```
+
+Marker of strong text: `**text**` or `__text__`.
+
+### `fence`
+
+```ts
+fence?: '`' | '~'; // Default: '`'
+```
+
+Marker of code fences.
+
+### `rule`
+
+```ts
+rule?: '*' | '-' | '_'; // Default: '*'
+```
+
+Marker of thematic breaks, such as `***`.
+
+### `quote`
+
+```ts
+quote?: '"' | "'"; // Default: '"'
+```
+
+Quotes around link titles.
+
+### `setext`
+
+```ts
+setext?: boolean; // Default: false
+```
+
+Underlines headings of level 1 and 2 with `=` and `-`, instead of starting them with `#`.
+
+### `closeAtx`
+
+```ts
+closeAtx?: boolean; // Default: false
+```
+
+Ends headings with `#`s too, as in `## Title ##`.
+
+### `resourceLink`
+
+```ts
+resourceLink?: boolean; // Default: false
+```
+
+Always writes links as `[text](url)`, never as `<url>`.
+
+### `tightDefinitions`
+
+```ts
+tightDefinitions?: boolean; // Default: false
+```
+
+Leaves out the blank lines between link definitions, such as `[docs]: /docs`.
+
+### `firstLineBlank`
+
+```ts
+firstLineBlank?: boolean; // Default: false
+```
+
+Starts the content of footnotes on its own line, under `[^1]:`.
+
+### `tableCellPadding`
+
+```ts
+tableCellPadding?: boolean; // Default: true
+```
+
+Adds spaces between the pipes and the content of table cells.
+
+### `tablePipeAlign`
+
+```ts
+tablePipeAlign?: boolean; // Default: true
+```
+
+Lines up the pipes of tables.
+
+### `stringLength`
+
+```ts
+stringLength?: (value: string) => number; // Default: value => value.length
+```
+
+Measures text to line up the pipes of tables. Set it if your tables have characters that take up two columns, such as Chinese or emoji. The [`string-width`](https://github.com/sindresorhus/string-width) package works here.

@@ -1,8 +1,7 @@
 import { createSlugger, headingText } from '@picomark/plugin-heading-ids';
 import type { Content, Context, NodeView, Plugin } from '@picomark/core';
 
-// remark-toc's default.
-const DEFAULT_HEADING = '(table[ -]of[ -])?contents?|toc';
+const COMMENT = /^\s*<!--\s*toc\s*-->\s*$/i;
 
 /** A heading that the table of contents links: its depth, its text and its `id`. */
 export type TocEntry = {
@@ -14,13 +13,13 @@ export type TocEntry = {
 /** Options of `toc`. */
 export type TocOptions = {
 	/**
-	 * Added to the start of each generated id, as with `headingIds`. Set it for content you don't trust, as an id such
+	 * Added to the start of each generated ID, as with `headingIds`. Set it for content you don't trust, as an ID such
 	 * as `config` makes `window.config` point to the heading. Default: `''`.
 	 */
 	prefix?: string;
 	/**
-	 * Regular expression for the text of the heading to put the list under. It must match the whole text and ignores
-	 * case. Default: `'(table[ -]of[ -])?contents?|toc'`.
+	 * Regular expression for the text of a heading to put the list under if the document has no `<!-- toc -->`, such as
+	 * `'contents'`. It must match the whole text and ignores case. Default: none, so only the comment adds a list.
 	 */
 	heading?: string;
 	/** Deepest heading rank to link. Default: `6`. */
@@ -31,7 +30,10 @@ export type TocOptions = {
 	tight?: boolean;
 	/** Whether the lists are ordered (`1.`). Default: `false`. */
 	ordered?: boolean;
-	/** Called after each document with the entries of the headings the list would link, even without a list heading. */
+	/**
+	 * Called after each document with the entries of the headings that the list links, or of all top-level headings if
+	 * there's no place for a list. `maxDepth` and `skip` apply to both.
+	 */
 	onEntries?: (entries: TocEntry[]) => void;
 };
 
@@ -41,35 +43,39 @@ type ListNode = { type: 'list'; ordered: boolean; spread: boolean; children: Ite
 type ItemNode = { type: 'listItem'; spread: boolean; children: Content[] };
 
 /**
- * Builds a table of contents: a nested list of links to the headings, which replaces the section under a heading such
- * as `## Contents`, or entries passed to `onEntries`. Headings without an `id` get a GitHub-style one, so the links
+ * Builds a table of contents: a nested list of links to the top-level headings after it. The list goes after a
+ * `<!-- toc -->` comment, or else under the heading set with `heading`, and replaces only a list that's already there.
+ * `onEntries` gets the entries to render them yourself. Headings without an `id` get a GitHub-style one, so the links
  * work.
  *
  * ```ts
- * markdownToHtml(markdown, { plugins: [toc({ onEntries: (entries) => console.log(entries) })] });
+ * markdownToHtml(markdown, {
+ * 	plugins: [toc({ onEntries: (entries) => console.log(entries) })]
+ * });
  * ```
  */
 export function toc(options: TocOptions = {}): Plugin {
 	const { prefix = '', maxDepth = 6, tight = true, ordered = false, onEntries } = options;
-	const heading = wholeMatch(options.heading ?? DEFAULT_HEADING);
-	const skip = options.skip === undefined ? undefined : wholeMatch(options.skip);
+	const heading = wholeMatch(options.heading);
+	const skip = wholeMatch(options.skip);
 
 	return {
 		name: '@picomark/plugin-toc',
 		// Only here are the headings and the ids that other plugins set final.
 		after(root, ctx) {
 			const children = root.children;
-			const indexes = new Map(children.map((child, index) => [child, index]));
 			const found = Array.from(ctx.descendants(root, 'heading'), (node) => read(node, ctx));
-			const opening = found.find(({ node, text }) => indexes.has(node) && heading.test(text))?.node;
+			const spot =
+				children.find((child) => child.type === 'html' && COMMENT.test(child.value)) ??
+				found.find(({ node, text }) => heading?.test(text) && children.includes(node))?.node;
 
-			if (!opening && !onEntries) {
+			if (!spot && !onEntries) {
 				return;
 			}
 
-			const start = opening ? indexes.get(opening)! + 1 : 0;
-			// Like mdast-util-toc, links only top-level headings after the section it replaces.
-			const end = opening ? sectionEnd(children, start, opening.depth) : 0;
+			const start = spot ? children.indexOf(spot) + 1 : 0;
+			// Like mdast-util-toc, links only top-level headings after the list, without subheadings of a matched heading.
+			const end = spot?.type === 'heading' ? sectionEnd(children, start, spot.depth) : start;
 			const included = new Set(children.slice(end));
 			const slug = createSlugger();
 			// Every heading, as GitHub numbers repeats across the whole document. Like `headingIds`, keeps existing ids.
@@ -92,21 +98,23 @@ export function toc(options: TocOptions = {}): Plugin {
 				ctx.setAttribute(node, 'id', id);
 			}
 
-			if (!opening) {
+			if (!spot) {
 				return;
 			}
 
-			for (const child of children.slice(start, end)) {
-				ctx.remove(child);
+			const next = children[start];
+
+			if (next?.type === 'list') {
+				ctx.remove(next);
 			}
 
-			ctx.insertAfter(opening, nest(linked, ordered, tight));
+			ctx.insertAfter(spot, nest(linked, ordered, tight));
 		},
 	};
 }
 
-function wholeMatch(pattern: string): RegExp {
-	return new RegExp(`^(${pattern})$`, 'i');
+function wholeMatch(pattern: string | undefined): RegExp | undefined {
+	return pattern === undefined ? undefined : new RegExp(`^(${pattern})$`, 'i');
 }
 
 function read(node: Heading, ctx: Context): { node: Heading; content: NodeView[]; text: string } {

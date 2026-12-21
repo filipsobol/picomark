@@ -9,7 +9,9 @@ const DISPLAY = ['language-math', 'math-display'];
  * or MathJax to render.
  *
  * ```ts
- * markdownToHtml('$x^2$', { syntax: [math()] });
+ * markdownToHtml('$x^2$', {
+ * 	syntax: [math()]
+ * });
  * // '<p><code class="language-math math-inline">x^2</code></p>\n'
  * ```
  */

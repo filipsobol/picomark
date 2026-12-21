@@ -10,7 +10,6 @@
 		<a class="rounded-lg border border-ink bg-ink px-4 py-2 text-page" href="/docs/getting-started">Get started</a>
 		<a class="rounded-lg border border-line px-4 py-2 hover:bg-soft" href="/playground">Try it in the playground</a>
 	</div>
-	<div class="article mt-10">{{{example}}}</div>
 	<dl class="features mt-14 grid gap-8 sm:grid-cols-2">
 		<div>
 			<dt><a href="/docs/benchmarks">Fast</a></dt>
@@ -37,10 +36,12 @@
 		</div>
 		<div>
 			<dt><a href="/docs/security">Hardened</a></dt>
-			<dd>Linear-time parsing with output and depth limits, fuzz-tested and mutation-tested.</dd>
+			<dd>Built and tested to stay fast on huge, deeply nested or malicious documents.</dd>
 		</div>
 	</dl>
-	<figure class="mt-14">
+	<h2 class="mt-16 font-serif text-2xl font-semibold">Performance</h2>
+	<p class="mt-2 text-muted">How long each library takes to load and render all of the Node.js docs.</p>
+	<figure class="mt-6">
 		{{{chart}}}
 		<figcaption class="mt-3 text-sm text-muted">
 			See the <a class="underline" href="/docs/benchmarks">benchmarks</a> for the setup, notes on each library and

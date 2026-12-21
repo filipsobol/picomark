@@ -22,11 +22,11 @@ export type AutolinkOptions = {
 /** Options of `headingIds`. */
 export type HeadingIdsOptions = {
 	/**
-	 * Added to the start of each generated id and its link, such as `'h-'`. Set it for content you don't trust, as an
-	 * id such as `config` makes `window.config` point to the heading. Default: `''`.
+	 * Added to the start of each generated ID and its link, such as `'h-'`. Set it for content you don't trust, as an
+	 * ID such as `config` makes `window.config` point to the heading. Default: `''`.
 	 */
 	prefix?: string;
-	/** Adds a link to the heading's id inside each heading: `true` for the defaults, or options. Default: `false`. */
+	/** Adds a link to the heading's ID inside each heading: `true` for the defaults, or options. Default: `false`. */
 	autolink?: boolean | AutolinkOptions;
 };
 
@@ -65,10 +65,12 @@ export function createSlugger(): (text: string) => string {
 
 /**
  * Gives each heading a GitHub-style `id` (`## Hello world` → `id="hello-world"`), and optionally a link to it. Keeps an
- * id that another plugin set.
+ * ID that another plugin set.
  *
  * ```ts
- * markdownToHtml('## Usage', { plugins: [headingIds({ autolink: true })] });
+ * markdownToHtml('## Usage', {
+ * 	plugins: [headingIds({ autolink: true })]
+ * });
  * ```
  */
 export function headingIds(options: HeadingIdsOptions = {}): Plugin {

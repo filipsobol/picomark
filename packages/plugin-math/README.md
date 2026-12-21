@@ -1,6 +1,6 @@
 # @picomark/plugin-math
 
-Math for [picomark](https://github.com/filipsobol/picomark): write formulas as `$…$` in text, or as blocks between `$$` lines.
+The `math` plugin lets you write formulas as `$…$` in text, or as blocks between `$$` lines.
 
 ```sh
 npm install @picomark/plugin-math
@@ -8,13 +8,15 @@ npm install @picomark/plugin-math
 
 ## Usage
 
-It works with both `@picomark/node` and `@picomark/browser`.
+The plugin works with both `@picomark/node` and `@picomark/browser`.
 
 ```ts
 import { markdownToHtml } from '@picomark/node';
 import { math } from '@picomark/plugin-math';
 
-markdownToHtml('$x^2$', { syntax: [math()] });
+markdownToHtml('$x^2$', {
+	syntax: [math()]
+});
 // '<p><code class="language-math math-inline">x^2</code></p>\n'
 ```
 
@@ -30,7 +32,11 @@ for (const element of document.querySelectorAll('code.language-math')) {
 	const displayMode = element.classList.contains('math-display');
 	const formula = document.createElement(displayMode ? 'div' : 'span');
 
-	katex.render(element.textContent ?? '', formula, { displayMode, throwOnError: false });
+	katex.render(element.textContent ?? '', formula, {
+		displayMode,
+		throwOnError: false
+	});
+
 	// Blocks are in a `<pre>`, which would style them as code.
 	(element.closest('pre') ?? element).replaceWith(formula);
 }

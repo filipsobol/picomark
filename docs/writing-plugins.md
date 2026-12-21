@@ -1,184 +1,311 @@
-# Plugins and syntax trees
+# Writing plugins
 
-picomark uses unified's mdast data model. Plugins visit the nodes of the parsed document and change them through `ctx`. Without plugins, `markdownToHtml()` builds no tree at all.
+A picomark plugin changes the parsed document before it's written: it can add attributes, rewrite links, or insert and remove content. This page gets you started. The [plugin API](plugin-api.md) lists every method, node type and error.
 
-For ready-made plugins, see [plugins](plugins.md).
+Before you write one, check the [ready-made plugins](plugins.md).
 
-Plugins work on the parsed document, so they can't add new syntax to the parser. For simple cases, such as `:smile:` or `@mentions`, a plugin can find the pattern in `text` nodes and replace it.
+## Your first plugin
 
-## Writing a plugin
+A plugin is an object with a `name` and functions named after the nodes they handle, called visitors. This example adds `loading="lazy"` to each image, so browsers load it only when it's about to be visible:
 
-A plugin is a plain object with a `name`, optional `before` / `after` lifecycle hooks, and visitor methods named after mdast node types (`heading`, `link`, `code`, `text`, `yaml`, `toml`, etc.):
+**Setup**
 
 ```ts
-import { type Plugin, markdownToHtml } from '@picomark/node';
+import { markdownToHtml, type Plugin } from '@picomark/node';
 
-const headingIds: Plugin = {
-	name: 'heading-ids',
-	heading(node, ctx) {
-		const slug = ctx
-			.textContent(node)
-			.toLowerCase()
-			.trim()
-			.replace(/[^\w\s-]/g, '')
-			.replace(/\s+/g, '-');
-
-		ctx.setAttribute(node, 'id', slug);
-	},
+const lazyImages: Plugin = {
+	name: 'lazy-images',
+	image(node, ctx) {
+		ctx.setAttribute(node, 'loading', 'lazy');
+	}
 };
 
-markdownToHtml('# Hello world', { plugins: [headingIds] });
-// '<h1 id="hello-world">Hello world</h1>\n'
+const html = markdownToHtml(markdown, {
+	plugins: [lazyImages]
+});
 ```
 
-### Execution order
+**Input**
 
-- `before(root, ctx)` hooks run in plugin order before the walk starts.
-- During the walk, **all plugins' visitors for a given node run in plugin order before moving to the next node** (they interleave per node rather than running one plugin over the entire tree at a time).
-- Edits apply immediately. Nodes inserted during a walk are visited on the next pass, up to 100 passes.
-- `after(root, ctx)` hooks run in plugin order after the walk finishes.
-- The walk is non-recursive, so deeply nested documents don't overflow the stack. Plugin reads and inserts are bounded by [picomark's limits](security.md#limits).
+```md
+![Cat](cat.png)
+```
 
-## Context API
+**Output**
 
-Nodes passed to visitors are read-only `NodeView` objects with standard mdast fields (`type`, `depth`, `url`, `value`, `position`, etc.; `children`, `align` and `data` are frozen). TypeScript knows the fields in a visitor, in a `NodeView<'heading'>`, or after you check `node.type` (not `'url' in node`, which is always true). `node.position` is `undefined` in `@picomark/browser/html` and when `position: false` is passed. All mutations go through `ctx`:
+```html
+<p><img src="cat.png" alt="Cat" loading="lazy" /></p>
+```
 
-| Method / Property | Description |
+- `node` is read-only. It has the fields of its type, such as `depth` of a heading or `url` of a link. See [node types](plugin-api.md#node-types).
+- `ctx` reads and changes the document.
+
+To see which nodes your Markdown has, print its tree:
+
+```ts
+import { markdownToMdast } from '@picomark/node';
+
+const tree = markdownToMdast('# Hello *world*', { position: false });
+
+console.log(JSON.stringify(tree, null, 2));
+```
+
+The same plugin works in `markdownToHtml`, `markdownToMarkdown`, `markdownToMdast`, `markdownToHast`, `htmlToMarkdown` and `htmlToMdast`, but not in `/lite` and `/html/lite`. Attributes only show in HTML and trees.
+
+## Visitor or hook?
+
+A plugin can also have two hooks, `before` and `after`. They run once for each document, and get the root.
+
+| Use | When |
 | --- | --- |
-| `ctx.source` | The text that `position` offsets point into: the Markdown without a byte order mark, or the HTML for `htmlToMarkdown`. It's empty in `@picomark/browser/html`. |
-| `ctx.parent(node)` | Returns the parent `NodeView`, or `null` for `root`. |
-| `ctx.textContent(node)` | Plain text content of `node` and its descendants. |
-| `ctx.definition(reference)` | The `definition` that a `linkReference` or `imageReference` refers to, or `null`. |
-| `ctx.descendants(node, type?)` | Iterates over the descendants of `node` in document order, or only those of `type`, such as `'heading'`. |
-| `ctx.set(node, field, value)` | Updates a field: `value`, `url`, `title`, `alt`, `lang`, `meta`, `depth`, `checked`, or `start`, and `name` or `attributes` of a directive. `hName` sets the HTML element that the node renders as. |
-| `ctx.setAttribute(node, name, value)` | Sets an HTML attribute on the rendered element (equivalent to `data.hProperties[name] = value`). Affects `markdownToHtml` and `markdownToHast`; ignored by `markdownToMarkdown`. |
-| `ctx.getAttribute(node, name)` | An attribute that a plugin set, `false` if one removed it, or `undefined`. Leaves out those picomark renders itself, such as `href`. |
-| `ctx.replace(node, content)` | Replaces `node` with new content. |
-| `ctx.remove(node)` | Removes `node` from the tree. |
-| `ctx.insertBefore(node, content)` | Inserts content immediately before `node`. |
-| `ctx.insertAfter(node, content)` | Inserts content immediately after `node`. |
-| `ctx.prepend(node, content)` | Inserts content before the children of `node`, even if it has none. |
-| `ctx.append(node, content)` | Inserts content after the children of `node`, even if it has none. |
+| A visitor | Each node can be handled on its own. This is the usual choice. |
+| `after` | You need the whole document in its final order, such as for a table of contents, or you wrap nodes in others. |
+| `before` | Something must be ready before the visitors run, such as a value from the frontmatter or a counter set back to 0. |
 
-`content` passed to `replace`, `insertBefore`, `insertAfter`, `prepend` or `append` can be:
-- a plain mdast node (or array of nodes),
-- an existing `NodeView` (copied, preserving its positions), or
-- a string (inserted as a `text` node).
+In a hook, find nodes with `ctx.descendants(root, 'heading')`.
 
-`ctx.descendants` collects the nodes when you call it, so you can edit the tree inside the loop: nodes inserted while iterating aren't yielded, and nodes removed before their turn are skipped. Like `children`, it leaves out what's inside image descriptions. Like the walk, it's safe on deeply nested documents.
+With several plugins, picomark doesn't run one after the other over the whole document. It goes through the nodes once, and calls the visitors of all plugins for each. So if your plugin needs what another one did to the whole document, use `after`, and put your plugin last. See [order](plugin-api.md#order).
 
-On inserted mdast nodes, `data.hName` and `data.hProperties` render just as in `remark-rehype`. `data.hChildren` is not supported, and other `data` fields are dropped, except `directiveLabel`.
+## Common mistakes
 
-The `value` of an `html` node is written as given, so it must be complete HTML, not half a tag or comment. `markdownToMarkdown` leaves out an unclosed block such as `<!--` or `<pre>` with content after it.
+These mistakes are easy to make when you write a plugin.
 
-With [syntax plugins](plugins.md#syntax-plugins) turned on, your plugins can also visit, change and insert the nodes they add: `inlineMath` and `math` (with a `value`), and `containerDirective` (with a `name` and `attributes`). The label of a directive is its first paragraph, with `data.directiveLabel` set to `true`.
+**A visitor that triggers itself.** Nodes that you insert are visited too. If an `image` visitor puts each image in a link, the image inside the link is visited again and gets its own link, and so on until picomark throws an error. Wrap nodes in `after` instead, as in this example:
 
-## Recipes
-
-### External links (`target="_blank"`)
-
-[`@picomark/plugin-external-links`](plugins.md) does this with more options. As a recipe:
+**Setup**
 
 ```ts
-import { type Plugin, markdownToHtml } from '@picomark/node';
+import { markdownToHtml, type Plugin } from '@picomark/node';
 
-const externalLinks: Plugin = {
-	name: 'external-links',
-	link(node, ctx) {
-		if (/^https?:\/\//.test(node.url)) {
-			ctx.setAttribute(node, 'target', '_blank');
-			ctx.setAttribute(node, 'rel', 'noopener noreferrer');
+const linkImages: Plugin = {
+	name: 'link-images',
+	// As an `image` visitor, this would never end.
+	after(root, ctx) {
+		for (const image of ctx.descendants(root, 'image')) {
+			ctx.replace(image, {
+				type: 'link',
+				url: image.url,
+				children: [image]
+			});
 		}
-	},
+	}
 };
 
-markdownToHtml('[Example](https://example.com)', { plugins: [externalLinks] });
-// '<p><a href="https://example.com" target="_blank" rel="noopener noreferrer">Example</a></p>\n'
+const html = markdownToHtml(markdown, {
+	plugins: [linkImages]
+});
 ```
 
-### Extract a table of contents
+**Input**
 
-[`@picomark/plugin-toc`](plugins.md) does this with GitHub-style slugs and can also insert the list into the document. As a recipe:
-
-```ts
-import { type Plugin, markdownToHtml } from '@picomark/node';
-
-interface TocEntry {
-	depth: number;
-	text: string;
-	id: string;
-}
-
-function createToc(entries: TocEntry[]): Plugin {
-	return {
-		name: 'toc',
-		// After the walk, so headings that other plugins inserted are listed in document order too.
-		after(root, ctx) {
-			for (const heading of ctx.descendants(root, 'heading')) {
-				const text = ctx.textContent(heading);
-				const id = text.toLowerCase().replace(/\s+/g, '-');
-
-				ctx.setAttribute(heading, 'id', id);
-				entries.push({ depth: heading.depth, text, id });
-			}
-		},
-	};
-}
-
-const toc: TocEntry[] = [];
-const html = markdownToHtml('# Intro\n\n## Usage', { plugins: [createToc(toc)] });
+```md
+![Cat](cat.png)
 ```
 
-### Rewrite links during HTML → Markdown
+**Output**
+
+```html
+<p>
+	<a href="cat.png"><img src="cat.png" alt="Cat" /></a>
+</p>
+```
+
+**State that leaks into the next document.** A plugin object can be used for many documents. Reset counters and lists in `before`:
 
 ```ts
 import type { Plugin } from '@picomark/node';
+
+function numberHeadings(): Plugin {
+	let count = 0;
+
+	return {
+		name: 'number-headings',
+		before() {
+			count = 0;
+		},
+		heading(node, ctx) {
+			count++;
+			ctx.prepend(node, `${count}. `);
+		}
+	};
+}
+```
+
+**Only half of the links.** `[text][label]` is a `linkReference`, not a `link`. Its URL is in a `definition`. To change the URL of every link, add a `definition` visitor too.
+
+**Text from the document in HTML.** The `value` of an `html` node is written as it is. Insert text as a string instead, so picomark escapes it.
+
+**Using a node later.** Nodes work only while the plugins run. Copy what you need, such as `node.url`, instead of keeping the node.
+
+## Recipes
+
+### Replace text
+
+Plugins can't add Markdown syntax, but they can find a pattern in `text` nodes and replace it. This example turns `@mentions` into links:
+
+**Setup**
+
+```ts
+import {
+	markdownToHtml,
+	type Context,
+	type NodeView,
+	type Plugin
+} from '@picomark/node';
+
+const mentions: Plugin = {
+	name: 'mentions',
+	text(node, ctx) {
+		// The group keeps the mentions in the result: ['Thanks ', '@ana', '!'].
+		const parts = node.value.split(/(?<!\w)(@\w+)/);
+
+		// Links can't contain links.
+		// This also skips the text of the links that we insert.
+		if (parts.length === 1 || isInLink(node, ctx)) {
+			return;
+		}
+
+		ctx.replace(
+			node,
+			parts
+				// Every second part is a mention.
+				.map((part, index) =>
+					index % 2 === 1
+						? {
+								type: 'link',
+								url: `/users/${part.slice(1)}`,
+								children: [part]
+							}
+						: part
+				)
+				.filter((part) => part !== '')
+		);
+	}
+};
+
+function isInLink(node: NodeView, ctx: Context): boolean {
+	for (let parent = ctx.parent(node); parent; parent = ctx.parent(parent)) {
+		if (parent.type === 'link' || parent.type === 'linkReference') {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+const html = markdownToHtml(markdown, {
+	plugins: [mentions]
+});
+```
+
+**Input**
+
+```md
+Thanks @ana!
+```
+
+**Output**
+
+```html
+<p>Thanks <a href="/users/ana">@ana</a>!</p>
+```
+
+Code isn't affected, as it's in `code` and `inlineCode` nodes.
+
+### Rewrite links during HTML → Markdown
+
+Plugins also work in `htmlToMarkdown`. This example changes `http:` links to `https:`:
+
+**Setup**
+
+```ts
 import { htmlToMarkdown } from '@picomark/node/html';
+import type { Plugin } from '@picomark/node';
 
 const upgradeHttps: Plugin = {
 	name: 'upgrade-https',
 	link(node, ctx) {
 		ctx.set(node, 'url', node.url.replace(/^http:/, 'https:'));
-	},
+	}
 };
 
-htmlToMarkdown('<p><a href="http://example.com">Docs</a></p>', {
+const markdown = htmlToMarkdown(html, {
 	plugins: [upgradeHttps],
-	position: false, // skip position tracking when unused (faster)
+	position: false // skip position tracking when unused (faster)
 });
-// '[Docs](https://example.com)\n'
+```
+
+**Input**
+
+```html
+<p><a href="http://example.com">Docs</a></p>
+```
+
+**Output**
+
+```md
+[Docs](https://example.com)
 ```
 
 ### Edit frontmatter
 
-In trees, frontmatter is a `yaml` or `toml` node with a raw `value` string:
+In trees, frontmatter is a `yaml` or `toml` node with a raw `value` string. This plugin adds an `updated` date to YAML:
+
+**Setup**
 
 ```ts
-import { type Plugin, markdownToMarkdown } from '@picomark/node';
+import { markdownToMarkdown, type Plugin } from '@picomark/node';
 
 const stampFrontmatter: Plugin = {
 	name: 'stamp-frontmatter',
 	yaml(node, ctx) {
 		ctx.set(node, 'value', `${node.value}\nupdated: 2026-12-07`);
-	},
+	}
 };
 
-markdownToMarkdown('---\ntitle: Hello\n---\n\nBody', { plugins: [stampFrontmatter] });
+const result = markdownToMarkdown(markdown, {
+	plugins: [stampFrontmatter]
+});
+```
+
+**Input**
+
+```md
+---
+title: Hello
+---
+
+Body
+```
+
+**Output**
+
+```md
+---
+title: Hello
+updated: 2026-12-07
+---
+
+Body
 ```
 
 ## Plain trees (`markdownToMdast` and `markdownToHast`)
 
-Use `markdownToMdast()` or `markdownToHast()` when you need plain mdast or hast objects, for example to inspect them, render them yourself or pass them to remark and rehype utilities:
+To inspect a document or render it yourself, get its tree as plain objects. `markdownToMdast` returns the Markdown tree (mdast), and `markdownToHast` returns the HTML tree (hast):
 
 ```ts
 import { markdownToHast, markdownToMdast } from '@picomark/node';
 
-const mdast = markdownToMdast('# Hello', { position: false });
-const hast = markdownToHast('# Hello');
+markdownToMdast('# Hello').children[0].type; // 'heading'
+markdownToHast('# Hello').children[0].tagName; // 'h1'
 ```
 
-- `markdownToMdast(markdown, { gfm, frontmatter, breaks, syntax, plugins, position })` returns the mdast tree that `remark-parse` + `remark-gfm` + `remark-frontmatter` (`['yaml', 'toml']`) produces, apart from a few [differences](compatibility.md#api). Pass `position: false` to omit `position` objects (both in the returned tree and in plugin views) for faster parsing.
-- `markdownToHast(markdown, options)` returns the hast tree that `remark-rehype` builds with `allowDangerousHtml: true`.
+Both take the [Markdown syntax options](options.md#markdown-syntax) and [`plugins`](options.md#plugins). If you don't need to know where each node is in the source, set [`position: false`](options.md#position), which is faster.
+
+You can also pass the trees to remark and rehype utilities:
+
+- If you use `rehype-stringify`, turn on its `allowDangerousHtml` option. Otherwise, HTML tags in the Markdown show up as text on the page.
+- If you use TypeScript, you may have to cast the tree. picomark's types are simpler than those of `@types/mdast` and `@types/hast`. If a utility expects those, write `mdast as unknown as Root`.
 
 ## Existing remark and rehype plugins
 

@@ -2,12 +2,28 @@ import type { Request } from './messages.ts';
 
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
+// Plugin options whose control has another value than the plugin takes.
+const CONVERT: Record<string, (value: string) => unknown> = {
+	'headingIds.autolink': (behavior) => ({ behavior }),
+	'toc.maxDepth': Number,
+	'externalLinks.protocols': (value) => value.split(/\s+/).filter(Boolean),
+};
+
 function controlsOf(form: HTMLFormElement): Control[] {
 	return [...form.querySelectorAll<Control>('[name]')];
 }
 
 const isCheckbox = (control: Control): control is HTMLInputElement => control.type === 'checkbox';
 const isRadio = (control: Control): control is HTMLInputElement => control.type === 'radio';
+const isText = (control: Control): control is HTMLInputElement => control.type === 'text';
+
+function isDefault(control: Control): boolean {
+	if (isCheckbox(control)) {
+		return control.checked === control.defaultChecked;
+	}
+
+	return control instanceof HTMLSelectElement ? control.selectedIndex === 0 : control.value === control.defaultValue;
+}
 
 /**
  * Sets the form to the state in a link. Links are untrusted: only names and values that the form has are used, and the
@@ -27,6 +43,11 @@ export function readParams(form: HTMLFormElement, params: URLSearchParams): void
 			control.checked = value === '1';
 		} else if (isRadio(control)) {
 			control.checked ||= control.value === value;
+		} else if (isText(control)) {
+			// Browsers apply the limit only to typing.
+			if (value.length <= control.maxLength) {
+				control.value = value;
+			}
 		} else if (control instanceof HTMLTextAreaElement || [...control.options].some((o) => o.value === value)) {
 			control.value = value;
 		}
@@ -39,19 +60,31 @@ export function writeParams(form: HTMLFormElement): URLSearchParams {
 
 	controlsOf(form).forEach((control) => {
 		if (isCheckbox(control)) {
-			if (control.checked !== control.defaultChecked) {
+			if (!isDefault(control)) {
 				params.set(control.name, control.checked ? '1' : '0');
 			}
 		} else if (isRadio(control)) {
 			if (control.checked) {
 				params.set(control.name, control.value);
 			}
-		} else if (!('option' in control.dataset) || (control as HTMLSelectElement).selectedIndex > 0) {
+		} else if (!('option' in control.dataset || 'pluginOption' in control.dataset) || !isDefault(control)) {
 			params.set(control.name, control.value);
 		}
 	});
 
 	return params;
+}
+
+// Without those that have their default value, so that the plugin's own default applies, which can differ by release.
+function readPluginOptions(form: HTMLFormElement, plugin: string): Record<string, unknown> {
+	const options = controlsOf(form)
+		.filter((control) => control.name.startsWith(`${plugin}.`) && !isDefault(control))
+		.map((control) => [
+			control.name.slice(plugin.length + 1),
+			isCheckbox(control) ? control.checked : (CONVERT[control.name]?.(control.value) ?? control.value),
+		]);
+
+	return Object.fromEntries(options);
 }
 
 export function readControls(form: HTMLFormElement): Request {
@@ -68,8 +101,10 @@ export function readControls(form: HTMLFormElement): Request {
 		// Browsers send line breaks in forms as CRLF.
 		input: (form.elements.namedItem('input') as HTMLTextAreaElement).value,
 		options: Object.fromEntries(options),
-		plugins: controlsOf(form)
-			.filter((control) => 'plugin' in control.dataset && (control as HTMLInputElement).checked)
-			.map((control) => control.name),
+		plugins: Object.fromEntries(
+			controlsOf(form)
+				.filter((control) => 'plugin' in control.dataset && (control as HTMLInputElement).checked)
+				.map((control) => [control.name, readPluginOptions(form, control.name)]),
+		),
 	};
 }

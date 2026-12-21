@@ -5,8 +5,8 @@ import type { Plugin } from '@picomark/core';
 /** Options of `alerts`. */
 export type AlertsOptions = {
 	/**
-	 * Titles by type, for example `{ note: 'Hinweis' }` to translate them. Types you leave out keep their default:
-	 * `Note`, `Tip`, `Important`, `Warning` and `Caution`.
+	 * Changes the titles shown in the alerts, for example to translate them. `{ note: 'Good to know' }` changes the title
+	 * of `[!NOTE]` alerts, and the others keep their default: `Note`, `Tip`, `Important`, `Warning` or `Caution`.
 	 */
 	titles?: Partial<Record<AlertType, string>>;
 };
@@ -24,7 +24,9 @@ const TITLES: Record<AlertType, string> = {
  * alerts, with the same HTML as GitHub.
  *
  * ```ts
- * markdownToHtml('> [!NOTE]\n> Read this first.', { plugins: [alerts()] });
+ * markdownToHtml('> [!NOTE]\n> Read this first.', {
+ * 	plugins: [alerts()]
+ * });
  * ```
  */
 export function alerts(options: AlertsOptions = {}): Plugin {

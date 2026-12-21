@@ -1,7 +1,7 @@
 import { expected } from './html-markdown-expected.ts';
 import type { HtmlToMarkdownOptions } from '@picomark/node/html';
 
-// HTML shaped like what rich-text editors save (CKEditor 5, TipTap, Google Docs), for the round trip that an editor
+// HTML shaped like what rich-text editors save, for the round trip that an editor
 // makes when it opens Markdown as HTML and saves it again.
 const EDITOR_HTML: Record<string, string> = {
 	'editor link URLs':

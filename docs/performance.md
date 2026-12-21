@@ -1,32 +1,18 @@
-# Performance architecture
+# Why picomark is fast
 
-picomark is written in plain TypeScript with no native addons or WebAssembly. It aims to come close to the speed and memory use of native Rust parsers on V8 while staying small in browser bundles.
+picomark is plain TypeScript, with no native code or WebAssembly. It's still much faster than most JavaScript parsers, mainly because it's designed to avoid unnecessary work. The [benchmarks](benchmarks.md) compare it with other libraries.
 
-See [benchmarks.md](benchmarks.md) for current numbers against Sätteri, md4x, markdown-exit, markdown-it, marked, TanStack Markdown, Comark, unified, turndown, and node-html-markdown.
+- **No tree when it isn't needed.** Without plugins, `markdownToHtml` writes the HTML while it parses. It doesn't first build a [syntax tree](architecture.md#markdown-to-html-the-fast-path) and then turn it into HTML.
+- **Few objects.** picomark stores [blocks](architecture-parser.md#how-blocks-are-stored) and [tree nodes](architecture-tree.md#the-arena) as numbers in large arrays, not as one object each. This leaves little work for the garbage collector.
+- **Plugins only pay for what they use.** With `markdownToHtml`, picomark doesn't parse the text inside blocks unless a plugin [visits or reads it](architecture-tree.md#pending-nodes). For example, a plugin that only changes headings doesn't make paragraphs slower.
+- **Fast search for plain text.** The parser skips over plain text with `indexOf` and regular expressions. They run in native code, so they're fast from the first call, unlike a loop in JavaScript.
+- **Linear time.** The time a conversion takes depends on how long the input is, not on what's in it, [even if the input is hostile](security.md#untrusted-input).
+- **Small entry points.** `/lite` and `/html/lite` [leave out the code for plugins](architecture-packages.md#entry-points), so they load faster and make bundles smaller.
 
-## Design tradeoffs: Node vs. browser
+## Getting the most out of it
 
-- **`@picomark/node`** optimizes for **speed**. It decodes named character references with its own table, built on first use, and parses HTML in `/html` with `parse5`, which follows the spec. It's for servers and tools.
-- **`@picomark/browser`** optimizes for **bundle size**. It leaves HTML parsing to the browser's `DOMParser`, and decoding named character references to a `<template>` element, so it ships with **no third-party dependencies**.
+- Use `@picomark/node` on servers and `@picomark/browser` in browsers. The first is built for speed, and the second for small bundles.
+- Import from `/lite` if you don't use document plugins.
+- Turn off [`position`](options.md) if you don't need the source positions of nodes.
 
-## Why it's fast
-
-### 1. Direct-render fast path
-Without plugins, `markdownToHtml()` never builds an AST or allocates node objects. It parses blocks and renders inline content directly to HTML. Even better, `@picomark/node/lite` and `@picomark/browser/lite` omit all tree, visitor, and serializer code for faster module imports and smaller bundles.
-
-### 2. Blocks in typed arrays
-The block parser keeps all blocks of a document in one typed array (`packages/core/src/parse/block-data.ts`) instead of one object per block, which means far fewer allocations.
-
-### 3. Linked typed-array arena
-When plugins, `markdownToMdast()`, `markdownToHast()`, `markdownToMarkdown()`, or `htmlToMarkdown()` are used, nodes live in a linked typed-array arena (`packages/core/src/tree/arena.ts`) instead of thousands of JS heap objects. Visitors receive lightweight read-only `NodeView` wrappers; plain mdast/hast objects are materialized only when `markdownToMdast()`, `markdownToHast()`, or `@picomark/node/compat` explicitly asks for them.
-
-### 4. Linear-time, non-recursive engines
-Markdown nesting is unbounded, so the block parser, inline scanner, arena walker, and Markdown writer all use explicit stacks rather than JS recursion. The writer recurses only for inline spans and links, at most four levels. HTML nesting is bounded at 512 levels.
-
-### 5. Lazy inline parsing for plugins
-When `markdownToHtml()` runs with plugins, inline content inside paragraphs, headings and tables stays unparsed until a plugin actually visits or inspects it. A plugin that only touches headings or code blocks skips building inline trees for every paragraph and table in the document.
-
-### 6. Native V8 string scanning
-Hot paths operate directly on JavaScript strings (no UTF-8 `Uint8Array` round-trip) and skip plain text runs using native `indexOf`, sticky regexes, and character lookup tables. Native C++ scans run at full speed from the very first call, keeping cold starts and short builds fast before the JIT warms up.
-
-For contributor guidelines and profiling rules, see [Performance work](development.md#performance-work).
+To work on the speed of picomark itself, see [performance work](development.md#performance-work).

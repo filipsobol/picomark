@@ -1,6 +1,6 @@
 # @picomark/vite
 
-[Vite](https://vite.dev) plugin that imports Markdown files as HTML, a table of contents and frontmatter, with [picomark](https://github.com/filipsobol/picomark). The files are converted when Vite builds or serves them, so picomark isn't in your bundle.
+The `@picomark/vite` plugin lets you import Markdown files as HTML and frontmatter. The files are converted when [Vite](https://vite.dev) builds or serves them, so picomark isn't in your bundle.
 
 ```sh
 npm install --save-dev @picomark/vite
@@ -10,8 +10,11 @@ It works with Vite 7 and 8.
 
 ## Usage
 
+Add the plugin to your Vite config, then import Markdown files in your code:
+
+**vite.config.ts**
+
 ```ts
-// vite.config.ts
 import { markdown } from '@picomark/vite';
 import { defineConfig } from 'vite';
 
@@ -20,46 +23,116 @@ export default defineConfig({
 });
 ```
 
+**page.md**
+
+```md
+---
+title: Install
+---
+
+# Install
+
+## Options
+```
+
+**main.ts**
+
 ```ts
-import { html, toc, frontmatter } from './page.md';
+import { html, frontmatter } from './page.md';
 
 document.querySelector('main')!.innerHTML = html;
-
-console.log(toc);
-// [{ depth: 1, text: 'Install', id: 'install' }, { depth: 2, text: 'Options', id: 'options' }]
 
 console.log(frontmatter);
 // { kind: 'yaml', value: 'title: Install' }
 ```
 
-- `html` is the HTML of the page, with an `id` on the headings.
-- `toc` lists the headings, as [`onEntries` of `@picomark/plugin-toc`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-toc#usage) does. Its `text` is plain text, so escape it when you build HTML strings by hand.
+- `html` is the HTML of the page.
 - `frontmatter` is the raw YAML or TOML at the start of the file, so you can parse it with the library you prefer, or `null`.
 
 Imports with a query, such as `./page.md?raw`, are left to Vite.
 
-picomark doesn't sanitize HTML. Import only Markdown you trust, or [sanitize the output](https://picomark.dev/docs/security#sanitizing).
+picomark doesn't sanitize HTML. Import only Markdown you trust, or [sanitize the output](https://github.com/filipsobol/picomark/blob/main/docs/security.md#sanitizing).
 
 ## Options
 
-`markdown()` takes the options of `markdownToHtml`, such as [`plugins`](https://picomark.dev/docs/plugins). See [all options](https://picomark.dev/docs/options).
+`markdown()` takes the options of `markdownToHtml`, such as [`plugins`](https://github.com/filipsobol/picomark/blob/main/docs/plugins.md). See [all options](https://github.com/filipsobol/picomark/blob/main/docs/options.md).
 
 ```ts
 import { headingIds } from '@picomark/plugin-heading-ids';
 
-markdown({ plugins: [headingIds({ autolink: true })] });
+markdown({
+	plugins: [headingIds()]
+});
 ```
+
+## Adding exports
+
+To export more from each Markdown file, such as a table of contents from [`@picomark/plugin-toc`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-toc#rendering-it-yourself), pass a function that returns the options. It's called for each file, and everything you set on `page` becomes an export. This example uses the same `page.md` as above:
+
+**vite.config.ts**
+
+```ts
+import { toc } from '@picomark/plugin-toc';
+import { markdown } from '@picomark/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+	plugins: [
+		markdown((page) => ({
+			plugins: [
+				toc({
+					onEntries: (entries) => {
+						page.toc = entries;
+					}
+				})
+			]
+		}))
+	]
+});
+```
+
+**main.ts**
+
+```ts
+import { html, toc } from './page.md';
+
+console.log(toc);
+// [
+//   { depth: 1, text: 'Install', id: 'install' },
+//   { depth: 2, text: 'Options', id: 'options' }
+// ]
+```
+
+This isn't specific to `toc()`. [Your own plugins](https://github.com/filipsobol/picomark/blob/main/docs/writing-plugins.md) can set values on `page` directly. This example exports the text of the first heading as `title`:
+
+```ts
+markdown((page) => ({
+	plugins: [
+		{
+			name: 'title',
+			heading(node, ctx) {
+				page.title ??= ctx.textContent(node);
+			}
+		}
+	]
+}));
+```
+
+Values are written as JSON, and names must be valid for variables and can't be `html` or `frontmatter`.
+
+As the function runs for each file, do any slow setup outside it, so that it runs only once.
 
 ## TypeScript
 
-Declare the Markdown files in a `.d.ts` file of your project:
+If you use TypeScript, declare the Markdown files in a `.d.ts` file of your project:
 
 ```ts
 declare module '*.md' {
 	import type { MarkdownModule } from '@picomark/vite';
 
 	export const html: MarkdownModule['html'];
-	export const toc: MarkdownModule['toc'];
 	export const frontmatter: MarkdownModule['frontmatter'];
 }
 ```
+
+If you [add exports](#adding-exports), declare them there too, for example `export const toc: TocEntry[]` with the type from `@picomark/plugin-toc`.

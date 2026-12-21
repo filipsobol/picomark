@@ -1,12 +1,11 @@
 {
 	"name": "@picomark/vite",
 	"version": "0.4.1",
-	"description": "Vite plugin that imports Markdown files as HTML, a table of contents and frontmatter, with picomark.",
+	"description": "Vite plugin that imports Markdown files as HTML and frontmatter, with picomark.",
 	"keywords": [
 		"frontmatter",
 		"markdown",
 		"picomark",
-		"table-of-contents",
 		"vite",
 		"vite-plugin"
 	],
@@ -40,8 +39,7 @@
 		"prepack": "pnpm run build"
 	},
 	"dependencies": {
-		"@picomark/node": "workspace:^",
-		"@picomark/plugin-toc": "workspace:^"
+		"@picomark/node": "workspace:^"
 	},
 	"devDependencies": {
 		"vite": "8.4.4"

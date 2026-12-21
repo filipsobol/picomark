@@ -11,7 +11,7 @@ All published packages share one version, and `docs/changelog.md` is written by 
 
 pnpm packs the packages, as it replaces `workspace:` versions. npm publishes them, as it supports trusted publishing: npm trusts this workflow through a short-lived GitHub token, so no npm token is stored anywhere, and each version gets provenance that links it to the commit it was built from. Publishing runs in a separate job without a checkout or install, so no dev dependency runs while that token is available.
 
-One-time setup: a `release` environment in the GitHub repository, with you as required reviewer and limited to `v*` tags; a public repository, for provenance; and on npmjs.com, a trusted publisher for each package with repository `filipsobol/picomark`, workflow `release.yml`, environment `release` and "Allow npm publish" ticked. A new package also needs a first version published by hand, see [Adding a package](../docs/development.md#adding-a-package).
+One-time setup: a `release` environment in the GitHub repository, with a maintainer as required reviewer and limited to `v*` tags; a public repository, for provenance; and on npmjs.com, a trusted publisher for each package with repository `filipsobol/picomark`, workflow `release.yml`, environment `release` and "Allow npm publish" ticked. A new package also needs a first version published by hand, see [Adding a package](../docs/development.md#adding-a-package).
 
 The `Sync` workflow also needs "Allow GitHub Actions to create and approve pull requests" in the repository's Actions settings.
 

@@ -4,6 +4,6 @@
 
 # @picomark/core
 
-Shared code of [`@picomark/node`](https://www.npmjs.com/package/@picomark/node) and [`@picomark/browser`](https://www.npmjs.com/package/@picomark/browser), fast Markdown for JavaScript. It isn't meant to be used directly: install one of those instead.
+`@picomark/core` is the shared code of [`@picomark/node`](https://www.npmjs.com/package/@picomark/node) and [`@picomark/browser`](https://www.npmjs.com/package/@picomark/browser), fast Markdown for JavaScript. It isn't meant to be used directly: install one of those instead.
 
 Documentation: https://picomark.dev

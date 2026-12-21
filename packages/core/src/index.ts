@@ -15,6 +15,7 @@ import type { HastRoot } from './tree/to-hast.ts';
 
 export { markdownToMdast, type TreeOptions } from './mdast.ts';
 export { frontmatter, type Frontmatter } from './parse/frontmatter.ts';
+export type { NodeType } from './common/kinds.ts';
 export type { Syntax } from './common/syntax.ts';
 export type { EntityDecoder } from './syntax/character-reference.ts';
 

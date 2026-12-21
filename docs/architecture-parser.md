@@ -1,0 +1,101 @@
+# The Markdown parser
+
+This page explains how Markdown becomes blocks, and how the text in them becomes links, emphasis and code.
+
+The parser works in two steps. First, the block parser finds the structure of the document. Then the inline parser handles the text of each block, one block at a time. The second step can't start earlier, because a link such as `[docs][d]` may depend on a definition at the end of the document.
+
+![How picomark handles the line `# Hi *you*`. The block parser finds a heading, and the inline parser splits its text into slots. The fast path writes HTML from the slots. The tree path makes nodes from them, which plugins can change.](public/architecture/heading.svg)
+
+## Blocks
+
+`Blocks` in `parse/block.ts` reads one line at a time. It keeps a stack of the blocks that are still open, from the document down to the innermost block. For `> - a`, the stack holds the document, a quote, a list, a list item and a paragraph. Each line goes through three steps:
+
+1. **Continue:** `continueContainers` (`parse/block-continue.ts`) checks which open blocks the line belongs to. For example, a quote needs a `>`, and a list item needs enough indentation.
+2. **Open:** `openBlocks` looks at the rest of the line and opens new blocks, such as a heading or another list. Before it opens a block, it closes the blocks that didn't continue. Some blocks, such as a heading, are then complete, and the line skips step 3.
+3. **Add:** `addLine` adds the rest of the line to the innermost block. If no new block was opened, `addLine` closes the blocks that didn't continue.
+
+Step 3 has one exception. Plain text after a paragraph in a quote or a list item belongs to that paragraph, even without the `>` or the indentation. The CommonMark spec calls this _lazy continuation_.
+
+Running these steps for every line of a long code block would waste time. `skipLines` jumps over lines that can't change anything, for example all lines before the next possible closing fence.
+
+### How blocks are stored
+
+`BlockData` (`parse/block-data.ts`) keeps all blocks in one typed array, in the order they appear in the document. Each block also stores where it ends: the position of the first block after it and its contents, or the end of the array.
+
+![The Markdown of a quote with a list and a paragraph, and the array that holds its blocks. Each block stores where it ends. The list, number 2, ends before 5, so number 5 is the first block after the list.](public/architecture/blocks.svg)
+
+This is enough to walk the blocks as a tree, so blocks don't need lists of their children. Where possible, the text of a block is a range of the source. If its lines started with `>` or indentation, the text is a new string without them.
+
+### When a block closes
+
+Some things are only known at the end of a block, so `close` handles them:
+
+- **Definitions** (`[d]: /docs`) look like a paragraph until the paragraph ends. Then `stripDefinitions` takes them out of the paragraph.
+- **Task markers** (`[x]`) are found after the definitions. So `[ ] [a]: /url` is a task with the text `[a]: /url`, not an empty task.
+- **Loose lists** need all their items first. `spread` works out which lists and items have blank lines between their parts.
+
+## Inline content
+
+`Inline.collect` (`parse/inline.ts`) reads the text of one block from start to end. A single regular expression finds the next character that could matter, such as `*`, `[` or a backtick. `specialFor` (`parse/inline-scan.ts`) leaves out characters that can't matter in the current document. For example, it leaves out `!` if the document has no `![`.
+
+### Slots
+
+The result is a list of _slots_. A slot is a piece of the text, with a note on what the piece is. The slots are in the order of the text. For example, `Hi *all*, see [docs][d] &amp;` with a definition for `d` gives these slots:
+
+| Slot | Text | Kind |
+| --- | --- | --- |
+| 0 | `Hi ` | Plain text |
+| 1 | `*` | Delimiter: emphasis opens after it |
+| 2 | `all` | Plain text |
+| 3 | `*` | Delimiter: emphasis closes before it |
+| 4 | `, see ` | Plain text |
+| 5 | `[` | Start of a link to `/docs` |
+| 6 | `docs` | Plain text |
+| 7 | `][d]` | End of the link |
+| 8 | ` ` | Plain text |
+| 9 | `&amp;` | Text with a different value: `&` |
+
+Two classes read slots. `InlineRenderer` writes HTML from them, and `InlineBuilder` (`tree/inline-tree.ts`) makes tree nodes from them. So one parser serves both paths.
+
+Slots never move. The parser only knows whether a `*` is emphasis once it finds the matching `*`. A `[` is only a link if the right text follows its `]`. When the parser finds out, it adds a note to the slots that already exist. Nothing has to be inserted or parsed again.
+
+### Emphasis
+
+`parse/inline-delimiters.ts` pairs up `*`, `_` and `~`, with the algorithm from the CommonMark spec. Runs of these characters wait in a list until the end of the text, or until a link around them closes. Then `resolveDelimiters` matches each closing run with the nearest run that can open it.
+
+## One module per syntax
+
+`syntax/` has one file for each construct, such as `table.ts` and `heading.ts`. Each file holds most of the code for its construct, from parsing to writing HTML, so you can read or change the construct in one place. The function names follow a pattern:
+
+| Name | What it does |
+| --- | --- |
+| `atxHeadingStart`, `fenceStart` | Opens a block, if one starts on the current line |
+| `parseCodeSpan`, `parseAutolink` | Adds slots, if the construct starts at the current position |
+| `renderCodeSpan`, `renderTable` | Writes HTML on the fast path |
+| `renderCodeSpanNode`, `enterTable` | Writes HTML from the tree |
+
+These functions take the parser or renderer as their first parameter, so the modules import each other in circles. This works only as long as they use values from the parser and renderer inside functions, never while the module loads.
+
+## Syntax plugins
+
+Plugins can turn on two kinds of syntax: math and container directives. `common/syntax.ts` describes their hooks.
+
+- **Math:** core already knows how to find `$…$` and `$$`, because they work almost like code. The plugin turns on this part of the parser, and says what math becomes in HTML, mdast and Markdown.
+- **Directives:** the plugin also parses the opening line, such as `:::note[Title]{.wide}`. Core handles the closing line and the blocks inside.
+
+An app can have two copies of core: one that the plugin imports, and one that the main package imports. So nothing that a hook needs may depend on state in the plugin's copy. For example, `start` gets `unescape` from the parser instead of importing it, because only the main package's copy can decode named character references.
+
+## Source positions
+
+Only trees need source positions. `BlockTree` (`parse/block-tree.ts`) collects them, next to `BlockData`. `/lite` never creates a `BlockTree`, so its bundles don't include that code.
+
+The text of a block isn't always one range of the source, because the parser cuts out `>` and indentation. So each line gets an _anchor_: where the line starts in the text, and where that is in the source. `sourceOffset` (`syntax/shared.ts`) uses the anchors to map a position in the text back to the source.
+
+## What must stay true
+
+- **Parsing takes linear time, on any input.** Each search either moves forward, or remembers that it failed. For example, when a code span finds no closing backticks, the parser remembers where the last run of each length is. A thousand more attempts then cost nothing. A new search needs the same care.
+- **No recursion for nesting.** Markdown can nest thousands of levels deep, and recursion would overflow the stack. Use the stack of open blocks, or a loop. Directives are the exception: they may use recursion, because the plugin limits how deep they nest.
+- **One inline scan at a time.** All calls share the arrays behind the slots, so that each paragraph doesn't allocate its own. Finish reading the slots of one text before you scan the next one.
+- **The fast path and the tree path read the same slots.** If a new construct needs a different value in the tree, check `inline.tree`, as `parseCodeSpan` does.
+
+The [Rules for hot paths](development.md#rules-for-hot-paths) section of the development guide explains how to keep this code fast.
