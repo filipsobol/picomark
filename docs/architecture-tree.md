@@ -12,7 +12,7 @@ With one object per node, a large document would create a lot of work for the ga
 
 - **Node 0 means "no node",** so `if (tree.next(n))` works as expected.
 - **Kinds are numbers,** listed in `common/kinds.ts`. Their order matters. For example, `phrasingKind` checks for a range of kinds. Look at these helpers before you add a kind.
-- **The next call reuses the array,** so a tree is empty once it's written. A plugin may call picomark while another call runs, because the inner call then gets an array of its own.
+- **The next call reuses the array,** so a tree is empty once it's written.
 
 A `Document` (`tree/build.ts`) is the tree together with the data that belongs to it, such as its definitions and footnotes by label.
 
@@ -22,11 +22,11 @@ Most plugins only care about a few kinds of nodes. Building all the text of a do
 
 So with `markdownToHtml`, paragraphs, headings and tables start out _pending_. A pending node exists, but its children don't yet. It only remembers which block its text is in. When the children are built depends on the plugins:
 
-- **A plugin has a visitor for a node inside text,** such as `text`, `link`, `html` or `tableCell`. Then picomark builds all pending nodes before the walk, even if the document has no such node.
+- **A plugin has a visitor for a node inside text,** such as `text`, `link` or `tableCell`. Then picomark builds all pending nodes before any plugin code runs.
 - **A plugin reads a pending node,** for example with `ctx.textContent(heading)` or `heading.children`. Then picomark builds only that node.
 - **Nothing asks for the node.** Then it stays pending, and the fast path's renderer writes its HTML.
 
-Definitions need extra care. The fast path looks up links in the definitions that the parser found. If a plugin adds, changes or removes a definition, that list is out of date. So the document is marked as `stale`, and all pending nodes are built before the document is written.
+The fast path's renderer only knows the definitions that the parser found. If a plugin adds, changes or removes a definition, the renderer would write links with the old URLs. So the edit must mark the document as `stale`. Then all pending nodes are built before the document is written.
 
 The other outputs always build the whole tree, because they can't write pending nodes.
 
@@ -39,9 +39,7 @@ The other outputs always build the whole tree, because they can't write pending 
 3. If plugins inserted nodes, another pass visits only the new nodes. Passes repeat until one inserts nothing.
 4. The `after` hook of every plugin runs.
 
-New nodes wait for the next pass. Otherwise, a plugin that adds a link after each link would never reach the end of the document. Each node remembers the pass that created it, so the walk knows which nodes to skip. If a plugin never stops inserting, it gets an error that names the plugin.
-
-A removed node keeps its own links to other nodes. So if a visitor removes the node that the walk is at, the walk can still go on from there.
+New nodes wait for the next pass. Otherwise, a plugin that adds a link after each link would never reach the end of the document. If a plugin never stops inserting, it gets an error that names the plugin.
 
 ### Views
 
@@ -53,12 +51,10 @@ Plugins never get a node number. They get a `View`: a small object that reads it
 - `tree/set-field.ts` handles `ctx.set`. It lists which fields can be set on which nodes.
 - `tree/plugin.ts` has the public types, and no code.
 
-Most nodes have no attributes, so attributes that plugins set are in a separate map.
-
 ## What must stay true
 
-- **Every way to read the tree has a cost.** For example, a plugin that reads the text of each of a thousand nested nodes would take quadratic time. `Walk.read` counts what plugins read, and throws an error when it's far more than the document has. A new `ctx` method that reads the tree must count what it reads too, or cache its result.
+- **Every read by a plugin counts.** For example, a plugin that reads the text of each of a thousand nested nodes would take quadratic time. `Walk.read` counts what plugins read, and throws an error when it's far more than the document has. A new `ctx` method that reads the tree must count what it reads too, or cache its result.
 - **Every edit counts what it adds.** The [budget](architecture-packages.md#limits) grows with content from plugins. If an edit doesn't count what it adds, a valid document could go over the limit.
-- **Strings are copied before they leave picomark.** JavaScript engines can store a short part of a long string as a reference to the whole string. If someone kept one link title, the whole document would then stay in memory. `own` (`tree/mdast.ts`) makes a real copy.
+- **Strings are copied before they leave picomark.** JavaScript engines can store a short part of a long string as a reference to the whole string. If an app kept one link title, the whole document would then stay in memory. `own` (`tree/mdast.ts`) makes a real copy.
 - **`/html/lite` doesn't include the plugin code.** Nothing that `/html/lite` uses may import `tree/visit.ts`.
-- **`/html` doesn't include the Markdown parser.** `/html` runs plugins with the same walk, so the walk can't import the parser. That's why each document carries the function that builds its pending nodes.
+- **`/html` doesn't include the Markdown block parser.** `/html` runs plugins with the same walk, so `tree/visit.ts` can't import that parser. That's why a document with pending nodes carries the function that builds them.

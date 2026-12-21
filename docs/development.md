@@ -4,7 +4,7 @@
 
 When priorities conflict, the higher one usually wins. A small gain in one isn't worth a large cost in another.
 
-1. **Security:** linear time and limited output on any input, including generated and malicious input. Written Markdown must not turn text into live markup.
+1. **Security:** any input, even a malicious one, must take linear time and have limited output. When picomark writes Markdown, text must not turn into live markup.
 2. **Correctness:** pass all tests of the latest CommonMark and GFM specs. Where the specs are silent or ambiguous:
    - For GFM syntax, usually follow GitHub. Check with `gh api -X POST /markdown -F mode=gfm -F text=@-`.
    - Otherwise, follow what most parsers agree on (cmark-gfm/GitHub, commonmark.js, markdown-it, micromark/remark).
@@ -43,17 +43,19 @@ For how the code works and where to make a change, see [Architecture](architectu
 | `@picomark/node` | picomark for servers and tools. | `@picomark/core`, `parse5` |
 | `@picomark/browser` | picomark for browsers. | `@picomark/core` |
 | `@picomark/plugin-math`, `@picomark/plugin-directives` | Extra Markdown syntax that users turn on with the `syntax` option. | `@picomark/core` |
-| Other `@picomark/plugin-*` | First-party plugins, one per package. | `@picomark/core` |
+| Other `@picomark/plugin-*` | Ready-made document plugins, one per package. | `@picomark/core`. `plugin-toc` also needs `@picomark/plugin-heading-ids`. |
 | `@picomark/vite` | Vite plugin that imports Markdown files. Also builds [picomark.dev](https://picomark.dev). | `@picomark/node` |
-| `@picomark/tests` | Private test suite (CommonMark, GFM, trees, Markdown, HTML → Markdown, browser, pathological, fuzz). | — |
-| `bench/` | Private benchmark suite (`picomark-bench`). | — |
-| `docs/site/` | Private package (`picomark-docs`) that builds [picomark.dev](https://picomark.dev) from `docs/*.md`. | — |
+| `@picomark/tests` | Private test suite. | — |
+| `bench/` | Private benchmarks. | — |
+| `docs/site/` | Private package that builds [picomark.dev](https://picomark.dev) from `docs/*.md`. | — |
 
-A package that imports only types from another package still lists it in `dependencies`, not `devDependencies`: its published `.d.ts` files import it, and strict package managers (pnpm, Yarn PnP) don't resolve undeclared packages. Plugins depend on `@picomark/core` with `workspace:^`, so they can share one copy of it with `@picomark/node` or `@picomark/browser`.
+If a package imports only types from another package, still list that package in `dependencies`, not in `devDependencies`. The published `.d.ts` files import it, so users need it installed too.
+
+Plugins depend on `@picomark/core` with `workspace:^`, so that they can share one copy of it with `@picomark/node` or `@picomark/browser`.
 
 Package READMEs use absolute URLs, as npm can't show relative links or images.
 
-What each entry point may load is in [Entry points](architecture-packages.md#entry-points).
+The [Entry points](architecture-packages.md#entry-points) section of the architecture docs lists what each entry point may load.
 
 ## Building and testing
 
@@ -68,13 +70,13 @@ pnpm check:packages   # after a build: publint and arethetypeswrong on each pack
 
 The [Tests](architecture-packages.md#tests) section of the architecture docs explains what each test suite checks.
 
-- **Direct TypeScript execution:** workspace packages resolve to `./src/*.ts` via the `@picomark/source` export condition (configured in `tsconfig.json` and `vitest.config.ts`, or `node --conditions=@picomark/source` for standalone scripts), so tests and type-checks don't require a build.
+- **No build needed for tests:** tests and type checks use the TypeScript sources of all packages. To use the sources in your own script, run it with `node --conditions=@picomark/source`. Without this flag, the script loads the last build.
 - **Node tests only:** `pnpm test:node`
-- **Plugin tests** live in each plugin's `test/node/` and `test/browser/` folders.
-- **Browser tests:** `browser/` folders run headless in Chromium and Firefox via Playwright. Install browsers once with `pnpm exec playwright install chromium firefox`.
-- **Fuzzing:** `pnpm fuzz` runs long fuzz campaigns in `packages/tests/fuzz/`.
-- **Mutation testing:** `pnpm mutate` runs StrykerJS on the security-related code (`stryker.config.mjs`), locally only. `--mutate` takes other files as one comma-separated list; all of `core` and `node` takes about 1.5 hours with 10 runners. Reports go to `scratch/stryker/`.
-- **Oracle fixtures:** `pnpm --filter @picomark/tests generate` rewrites `packages/tests/fixtures/markdown.json` and `html-markdown.json` with `remark-stringify`'s and `rehype-remark`'s output.
+- **Plugin tests** are in each plugin's `test/node/` and `test/browser/` folders.
+- **Browser tests** are in `browser/` folders, and run in Chromium and Firefox. Install the browsers once with `pnpm exec playwright install chromium firefox`.
+- **Fuzzing:** `pnpm fuzz` checks picomark with many more random documents than `pnpm test` does.
+- **Mutation testing:** `pnpm mutate` makes small changes to the security-related code, and reports the changes that no test notices. It's slow and doesn't run on CI.
+- **Expected output from unified:** the tests compare picomark with saved output of `remark-stringify` and `rehype-remark`. After you add a test case or update these packages, run `pnpm --filter @picomark/tests generate` to save their output again.
 
 ## Benchmarking
 
@@ -86,10 +88,10 @@ cd bench
 pnpm bench
 ```
 
-- Every timing run is wrapped in `flock ../scratch/bench.lock` to prevent concurrent runs.
-- Absolute throughput varies 20–40% day to day, so compare ratios within a run rather than docs/s across days.
-- Re-run the benchmarks only when benchmarked code in `core` or `node` changed. Comments, docs and renames don't need it. To measure a single change, see [Proving changes](#proving-changes).
-- Regenerate [docs/benchmarks.md](benchmarks.md) and its charts in `docs/public/benchmarks/` from a saved JSONL run:
+- Never run two benchmarks at the same time, as they slow each other down. `pnpm bench` waits for a lock. If you run a benchmark script directly, start it with `flock ../scratch/bench.lock`.
+- Only compare numbers from the same run. The speed of the same code can differ by 20–40% from day to day.
+- Run the benchmarks again only after changes to code that they measure, not after changes to comments, docs or names. To measure a single change, see [Proving changes](#proving-changes).
+- Don't edit [docs/benchmarks.md](benchmarks.md) or its charts by hand. Generate them from a saved run, from the root of the repository:
   ```sh
   node bench/report.mjs scratch/bench-runs/<run>.jsonl --write
   ```
@@ -103,7 +105,7 @@ pnpm --filter picomark-docs dev
 pnpm --filter picomark-docs build
 ```
 
-- **Pages:** every `docs/*.md` file and the READMEs of every plugin and of `@picomark/vite` are pages and must be listed in `docs/site/src/navigation.ts`. Link to other docs with relative paths, so the links also work on GitHub, and to those READMEs with GitHub URLs. The build turns both into site links and fails if a file doesn't exist. In READMEs, all links are full URLs.
+- **Pages:** every `docs/*.md` file and the READMEs of every plugin and of `@picomark/vite` are pages and must be listed in `docs/site/src/navigation.ts`. Link to other docs with relative paths, so the links also work on GitHub, and to those READMEs with GitHub URLs. The build turns both into site links and fails if a file doesn't exist.
 - **Playground:** its input is untrusted, as anyone can share a link to it. picomark runs in a worker with a time limit. The output is shown as text, or in an `<iframe sandbox>` that must never get `allow-scripts` or `allow-same-origin`. The content security policy in `docs/site/src/headers.ts` is the second layer. Changes to any of this need a security review.
 - **Dev server:** restart it after you add a page, or change `docs/site/vite.config.ts` or `docs/site/plugins/`. It reloads other changes by itself.
 
@@ -132,24 +134,24 @@ Every hot-path optimization must be backed by measurements. Less code is worth s
 
 ## Code style
 
-`oxfmt` (`.oxfmtrc.json`) and `oxlint` (`.oxlintrc.json`) enforce formatting, complexity, and nesting. Additional conventions:
+`oxfmt` and `oxlint` check the formatting, and how long and complex the code is. These rules aren't checked automatically:
 
-- Disable a lint rule only when splitting code measurably hurts speed/memory or splits a stateful class, and always include the reason (`// oxlint-disable-next-line max-params -- …`).
-- Files with code substantially copied or translated from another project start with a `Derived from X` header, and the project is credited in the `LICENSE` of the package that contains it. Following its behavior, or sharing a few lines, doesn't need either.
-- Character codes live in `packages/core/src/common/chars.ts`, named after their Unicode name; other magic numbers are named where used.
-- Use classes for stateful engines that reuse storage across calls, free functions for stateless logic, and no inheritance.
+- Disable a limit on length or complexity only when splitting the code would measurably hurt speed or memory, or break up a class with shared state. When you disable any lint rule, give the reason: `// oxlint-disable-next-line max-params -- …`.
+- If much of a file is copied or translated from another project, start the file with a `Derived from X` comment, and credit the project in the `LICENSE` of the package. Code that only behaves the same, or shares a few lines, needs neither.
+- Character codes live in `packages/core/src/common/chars.ts`, and use their Unicode names. Give other numbers with a special meaning a name in the file that uses them.
+- Use a class only for code that keeps state, such as the parsers and writers. Use plain functions for everything else, and no inheritance.
 - Errors start with `picomark:`, state what is wrong, and format values with `describe()`. Internal errors name the function and node type.
 
 ### Comments
 
-- Comment only what's easy to get wrong: security reasoning (escaping, limits, budgets, why input is rejected), spec or remark quirks matched on purpose, non-obvious invariants and ordering, and deliberate performance tricks.
-- Don't restate the code or its names, narrate history, add section banners, or excuse a bug or workaround. Fix it or open an issue instead.
-- Keep magic comments, such as `oxlint-disable…`, `@ts-expect-error`, Stryker markers, `// falls through`, `/* @__PURE__ */` and `/* @__NO_SIDE_EFFECTS__ */`, and the `Derived from` license headers.
-- Every public export, its option fields and the plugin `ctx` get a short, plain `/** … */` doc comment that shows on hover: what it does, defaults and when it throws, with an example only where it helps, and no JSDoc tags such as `@param`.
+- Comment only what's easy to get wrong: security, odd behavior of the specs or remark that we match on purpose, assumptions that other code relies on, code that must run in a certain order, and performance tricks.
+- Don't repeat what the code says, and don't describe how it used to work. Don't use a comment to excuse a bug: fix the bug or open an issue.
+- Keep comments that tools read, such as `oxlint-disable…` and `/* @__PURE__ */`, and the `Derived from` comments.
+- Give every public export, option and `ctx` method a short `/** … */` comment, which editors show on hover. Say what it does, its default and when it throws. Add an example only where it helps, and don't use JSDoc tags such as `@param`.
 
 ## Releasing
 
-All published packages share one version and are released together, even those that didn't change. Pushing a version tag starts the release workflow, which checks and packs the packages, waits for a maintainer's approval, publishes them to npm and creates the GitHub release from the changelog. Before tagging, the version must be set in every published package, the changelog must have a section for it, the playground must have a bundle of it, and CI must pass on `release`. [RELEASING.md](../.github/RELEASING.md) has the exact steps.
+All published packages share one version and are released together, even those that didn't change. Pushing a version tag starts the release workflow, which publishes the packages to npm after a maintainer approves it. [RELEASING.md](../.github/RELEASING.md) has the steps.
 
 ### Adding a package
 
