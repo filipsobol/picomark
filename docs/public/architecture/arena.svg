@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="anatomy" viewBox="0 0 700 566" width="700" height="566" role="img" aria-label="A tree of seven numbered nodes, and the array that holds them. Node 2, the heading, stores its kind, its parent 1, its first child 3 and its next sibling 6.">
+<svg xmlns="http://www.w3.org/2000/svg" class="anatomy" viewBox="0 0 700 686" width="700" height="686" role="img" aria-label="A tree of seven numbered nodes, and the array that holds them. Node 2, the heading, stores its kind, its parent 1, its first child 3 and its next sibling 6.">
 <style>
 svg:root { color-scheme: light dark; }
 .anatomy { font: 13px Inter, system-ui, sans-serif; fill: var(--color-muted, light-dark(#525252, #a6a9b4)); }
@@ -15,9 +15,15 @@ svg:root { color-scheme: light dark; }
 .anatomy .next { stroke-dasharray: 4 3; }
 .anatomy .edge { stroke: light-dark(#bdbdbd, #5b5f6b); }
 </style>
-<rect class="card" width="700" height="566" rx="10"/>
+<rect class="card" width="700" height="686" rx="10"/>
 <text class="title" x="20" y="32">How an array holds a tree</text>
-<text x="20" y="52">The heading # Hi *you*, then the paragraph Bye. Each number is a position in the array.</text>
+<text x="20" y="52">A heading, then a paragraph. Each number is a position in the array.</text>
+<text class="name" x="20" y="86">The Markdown</text>
+<rect class="top" x="20" y="98" width="660" height="72" rx="4"/>
+<text class="mono" x="34" y="119"># Hi *you*</text>
+<text class="mono" x="34" y="159">Bye</text>
+<text class="name" x="20" y="204">The tree</text>
+<g transform="translate(0 120)">
 <path class="line" d="M86 124V156"/>
 <polygon class="head" points="81,155 91,155 86,164"/>
 <path class="line" d="M86 192V224"/>
@@ -32,7 +38,7 @@ svg:root { color-scheme: light dark; }
 <polygon class="head" points="209,241 209,251 218,246"/>
 <rect class="front" x="20" y="96" width="132" height="28" rx="14"/>
 <text class="name" x="86" y="114" text-anchor="middle">1 root</text>
-<rect class="mark" x="20" y="164" width="132" height="28" rx="14"/>
+<rect class="mark edge" x="20" y="164" width="132" height="28" rx="14"/>
 <text class="name" x="86" y="182" text-anchor="middle">2 heading</text>
 <rect class="front" x="20" y="232" width="132" height="28" rx="14"/>
 <text class="name" x="86" y="250" text-anchor="middle">3 text “Hi ”</text>
@@ -89,4 +95,5 @@ svg:root { color-scheme: light dark; }
 <text x="597.5" y="495" text-anchor="middle">Next sibling</text>
 <text class="mono" x="597.5" y="513" text-anchor="middle">6</text>
 <text x="20" y="546">Each node also stores its last child, previous sibling and source positions. Strings are in other arrays.</text>
+</g>
 </svg>

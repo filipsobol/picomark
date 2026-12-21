@@ -11,10 +11,10 @@ The parser works in two steps. First, the block parser finds the structure of th
 `Blocks` in `parse/block.ts` reads one line at a time. It keeps a stack of the blocks that are still open, from the document down to the innermost block. For `> - a`, the stack holds the document, a quote, a list, a list item and a paragraph. Each line goes through three steps:
 
 1. **Continue:** `continueContainers` (`parse/block-continue.ts`) checks which open blocks the line belongs to. For example, a quote needs a `>`, and a list item needs enough indentation.
-2. **Open:** `openBlocks` looks at the rest of the line and opens new blocks, such as a heading or another list. Before it opens a block, it closes the blocks that didn't continue. Some blocks, such as a heading, are then complete, and the line skips step 3.
-3. **Add:** `addLine` adds the rest of the line to the innermost block. If no new block was opened, `addLine` closes the blocks that didn't continue.
+2. **Open:** `openBlocks` looks at the rest of the line and opens new blocks, such as a heading or another list. Some blocks, such as a heading, take the whole line, so the line skips step 3.
+3. **Add:** `addLine` adds the rest of the line to the innermost block.
 
-Step 3 has one exception. Plain text after a paragraph in a quote or a list item belongs to that paragraph, even without the `>` or the indentation. The CommonMark spec calls this _lazy continuation_.
+Step 1 doesn't close the blocks that the line doesn't belong to, because the line may still continue a paragraph inside them. Plain text after a paragraph in a quote or a list item belongs to that paragraph, even without the `>` or the indentation. The CommonMark spec calls this _lazy continuation_. Otherwise, those blocks are closed before the line adds anything.
 
 Running these steps for every line of a long code block would waste time. `skipLines` jumps over lines that can't change anything, for example all lines before the next possible closing fence.
 
@@ -31,7 +31,6 @@ This is enough to walk the blocks as a tree, so blocks don't need lists of their
 Some things are only known at the end of a block, so `close` handles them:
 
 - **Definitions** (`[d]: /docs`) look like a paragraph until the paragraph ends. Then `stripDefinitions` takes them out of the paragraph.
-- **Task markers** (`[x]`) are found after the definitions. So `[ ] [a]: /url` is a task with the text `[a]: /url`, not an empty task.
 - **Loose lists** need all their items first. `spread` works out which lists and items have blank lines between their parts.
 
 ## Inline content
@@ -61,7 +60,7 @@ Slots never move. The parser only knows whether a `*` is emphasis once it finds 
 
 ### Emphasis
 
-`parse/inline-delimiters.ts` pairs up `*`, `_` and `~`, with the algorithm from the CommonMark spec. Runs of these characters wait in a list until the end of the text, or until a link around them closes. Then `resolveDelimiters` matches each closing run with the nearest run that can open it.
+`parse/inline-delimiters.ts` pairs up `*`, `_` and `~`, with the algorithm from the CommonMark spec. A run is one or more of the same character in a row, such as `**`. Runs wait in a list until the end of the text, or until a link around them closes. Then `resolveDelimiters` matches each closing run with the nearest run that can open it.
 
 ## One module per syntax
 
@@ -83,7 +82,7 @@ Plugins can turn on two kinds of syntax: math and container directives. `common/
 - **Math:** core already knows how to find `$…$` and `$$`, because they work almost like code. The plugin turns on this part of the parser, and says what math becomes in HTML, mdast and Markdown.
 - **Directives:** the plugin also parses the opening line, such as `:::note[Title]{.wide}`. Core handles the closing line and the blocks inside.
 
-An app can have two copies of core: one that the plugin imports, and one that the main package imports. So nothing that a hook needs may depend on state in the plugin's copy. For example, `start` gets `unescape` from the parser instead of importing it, because only the main package's copy can decode named character references.
+An app can have two copies of core: one that the plugin imports, and one that the main package imports. So code that a hook imports from core can't rely on anything that was set up in the main package's copy. For example, only that copy can decode named character references such as `&copy;`. The parser therefore passes its `unescape` function to the `start` hook, so that the plugin doesn't import its own.
 
 ## Source positions
 
@@ -93,7 +92,7 @@ The text of a block isn't always one range of the source, because the parser cut
 
 ## What must stay true
 
-- **Parsing takes linear time, on any input.** Each search either moves forward, or remembers that it failed. For example, when a code span finds no closing backticks, the parser remembers where the last run of each length is. A thousand more attempts then cost nothing. A new search needs the same care.
+- **Parsing takes linear time, on any input.** Each search either moves forward, or remembers that it failed. For example, when a code span has no closing backticks, the parser remembers that there are none. Otherwise, a thousand unclosed code spans would each search the rest of the text. A new search needs the same care.
 - **No recursion for nesting.** Markdown can nest thousands of levels deep, and recursion would overflow the stack. Use the stack of open blocks, or a loop. Directives are the exception: they may use recursion, because the plugin limits how deep they nest.
 - **One inline scan at a time.** All calls share the arrays behind the slots, so that each paragraph doesn't allocate its own. Finish reading the slots of one text before you scan the next one.
 - **The fast path and the tree path read the same slots.** If a new construct needs a different value in the tree, check `inline.tree`, as `parseCodeSpan` does.

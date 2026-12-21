@@ -14,7 +14,7 @@ svg:root { color-scheme: light dark; }
 .anatomy .fast.line { stroke: #e4572e; stroke-width: 3; }
 .anatomy .fast.head { fill: #e4572e; }
 .anatomy .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; fill: light-dark(#171717, #e6e7eb); white-space: pre; font-variant-ligatures: none; }
-.anatomy .mark { fill: light-dark(#fde6df, #4d3129); }
+.anatomy .mark { fill: light-dark(#fde6df, #4d3129); stroke: light-dark(#bdbdbd, #5b5f6b); }
 </style>
 <rect class="card" width="700" height="540" rx="10"/>
 <text class="title" x="20" y="32">What runs when</text>

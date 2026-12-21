@@ -25,7 +25,7 @@ The code follows `remark-stringify`, and uses the same names for its options. It
 
 ## From a tree to text
 
-`renderMarkdown` (`markdown/writer.ts`) works in two steps: `normalize` fixes the tree, and `MarkdownWriter` writes it. `markdownSettings` (`markdown/options.ts`) has already checked the options, before anything was parsed.
+`renderMarkdown` (`markdown/writer.ts`) works in two steps: `normalize` fixes the tree, and `MarkdownWriter` writes it.
 
 ### 1. Normalize
 
@@ -45,7 +45,7 @@ The writer relies on these changes. For example, it knows that bold text never c
 
 `#flow` writes everything that contains blocks: the document, quotes, lists, list items, footnotes and directives. It uses a stack instead of recursion. Each line gets its whole prefix, such as `> ` and spaces, when it's written. So a finished block never needs to be indented again. Indenting it again at each level would take quadratic time.
 
-`#between` decides what goes between two blocks. That's usually a blank line, or a single line ending in a tight list. Some pairs of blocks need more care. For example, a paragraph right after another paragraph would join it. So there's always a blank line between two paragraphs, even in a tight list.
+`#between` decides what goes between two blocks. That's usually a blank line. In a tight list, which has no blank lines between its items, it's usually a single line ending. Some pairs of blocks need more care. For example, two paragraphs without a blank line between them would become one. So there's always a blank line between two paragraphs, even in a tight list.
 
 ### 3. Write text
 
@@ -55,15 +55,11 @@ Whether a character needs a backslash depends on where the text is. For example,
 
 A backslash isn't always enough. For example, `**Tip 💡**text` isn't bold in CommonMark, because of the emoji before the closing `**`. `markdown/attention.ts` checks the characters around each marker. When it has to, it writes a character as a character reference: `**Tip 💡**&#x74;ext`.
 
-After that, `guardLines` (`markdown/text.ts`) checks that no line of a paragraph starts another block. A plugin can insert HTML that contains line breaks, so the escaping of text alone can't prevent this.
-
-## Tables
-
-`markdown/table.ts` lines up the pipes. In a table with many rows, one very long cell could make the output huge, so alignment has a budget of its own. If a table would go over that budget, it's written without alignment, instead of throwing an error. The padding is only for looks.
+After that, `guardLines` (`markdown/text.ts`) makes sure that no line of a paragraph starts another block. Escaping the text isn't enough, because a paragraph can also contain HTML from a plugin, with line breaks in it.
 
 ## What must stay true
 
-- **Both rules above must hold for any tree.** Fuzzers check them with Markdown, HTML and trees that plugins build. After a change here, run `pnpm fuzz --only markdown,html,trees,idempotent,escape`. A change here also needs a [security review](development.md#making-changes).
-- **Other parsers read this Markdown too.** Output that only picomark reads correctly isn't enough.
-- **The writer must know which syntax is in use.** For example, with `gfm: false`, it doesn't escape bare URLs. Text that a syntax plugin would read differently is only escaped if that plugin is in the `syntax` option.
-- **Recursion only inside text.** Blocks use a stack. Links, bold, emphasis and strikethrough may use recursion. `normalize` never leaves one of them inside another of the same kind, so they're at most four levels deep.
+- **Text never comes back as markup, and the Markdown reads back as the same tree.** These two rules from the start of the page must hold for any tree. Fuzzers check them with Markdown, HTML and trees that plugins build. After you change the writer, run `pnpm fuzz --only markdown,html,trees,idempotent,escape`. The change also needs a [security review](development.md#making-changes).
+- **Other parsers must read the Markdown correctly too.** It isn't enough that picomark does.
+- **The writer only escapes syntax that's turned on.** For example, with `gfm: false`, it doesn't escape bare URLs. It escapes a `$` that could start math only if the math plugin is in the `syntax` option.
+- **No recursion for blocks.** Blocks can nest thousands of levels deep, so the writer uses a stack for them. Links, bold, emphasis and strikethrough may use recursion. `normalize` never leaves one of them inside another of the same kind, so they're at most four levels deep.
