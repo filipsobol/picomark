@@ -64,6 +64,19 @@ test('links inside the site lead somewhere', ({ expect }) => {
 	expect(broken).toEqual([]);
 });
 
+test('the header marks the section of the page', ({ expect }) => {
+	const current = (file: string) => {
+		const values = attributes(file, ['href', 'aria-current']);
+
+		return values[values.indexOf('true') - 1];
+	};
+
+	expect(current('docs/security.html')).toBe('/docs/getting-started');
+	expect(current('docs/plugin-api.html')).toBe('/docs/plugins');
+	expect(current('playground.html')).toBe('/playground');
+	expect(current('index.html')).toBeUndefined();
+});
+
 test('every page has its own social preview image', async ({ expect }) => {
 	const pages = readdirSync(DIST, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.html'));
 	const images = pages.flatMap((page) =>
