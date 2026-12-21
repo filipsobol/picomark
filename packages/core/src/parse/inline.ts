@@ -58,6 +58,10 @@ import type { SyntaxHooks } from '../common/syntax.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Blocks } from './block.ts';
 
+// Matches pairs of brackets that a URL can contain, such as `[0]`, but not one around another URL. Matches other brackets
+// one by one.
+const URL_BRACKETS = /\[(?![^\s<[\]]*(?:www\.|:\/\/))[^\s<[\]]*\]|[[\]]/g;
+
 /**
  * Scans inline content into slots in source order; resolving emphasis and links only annotates slots. `InlineBuilder`
  * turns them into tree nodes, and `InlineRenderer`, without a tree, into HTML.
@@ -78,6 +82,10 @@ export class Inline {
 	slots = 0;
 
 	bracketCount = 0;
+	// Offset of the first URL skipped inside brackets that aren't a link, or 0. A second scan links it and later ones.
+	skipped = 0;
+	// What the second scan reads URLs in brackets from (see `maskText`). Empty in the first scan.
+	masked = '';
 	private lastBracket = -1;
 	private lastLink = -1;
 	// Opening slots of email literals inside brackets, unlinked when a bracket around them becomes a link.
@@ -96,7 +104,7 @@ export class Inline {
 	}
 
 	private reset(): void {
-		this.slots = this.bracketCount = 0;
+		this.slots = this.bracketCount = this.skipped = 0;
 		this.lastBracket = this.lastLink = -1;
 
 		// Setting `length` takes a slow path even on an empty array, and this runs once per inline run.
@@ -207,6 +215,12 @@ export class Inline {
 
 		if (this.emails.length !== 0) {
 			resolveEmailLiterals(this, text);
+		}
+
+		if (this.skipped !== 0) {
+			this.masked = maskText(text, this.slots);
+			this.collect(text);
+			this.masked = '';
 		}
 	}
 
@@ -452,6 +466,10 @@ export class Inline {
 		nodeFlags[slot] = direct ? 0 : scan.referenceType;
 		slotTo[slot] = next;
 
+		if (this.skipped > start) {
+			this.skipped = 0;
+		}
+
 		if (image) {
 			const breaks = this.softBreaks;
 
@@ -486,4 +504,24 @@ function linkKind(image: boolean, reference: boolean): number {
 	}
 
 	return image ? IMAGE : LINK;
+}
+
+// Replaces what a URL in brackets can't contain with spaces: links, images, code and other leaves, escapes, and brackets
+// except for simple pairs. No slot has the characters of matched emphasis, so they become spaces too.
+function maskText(text: string, slots: number): string {
+	let masked = '';
+
+	for (let slot = 0; slot < slots; slot++) {
+		const from = slotFrom[slot];
+		const to = slotTo[slot];
+
+		// Slots inside a link or image are already masked with it.
+		if (from >= masked.length) {
+			const ends = slotKind[slot] === LEAF || (slotKind[slot] !== RUN && /[\\[!]/.test(text[from]));
+
+			masked = ends ? masked.padEnd(to) : masked.padEnd(from) + text.slice(from, to);
+		}
+	}
+
+	return masked.replace(URL_BRACKETS, (run) => (run.length === 1 ? ' ' : run));
 }

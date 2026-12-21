@@ -182,9 +182,13 @@ test.each([
 	// What an unclosed construct scanned ahead for stays in its paragraph.
 	['a `b\n\nc `d` e', '<p>a `b</p>\n<p>c <code>d</code> e</p>\n'],
 	['x <!-- a\n\ny <!-- b --> c', '<p>x &lt;!-- a</p>\n<p>y <!-- b --> c</p>\n'],
-	['[www.a.com\n\n[x](y)', '<p>[www.a.com</p>\n<p><a href="y">x</a></p>\n'],
+	['[www.a.com\n\n[x](y)', '<p>[<a href="http://www.a.com">www.a.com</a></p>\n<p><a href="y">x</a></p>\n'],
 	['a@b.com_\n\n[x](y)_', '<p>a@b.com_</p>\n<p><a href="y">x</a>_</p>\n'],
-	['[www.a.com [b](c)', '<p>[www.a.com <a href="c">b</a></p>\n'],
+	[
+		'[www.a.com]\n\n[www.a.com/b]',
+		'<p>[<a href="http://www.a.com">www.a.com</a>]</p>\n<p>[<a href="http://www.a.com/b">www.a.com/b</a>]</p>\n',
+	],
+	['[www.a.com [b](c)', '<p>[<a href="http://www.a.com">www.a.com</a> <a href="c">b</a></p>\n'],
 	['a \t\nb', '<p>a\nb</p>\n'],
 ])('inline content after unclosed constructs: %j', (markdown, html) => {
 	expect(renderBoth(markdown)).toBe(html);

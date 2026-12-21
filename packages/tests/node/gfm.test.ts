@@ -96,24 +96,63 @@ test('literal autolinks drop trailing punctuation and unbalanced parentheses', (
 test('literal autolinks need a boundary and are not linked inside link text', () => {
 	expect(markdownToHtml('xwww.a.com ahttp://a.com "http://a.com" _www.a.com_ [www.a.com](/u) [x www.a.com]')).toBe(
 		'<p>xwww.a.com ahttp://a.com &quot;<a href="http://a.com">http://a.com</a>&quot; ' +
-			'<em><a href="http://www.a.com">www.a.com</a></em> <a href="/u">www.a.com</a> [x www.a.com]</p>\n',
+			'<em><a href="http://www.a.com">www.a.com</a></em> <a href="/u">www.a.com</a> ' +
+			'[x <a href="http://www.a.com">www.a.com</a>]</p>\n',
 	);
 });
 
-test('only email literals link inside brackets, like GitHub', () => {
-	expect(renderBoth('[ https://a.com')).toBe('<p>[ https://a.com</p>\n');
+// Like in remark. GitHub links these URLs in files (`mode=markdown` in its API), but not in comments (`mode=gfm`).
+test('literal autolinks link inside brackets that are no link or image', () => {
+	expect(renderBoth('[ https://a.com')).toBe('<p>[ <a href="https://a.com">https://a.com</a></p>\n');
 	expect(renderBoth('[see https://example.com/a and www.example.com]')).toBe(
-		'<p>[see https://example.com/a and www.example.com]</p>\n',
+		'<p>[see <a href="https://example.com/a">https://example.com/a</a> and ' +
+			'<a href="http://www.example.com">www.example.com</a>]</p>\n',
+	);
+	expect(renderBoth('[www.a.com] ![www.a.com](/i)')).toBe(
+		'<p>[<a href="http://www.a.com">www.a.com</a>] <img src="/i" alt="www.a.com" /></p>\n',
+	);
+	expect(renderBoth('[http://a.com [http://b.com](/u)]')).toBe(
+		'<p>[<a href="http://a.com">http://a.com</a> <a href="/u">http://b.com</a>]</p>\n',
 	);
 	expect(renderBoth('[a] https://a.com')).toBe('<p>[a] <a href="https://a.com">https://a.com</a></p>\n');
 	expect(renderBoth('[a@b.com]')).toBe('<p>[<a href="mailto:a@b.com">a@b.com</a>]</p>\n');
-	// When the bracket becomes a link, the literal is its text again, with escapes, references and emphasis.
+	// When the bracket becomes a link, the literal is its text, with escapes, references and emphasis.
 	expect(renderBoth('[see http://a.com/\\]x](u)')).toBe('<p><a href="u">see http://a.com/]x</a></p>\n');
 	expect(renderBoth('[x http://a.com/*b*&amp;c](u)')).toBe(
 		'<p><a href="u">x http://a.com/<em>b</em>&amp;c</a></p>\n',
 	);
 	// Outside brackets, `www.` after a bracket still isn't linked, as in the spec and on GitHub.
 	expect(renderBoth('\\[www.a.com ]www.a.com')).toBe('<p>[www.a.com ]www.a.com</p>\n');
+});
+
+test.each([
+	// Brackets end the URL, except for a simple pair in it.
+	[
+		'[https://a.com/a[0]=1&b[c]]',
+		'[<a href="https://a.com/a%5B0%5D=1&amp;b%5Bc%5D">https://a.com/a[0]=1&amp;b[c]</a>]',
+	],
+	['[https://a.com/a[0 1]]', '[<a href="https://a.com/a">https://a.com/a</a>[0 1]]'],
+	['[https://a.com/a[0<1]]', '[<a href="https://a.com/a">https://a.com/a</a>[0&lt;1]]'],
+	['[https://a.com/a[b[0]]]', '[<a href="https://a.com/a">https://a.com/a</a>[b[0]]]'],
+	['[https://a.com/a[0', '[<a href="https://a.com/a">https://a.com/a</a>[0'],
+	['[http://a_b[www.a.com]]', '[http://a_b[<a href="http://www.a.com">www.a.com</a>]]'],
+	['[https://a.com/x][foo]', '[<a href="https://a.com/x">https://a.com/x</a>][foo]'],
+	['[https://a.com/x[b](c)]', '[<a href="https://a.com/x">https://a.com/x</a><a href="c">b</a>]'],
+	['[https://a.com/x![b](c)]', '[<a href="https://a.com/x">https://a.com/x</a><img src="c" alt="b" />]'],
+	['[[a](b) https://c.d]', '[<a href="b">a</a> <a href="https://c.d">https://c.d</a>]'],
+	// So does a backslash, but only if it escapes something.
+	['[https://a.com/\\]x]', '[<a href="https://a.com/">https://a.com/</a>]x]'],
+	['[https://a.com/a\\b]', '[<a href="https://a.com/a%5Cb">https://a.com/a\\b</a>]'],
+	// And so do code and emphasis, but not a `*`, `_` or `~` that stays text.
+	['[https://a.com/`b`]', '[<a href="https://a.com/">https://a.com/</a><code>b</code>]'],
+	['[https://a.com/*b*c]', '[<a href="https://a.com/">https://a.com/</a><em>b</em>c]'],
+	['[*https://a.com/x*y]', '[<em><a href="https://a.com/x">https://a.com/x</a></em>y]'],
+	['[https://a.com/*/~b_c.js]', '[<a href="https://a.com/*/~b_c.js">https://a.com/*/~b_c.js</a>]'],
+	['[*https://a.com/a[0*]]', '[<em><a href="https://a.com/a">https://a.com/a</a>[0</em>]]'],
+	['[_https://a.com_-b]', '[<em><a href="https://a.com">https://a.com</a></em>-b]'],
+	['[_www.a_.b.c]', '[<em><a href="http://www.a">www.a</a></em>.b.c]'],
+])('what ends a literal autolink inside brackets: %j', (markdown, html) => {
+	expect(renderBoth(markdown)).toBe(`<p>${html}</p>\n`);
 });
 
 test('strikethrough needs equal runs of one or two tildes', () => {

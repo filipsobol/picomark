@@ -29,7 +29,7 @@ The HTML has the same elements and attributes as in unified, including footnotes
 
 picomark follows the CommonMark and GFM specs. Two details differ from the examples in the GFM spec, as they do in remark and on GitHub: task lists have class names, and `ftp://` addresses don't become links.
 
-In a few unusual cases, picomark follows the specs or GitHub where remark doesn't. For example, remark turns the URL in `[https://example.com]` into a link, while picomark and GitHub leave it as text.
+In a few unusual cases, picomark follows the specs or GitHub where remark doesn't.
 
 ## Markdown output
 

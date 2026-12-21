@@ -191,12 +191,20 @@ export function parseLiteralAutolink(inline: Inline, text: string, i: number, be
 		return parseEmailLiteral(inline, text, i, begin);
 	}
 
-	// Like GitHub (cmark-gfm), only email literals link inside brackets; remark links URLs there too.
+	let source = text;
+
+	// Brackets may become a link, which can't hold others: URLs in them wait for a second scan (see `collect`).
 	if (inline.bracketCount !== 0) {
-		return -1;
+		if (inline.masked === '') {
+			inline.skipped ||= i;
+
+			return -1;
+		}
+
+		source = inline.masked;
 	}
 
-	const start = code === FULL_STOP ? wwwLiteral(inline, text, i) : schemeLiteral(inline, text, i, begin);
+	const start = code === FULL_STOP ? wwwLiteral(inline, source, i) : schemeLiteral(inline, source, i, begin);
 
 	if (start === -1) {
 		return -1;
