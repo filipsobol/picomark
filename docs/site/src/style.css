@@ -271,14 +271,36 @@
 	}
 
 	& .markdown-alert {
-		@apply my-6 border-l-4 border-line pl-4;
+		--alert: light-dark(var(--color-blue-700), var(--color-blue-400));
+
+		@apply my-6 border-l-4 border-(--alert) pl-4;
 	}
 
 	& .markdown-alert-title {
-		@apply flex items-center gap-2 font-semibold;
+		@apply mb-1 flex items-center gap-2 font-semibold text-(--alert);
 
 		& svg {
 			@apply fill-current;
 		}
+
+		& + * {
+			@apply mt-0;
+		}
+	}
+
+	& .markdown-alert-tip {
+		--alert: light-dark(var(--color-emerald-700), var(--color-emerald-400));
+	}
+
+	& .markdown-alert-important {
+		--alert: light-dark(var(--color-violet-700), var(--color-violet-400));
+	}
+
+	& .markdown-alert-warning {
+		--alert: light-dark(var(--color-yellow-700), var(--color-amber-500));
+	}
+
+	& .markdown-alert-caution {
+		--alert: light-dark(var(--color-red-700), var(--color-red-400));
 	}
 }
