@@ -6,6 +6,8 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+## 0.5.0
+
 ### Breaking changes
 
 #### Safe by default
