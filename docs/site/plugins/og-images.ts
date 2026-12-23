@@ -27,7 +27,7 @@ const LOGO = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3
 	<circle cx="76" cy="54" r="22" fill="none" stroke="#DBD6CB" stroke-width="12"/>
 	<circle cx="76" cy="54" r="7.5" fill="#E4572E"/>
 </svg>`)}`;
-// The title and description of the landing page repeat the name, which is already in the image.
+// The title of the landing page repeats the name, which is already in the image.
 const LANDING: Card = {
 	title: 'A fast and safe Markdown processor for JavaScript',
 	description: 'Turn Markdown into HTML and back, and customize it with plugins.',

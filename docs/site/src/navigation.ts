@@ -132,11 +132,6 @@ export const NAVIGATION: { title: string; plugins?: true; pages: (Page | Link)[]
 		title: 'Contributing',
 		pages: [
 			{
-				slug: 'development',
-				title: 'Development guide',
-				description: 'Priorities, conventions and commands for working on picomark.',
-			},
-			{
 				slug: 'architecture',
 				title: 'Architecture overview',
 				description: 'How picomark works inside, from input to output, and where to make a change.',
@@ -170,6 +165,11 @@ export const NAVIGATION: { title: string; plugins?: true; pages: (Page | Link)[]
 				slug: 'architecture-packages',
 				title: 'Packages, limits and tests',
 				description: 'How the code is split up, what limits hostile input, and which tests prove what.',
+			},
+			{
+				slug: 'development',
+				title: 'Development guide',
+				description: 'Priorities, conventions and commands for working on picomark.',
 			},
 		],
 	},
