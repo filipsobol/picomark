@@ -16,7 +16,7 @@ import type { MarkdownPage } from './article.ts';
 import type { Link, Page } from './navigation.ts';
 
 const DESCRIPTION =
-	"A fast and safe Markdown processor for JavaScript. Turn Markdown into HTML that's safe by default, customize it with plugins, or convert HTML back to Markdown.";
+	"Turn Markdown into HTML that's safe by default, customize it with plugins, or convert HTML back to Markdown.";
 
 const rendered = import.meta.glob<MarkdownPage>(['../../*.md', '../../../packages/{plugin-*,vite}/README.md'], {
 	eager: true,
@@ -88,7 +88,7 @@ ${['/', '/playground', ...docs.map(({ slug }) => `/docs/${slug}`)].map((path) =>
 `,
 	'llms.txt': `# picomark
 
-> ${DESCRIPTION}
+> A fast and safe Markdown processor for JavaScript. ${DESCRIPTION}
 
 ${NAVIGATION.map(
 	({ title, pages }) =>
