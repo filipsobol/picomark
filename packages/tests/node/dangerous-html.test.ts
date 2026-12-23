@@ -77,6 +77,7 @@ test.each([
 	expect(render(`[*a* b](${url} "t") ![c *d*](${url})`)).toBe('<p><em>a</em> b c d</p>\n');
 	expect(render(`[a] [b][a] ![c][a]\n\n[a]: ${url}`)).toBe('<p>a b c</p>\n');
 	expect(JSON.stringify(markdownToHast(`[a](${url}) ![b](${url})`))).not.toMatch(/"(href|src)"/);
+	expect(JSON.stringify(markdownToHast(`[a] ![b][a]\n\n[a]: ${url}`))).not.toMatch(/"(href|src)"/);
 });
 
 test('autolinks with unsafe URLs become their text', () => {
@@ -86,6 +87,8 @@ test('autolinks with unsafe URLs become their text', () => {
 test.each([
 	['data:image/png;base64,x', 'data:image/png;base64,x'],
 	['data:image/webp,x', 'data:image/webp,x'],
+	['data:image/gif;base64,x', 'data:image/gif;base64,x'],
+	['data:image/jpeg,x', 'data:image/jpeg,x'],
 	['tel:1', 'tel:1'],
 	['vscode:x', 'vscode:x'],
 	['/javascript:x', '/javascript:x'],
@@ -107,6 +110,9 @@ test('`allowDangerousHtml` keeps raw HTML and comments, but not unsafe URLs', ()
 	expect(
 		markdownToHast('a <i> [b](javascript:x)', { ...DANGEROUS, position: false }).children[0].children,
 	).toMatchObject([{ value: 'a ' }, { type: 'raw', value: '<i>' }, { value: ' ' }, { type: 'text', value: 'b' }]);
+	expect(markdownToHast('![a<!-- c -->](u)', DANGEROUS).children[0]).toMatchObject({
+		children: [{ properties: { alt: 'a<!-- c -->' } }],
+	});
 });
 
 test('only `true` turns `allowDangerousHtml` on', () => {
@@ -133,6 +139,9 @@ test('markdownToHast makes text and `br` elements of raw HTML', () => {
 		element('p', [text('<div>\na'), element('br'), text('b\n</div>')]),
 	]);
 	expect(hast('<!-- a -->')).toStrictEqual([]);
+	expect(hast('![a<!-- c -->\\<!-- d -->](u)')).toMatchObject([
+		{ children: [{ properties: { alt: 'a<!-- d -->' } }] },
+	]);
 	// Like in the HTML, the paragraph of a block isn't unwrapped in a tight list.
 	expect(hast('- <hr>')).toStrictEqual([
 		element('ul', [text('\n'), element('li', [text('\n'), element('p', [text('<hr>')]), text('\n')]), text('\n')]),

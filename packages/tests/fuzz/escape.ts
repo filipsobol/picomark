@@ -205,3 +205,67 @@ const withoutWhitespace = (value: unknown) =>
 		.replaceAll('\0', '\uFFFD')
 		.replace(/<!--(?:-?>|[^]*?(?:-->|$))/g, '')
 		.replace(/\s+/g, '');
+
+// What the first-party plugins add to picomark's own elements.
+const PLUGIN_VOCABULARY: Record<string, string[]> = {
+	a: ['aria-hidden', 'tabindex', 'rel', 'target'],
+	div: ['class', 'title'],
+	h1: ['id'],
+	h2: ['id'],
+	h3: ['id'],
+	h4: ['id'],
+	h5: ['id'],
+	h6: ['id'],
+	p: ['class'],
+	path: ['d'],
+	span: ['class'],
+	svg: ['class', 'viewBox', 'version', 'width', 'height', 'aria-hidden'],
+};
+
+/**
+ * Returns what's unsafe in `html`, the output of the default options with any first-party plugins, or undefined. The URLs
+ * are parsed as browsers do rather than with picomark's own rule, which would miss the same URLs.
+ */
+export function checkSafe(html: string): string | undefined {
+	const problems: string[] = [];
+
+	const visit = (node: Node) => {
+		if (node.nodeName === '#comment') {
+			problems.push('comment');
+		}
+
+		if ('tagName' in node) {
+			const allowed = [VOCABULARY, PLUGIN_VOCABULARY].flatMap((vocabulary) => vocabulary[node.tagName] ?? []);
+
+			if (!VOCABULARY[node.tagName] && !PLUGIN_VOCABULARY[node.tagName]) {
+				problems.push('element ' + node.tagName);
+			}
+
+			for (const { name, value } of node.attrs) {
+				if (!allowed.includes(name)) {
+					problems.push(`attribute ${node.tagName} ${name}`);
+				} else if ((name === 'href' || name === 'src') && runsOrReadsFiles(value)) {
+					problems.push('url ' + value);
+				}
+			}
+		}
+
+		if ('childNodes' in node) {
+			node.childNodes.forEach(visit);
+		}
+	};
+
+	visit(parseFragment(html));
+
+	return problems.length ? problems.join(', ') : undefined;
+}
+
+function runsOrReadsFiles(value: string): boolean {
+	const url = URL.parse(value, 'https://example.com');
+
+	return (
+		url !== null &&
+		(['javascript:', 'vbscript:', 'file:'].includes(url.protocol) ||
+			(url.protocol === 'data:' && !/^image\/(?:gif|png|jpeg|webp)[;,]/i.test(url.pathname)))
+	);
+}

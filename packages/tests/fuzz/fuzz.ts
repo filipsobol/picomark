@@ -2,16 +2,24 @@
 // images, HTML, definitions or frontmatter that the input didn't have. Others check properties such as idempotence and
 // positions. `node/fuzz.test.ts` runs each briefly; `pnpm fuzz` (run.ts) runs long campaigns.
 
+import rehypeStringify from 'rehype-stringify';
+import { unified } from 'unified';
 import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { markdownToHtml as liteToHtml } from '@picomark/node/lite';
 import { normalizeLabel, normalizeUri } from '../../core/src/syntax/link.ts';
+import { escapeHtml } from '../../core/src/syntax/shared.ts';
+import { alerts } from '../../plugin-alerts/src/index.ts';
 import { directives } from '../../plugin-directives/src/index.ts';
-import { headingText } from '../../plugin-heading-ids/src/index.ts';
+import { externalLinks } from '../../plugin-external-links/src/index.ts';
+import { headingIds, headingText } from '../../plugin-heading-ids/src/index.ts';
+import { highlight } from '../../plugin-highlight/src/index.ts';
 import { math, mathml } from '../../plugin-math/src/index.ts';
-import { checkEscaping } from './escape.ts';
+import { toc } from '../../plugin-toc/src/index.ts';
+import { checkEscaping, checkSafe } from './escape.ts';
 import { checkPositions } from './positions.ts';
 import { resolver, walk } from './walk.ts';
+import type { Directive } from '../../plugin-directives/src/index.ts';
 import type { MdastNode, MarkdownToMarkdownOptions, Plugin, Syntax } from '@picomark/node';
 
 export type Random = () => number;
@@ -472,6 +480,19 @@ function htmlCase(random: Random): Case {
 
 const noop: Plugin = { name: 'noop', text() {} };
 
+// What the plugins act on.
+const PLUGIN_TOKENS = ['<!-- toc -->\n\n# a\n\n', '\n\n# contents\n\n# ', '\n\n## ', '\n===\n', '\n\n> [!NOTE]\n> '];
+
+PLUGIN_TOKENS.push('\n\n:::note\n', '\n\n:::note[a]{title="b" onclick=c}\n', '\n\n:::note[', ']{title="', '"}\n');
+PLUGIN_TOKENS.push('\n:::\n', '$', '\n$$\n', '<math>', '</math>', '\n```');
+PLUGIN_TOKENS.push('\n\n:::note{title=\'" onclick="x\'}\n', '$a<b>$', '<math><mi onclick=x>a</mi></math>');
+
+const withTitle = ({ attributes }: Directive) => ({ hName: 'div', hProperties: { title: attributes.title ?? '' } });
+
+// Without `allowDangerousHtml`, it would escape `raw` nodes that must not be there.
+const stringifier = unified().use(rehypeStringify, { allowDangerousHtml: true });
+const hastToHtml = (tree: ReturnType<typeof markdownToHast>) => stringifier.stringify(tree as never);
+
 // Math and directives, and what they're made of.
 const syntax = [math(), directives()];
 const SYNTAX = [
@@ -851,7 +872,43 @@ export const fuzzers: Record<string, Fuzzer> = {
 			const tree = markdownToMdast(input, { gfm: options.gfm as boolean | undefined });
 			const problem = checkEscaping(rendered, tree, options.allowDangerousHtml === true);
 
-			return problem ? { problem: 'escaping: ' + problem, output: rendered } : undefined;
+			if (problem) {
+				return { problem: 'escaping: ' + problem, output: rendered };
+			}
+
+			const output = hastToHtml(markdownToHast(input, { gfm: options.gfm as boolean | undefined }));
+			const hastProblem = checkEscaping(output, tree, false);
+
+			return hastProblem ? { problem: 'hast escaping: ' + hastProblem, output } : undefined;
+		},
+	},
+	/** With all first-party plugins, the HTML and hast of any document are safe to add to a page. */
+	safePlugins: {
+		generate: (random) => ({
+			parts: tokens(random, [...MARKDOWN_TOKENS, ...ESCAPE, ...ESCAPE, ...PLUGIN_TOKENS, ...PLUGIN_TOKENS], 12),
+			options: { behavior: pick(random, ['prepend', 'append', 'wrap']), wrap: random() < 0.5 },
+		}),
+		check(input, { behavior, wrap }) {
+			const options = {
+				plugins: [
+					alerts(),
+					toc({ heading: 'contents' }),
+					headingIds({ autolink: { behavior: behavior as 'wrap' } }),
+					externalLinks({ target: '_blank' }),
+					highlight({ wrap: wrap as boolean, highlight: (code) => `<span>${escapeHtml(code)}</span>` }),
+				],
+				syntax: [math(), mathml(), directives({ html: withTitle })],
+			};
+
+			for (const output of [markdownToHtml(input, options), hastToHtml(markdownToHast(input, options))]) {
+				const problem = checkSafe(output);
+
+				if (problem) {
+					return { problem: 'unsafe: ' + problem, output };
+				}
+			}
+
+			return undefined;
 		},
 	},
 	/** markdownToMarkdown is idempotent: writing its output again with the same options changes nothing. */
@@ -1100,6 +1157,9 @@ ESCAPE.push(
 	'[t](javascript&colon;x)',
 	'<vbscript:x>',
 	'[r]: file:///x\n\n',
+	'[t](java&#9;script:x)',
+	'[t](&#32;javascript:x)',
+	'![t](data:image/svg+xml,x)',
 );
 ESCAPE.push('[t](a&#10;b)', '[t]("&#x22;" "")', '![\n](u)', '- [x] t\n', '| a |\n| :-: |\n| "<> |\n');
 

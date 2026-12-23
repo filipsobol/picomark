@@ -1706,6 +1706,10 @@ test.each<[string, string, Plugin | Plugin[], string | RegExp]>([
 		'picomark: attribute names must be valid HTML attribute names, got "a b"',
 	],
 	['an attribute name with a `<`', 'a', hProperty('<b'), /must be valid HTML attribute names, got "<b"/],
+	['an attribute name with a `>`', 'a', hProperty('a>b'), /must be valid HTML attribute names, got "a>b"/],
+	['an attribute name with a `=`', 'a', hProperty('a=b'), /must be valid HTML attribute names, got "a=b"/],
+	['an attribute name with a `/`', 'a', hProperty('a/b'), /must be valid HTML attribute names, got "a\/b"/],
+	["an attribute name with a `'`", 'a', hProperty("a'b"), /must be valid HTML attribute names, got "a'b"/],
 	[
 		'the attribute name __proto__',
 		'a',

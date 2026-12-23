@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { markdownToHtml, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
-import { checkEscaping } from '../fuzz/escape.ts';
+import { checkEscaping, checkSafe } from '../fuzz/escape.ts';
 import { gained, repeatsIds } from '../fuzz/fuzz.ts';
 import { checkPositions } from '../fuzz/positions.ts';
 import type { MdastNode } from '@picomark/node';
@@ -122,4 +122,22 @@ test.each<[string, string, string, (tree: MdastNode) => void]>([
 	expect(checkPositions(markdown, tree)).toBeUndefined();
 	change(tree);
 	expect(checkPositions(markdown, tree)).toContain(problem);
+});
+
+test.each([
+	['<p onclick="x">a</p>', 'attribute p onclick'],
+	['<script>x</script>', 'element script'],
+	['<p>a<!-- b --></p>', 'comment'],
+	['<a href="java\tscript:x">a</a>', 'url java\tscript:x'],
+	['<a href="\u0001 JavaScript:x">a</a>', 'url \u0001 JavaScript:x'],
+	['<a href="vbscript:x">a</a>', 'url vbscript:x'],
+	['<img src="file:///x">', 'url file:///x'],
+	['<img src="data:image/svg+xml,x">', 'url data:image/svg+xml,x'],
+	['<a href="data:text/html,x">a</a>', 'url data:text/html,x'],
+])('checkSafe() reports %j', (html, problem) => {
+	expect(checkSafe(html)).toBe(problem);
+});
+
+test('checkSafe() allows safe URLs', () => {
+	expect(checkSafe('<a href="/javascript:x">a</a><img src="data:image/png;base64,x" alt="">')).toBeUndefined();
 });

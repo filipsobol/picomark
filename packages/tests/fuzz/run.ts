@@ -14,6 +14,7 @@ const COUNTS: Record<string, number> = {
 	trees: 20_000,
 	paths: 100_000,
 	escape: 40_000,
+	safePlugins: 20_000,
 	idempotent: 50_000,
 	lineEndings: 60_000,
 	positions: 300_000,
