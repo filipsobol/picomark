@@ -22,12 +22,11 @@ export const NAVIGATION: { title: string; plugins?: true; pages: (Page | Link)[]
 				description: 'Every option of picomark, with its default and the functions it works in.',
 			},
 			{ slug: 'plugins', title: 'Plugins', link: true },
-			// TODO: Restore when `@picomark/vite` is released, also in `pages.ts`.
-			// {
-			// 	slug: 'vite',
-			// 	title: 'Using with Vite',
-			// 	description: 'Import Markdown files as HTML and frontmatter, and export what plugins find in them.',
-			// },
+			{
+				slug: 'vite',
+				title: 'Using with Vite',
+				description: 'Import Markdown files as HTML and frontmatter, and export what plugins find in them.',
+			},
 			{
 				slug: 'migrating',
 				title: 'Migrating from unified',
@@ -76,8 +75,8 @@ export const NAVIGATION: { title: string; plugins?: true; pages: (Page | Link)[]
 			},
 			{
 				slug: 'plugin-math',
-				title: 'Math',
-				description: 'Write formulas in Markdown, and display them with KaTeX.',
+				title: 'Math & MathML',
+				description: 'Write formulas in Markdown and display them with KaTeX, or keep MathML formulas intact.',
 			},
 			{
 				slug: 'plugin-directives',

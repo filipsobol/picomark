@@ -24,10 +24,9 @@ import {
 	UNCHECKED,
 	CHECKED,
 	NEWLINE,
-	TRUSTED,
 } from './arena.ts';
 import { checkDepth, checkField, checkStart, checkedFlag, setAlt } from './mdast-insert.ts';
-import { article } from './mdast.ts';
+import { VIEW_TYPES, article, viewKind } from './mdast.ts';
 import type { Tree } from './arena.ts';
 
 // Nodes that render as no element of their own.
@@ -49,19 +48,20 @@ const SETTABLE = /* @__PURE__ */ new Map<string, readonly number[]>([
 ]);
 
 export function setField(tree: Tree, n: number, field: string, value: unknown): void {
-	const kind = tree.kind(n);
+	const kind = viewKind(tree, n);
+	const type = VIEW_TYPES[kind];
 
 	if (!SETTABLE.get(field)?.includes(kind)) {
 		const settable = [...SETTABLE.keys()].filter((name) => SETTABLE.get(name)!.includes(kind));
 		const only = settable.length ? `, only ${settable.map((name) => `\`${name}\``).join(', ')}` : '';
 
 		throw new TypeError(
-			`picomark: \`${field}\` can't be set on ${article(TYPES[kind])} node${only}. Replace the node for other changes.`,
+			`picomark: \`${field}\` can't be set on ${article(type)} node${only}. ` +
+				(type === 'raw' ? 'Use `ctx.replace` with a new `raw` node.' : 'Replace the node for other changes.'),
 		);
 	}
 
 	const flags = tree.flags(n);
-	const type = TYPES[kind];
 
 	switch (field) {
 		case 'value':
@@ -71,9 +71,6 @@ export function setField(tree: Tree, n: number, field: string, value: unknown): 
 
 			if (type === 'code') {
 				tree.setFlags(n, value ? tree.flags(n) | NEWLINE : tree.flags(n) & ~NEWLINE);
-			} else if (kind === HTML) {
-				// The new value may have HTML from the document.
-				tree.setFlags(n, flags & ~TRUSTED);
 			}
 
 			break;

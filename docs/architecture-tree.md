@@ -47,7 +47,7 @@ Plugins never get a node number. They get a `View`: a small object that reads it
 
 ### Edits
 
-- `tree/mdast-insert.ts` turns content that a plugin inserts into nodes. Plugins can pass anything, so this file also checks the content.
+- `tree/mdast-insert.ts` turns content that a plugin inserts into nodes. Plugins can pass anything, so this file also checks the content. A `raw` node is stored as an `html` node with the `TRUSTED` flag, because most code treats both the same. Only the output and plugins need the difference. For plugins, `viewKind` (`tree/mdast.ts`) returns `raw` for these nodes.
 - `tree/set-field.ts` handles `ctx.set`. It lists which fields can be set on which nodes.
 - `tree/plugin.ts` has the public types, and no code.
 

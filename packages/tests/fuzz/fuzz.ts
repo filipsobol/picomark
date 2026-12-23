@@ -4,13 +4,15 @@
 
 import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
+import { markdownToHtml as liteToHtml } from '@picomark/node/lite';
 import { normalizeLabel, normalizeUri } from '../../core/src/syntax/link.ts';
 import { directives } from '../../plugin-directives/src/index.ts';
-import { math } from '../../plugin-math/src/index.ts';
+import { headingText } from '../../plugin-heading-ids/src/index.ts';
+import { math, mathml } from '../../plugin-math/src/index.ts';
 import { checkEscaping } from './escape.ts';
 import { checkPositions } from './positions.ts';
 import { resolver, walk } from './walk.ts';
-import type { MdastNode, MarkdownToMarkdownOptions, Plugin } from '@picomark/node';
+import type { MdastNode, MarkdownToMarkdownOptions, Plugin, Syntax } from '@picomark/node';
 
 export type Random = () => number;
 /** A failing input: the generated parts (joined, the input), the options, and what went wrong. */
@@ -513,12 +515,132 @@ const SYNTAX = [
 
 const SYNTAX_TOKENS = [...MARKDOWN_TOKENS, ...SYNTAX, ...SYNTAX, ...SYNTAX, ...SYNTAX];
 
-// Math and directives, with the text of labels. Whitespace is collapsed, as math and labels can trade line endings and
-// hard breaks for spaces, and NUL parses as U+FFFD.
+// MathML formulas, whole and in parts, and text that only looks like them.
+const MATHML = [
+	'<math>',
+	'<math>',
+	'</math>',
+	'</math>',
+	'<math display="block">\n',
+	'<math><mo>*</mo></math>',
+	'<math>\n\n*a*\n\n</math>',
+	'<math/>',
+	'<math',
+	'</math\n>',
+	'</MATH >',
+	'<math-field>',
+	'&lt;math>',
+	'&lt;/math>',
+	'`<math>`',
+	'<!-- <math> -->',
+	'<mi>a_1</mi>',
+	'<mo>*</mo>',
+	'<mo>_</mo>',
+	'<annotation>\\{ `b` [c](d) \\\\</annotation>',
+	'<div>\n<math>\n',
+	'<table>\n<tr><td>',
+	'</td></tr>\n</table>\n',
+	'\n\n',
+	'\n# ',
+];
+const MATHML_TOKENS = [...MARKDOWN_TOKENS, ...SYNTAX, ...MATHML, ...MATHML, ...MATHML, ...MATHML, ...MATHML, ...MATHML];
+
+// The last `<math>` of HTML, if no other one and no `</math>` follows it.
+const UNFINISHED = /<math(?:[\s>]|$)(?![^]*<\/?math[\s>])/i;
+
+const HTML_BLOCK_PARENTS = new Set(['root', 'blockquote', 'listItem', 'footnoteDefinition']);
+
+// Documents with an unfinished formula that markdownToMarkdown is known to change.
+function changesFormula(input: string, tree: MdastNode): boolean {
+	return walk(tree).some(({ type, children = [] }) => {
+		const unfinished = children.filter((child) => child.type === 'html' && UNFINISHED.test(String(child.value)));
+
+		// An end tag further down, also as text, can end a `<math>` that an HTML block only mentions, or not, depending on how
+		// it's written.
+		return HTML_BLOCK_PARENTS.has(type)
+			? unfinished.some(({ position }) => /\/math/i.test(input.slice(position!.end.offset)))
+			: // The `#` reads as the end of an ATX heading.
+				type === 'heading' && String(unfinished.at(-1)?.value).endsWith('#');
+	});
+}
+
+// In text, a formula is one node up to its first `</math>`, or to the end.
+const cutsFormula = (tree: MdastNode) =>
+	walk(tree).some(
+		({ type, children = [] }) =>
+			!HTML_BLOCK_PARENTS.has(type) &&
+			children.some((node, i) => {
+				const value = String(node.value);
+
+				if (node.type !== 'html' || !/^<math[\s>](?![^]*\/>$)/i.test(value)) {
+					return false;
+				}
+
+				const end = /<\/math\s*>([^]*)/i.exec(value);
+
+				return end ? end[1] !== '' : i < children.length - 1;
+			}),
+	);
+
+// The rest of a `math` tag that isn't self-closing.
+const TAG_REST = String.raw`(?=[\s/>])(?![^<>]*/>)`;
+// A formula that an HTML block keeps whole, without another `<math>` in it.
+const BLOCK_FORMULA = new RegExp(
+	String.raw`(?<!\\)<math${TAG_REST}(?:(?!(?<!\\)</?math${TAG_REST})[^])*(?<!\\)</math${TAG_REST}`,
+	'gi',
+);
+// A blank line in a tag can end the block before the tag's own end, so such a tag may count or not.
+const BLANK_IN_TAG = /<\/?math(?=\s)[^<>]*\n[ \t]*\n/i;
+
+// HTML blocks that a blank line ends should end at the first one that isn't in a formula.
+const cutsHtmlBlock = (input: string, tree: MdastNode) =>
+	tree.children!.some(({ type, value, position }) => {
+		if (type !== 'html' || /^\s*<(?:[!?]|(?:pre|script|style|textarea)[\s>])/i.test(String(value))) {
+			return false;
+		}
+
+		const rest = input.slice(position!.start.offset).replaceAll(/\r\n?/g, '\n');
+
+		if (BLANK_IN_TAG.test(rest)) {
+			return false;
+		}
+
+		const end = rest.replaceAll(BLOCK_FORMULA, (formula) => 'x'.repeat(formula.length)).search(/\n[ \t]*(?:\n|$)/);
+
+		return collapse(rest.slice(0, end === -1 ? undefined : end)) !== collapse(String(value));
+	});
+
+// Headings whose formulas have no Markdown and no references other than the three that headingText decodes. A `<` on
+// its own never comes before a letter.
+const HEADING_PARTS = [
+	'a',
+	' b ',
+	'<math>',
+	'<math display="block" alttext="a > b">',
+	'</math>',
+	'<mi>x</mi>',
+	'<mo>+</mo>',
+	'<mo><</mo>',
+	'<mtext>a_1 < 2</mtext>',
+	'&lt;',
+	'&gt;',
+	'&amp;',
+	'<!-- <mi>x</mi> -->',
+	'<b>',
+];
+
+const collapse = (text: string) => text.replaceAll(/\s+/g, ' ').replaceAll('\0', '\uFFFD').trim();
+
+// Math, directives and MathML, with the text of labels. Whitespace is collapsed, as math and labels can trade line
+// endings and hard breaks for spaces, and NUL parses as U+FFFD.
 const syntaxNodes = (tree: MdastNode) =>
 	walk(tree)
 		.filter(
-			({ type, value }) => type === 'containerDirective' || type === 'math' || (type === 'inlineMath' && value),
+			({ type, value }) =>
+				type === 'containerDirective' ||
+				type === 'math' ||
+				(type === 'inlineMath' && value) ||
+				(type === 'html' && /<math[\s>]/i.test(String(value).trim())),
 		)
 		.map((node) => {
 			const { type, value, meta, name, attributes } = node;
@@ -531,8 +653,7 @@ const syntaxNodes = (tree: MdastNode) =>
 
 			return JSON.stringify(
 				[type, value, meta, name, attributes, text?.join('').replaceAll(/[\v\0\uFFFD]/g, '')],
-				(_, field) =>
-					typeof field === 'string' ? field.replaceAll(/\s+/g, ' ').replaceAll('\0', '�').trim() : field,
+				(_, field) => (typeof field === 'string' ? collapse(field) : field),
 			);
 		})
 		.join('\n');
@@ -542,8 +663,9 @@ function changedSyntax(
 	before: MdastNode,
 	output: string,
 	options: object,
+	plugins: Syntax[] = syntax,
 ): { problem: string; output: string } | undefined {
-	const after = markdownToMdast(output, { ...options, syntax });
+	const after = markdownToMdast(output, { ...options, syntax: plugins });
 	const nodes = syntaxNodes(before);
 	const problem = gained(before, after) ?? (nodes === syntaxNodes(after) ? undefined : 'changed ' + nodes);
 
@@ -852,6 +974,72 @@ export const fuzzers: Record<string, Fuzzer> = {
 		},
 		check: (input, options) =>
 			changedSyntax(htmlToMdast(input, { position: false }), htmlToMarkdown(input, { ...options, syntax }), {}),
+	},
+	/**
+	 * MathML, alone or with math: all paths of markdownToHtml agree, no HTML gets through by default, and
+	 * markdownToMarkdown keeps formulas and is idempotent.
+	 */
+	mathml: {
+		generate: (random) => ({
+			parts: tokens(random, MATHML_TOKENS, 14),
+			options: { ...markdownCase(random).options, math: random() < 0.5 },
+		}),
+		check(input, { math: withMath, ...options }) {
+			const plugins = withMath ? [math(), mathml()] : [mathml()];
+			const tree = {
+				gfm: options.gfm as boolean | undefined,
+				frontmatter: options.frontmatter as boolean | undefined,
+				syntax: plugins,
+			};
+			const mdast = markdownToMdast(input, tree);
+
+			if (cutsFormula(mdast) || cutsHtmlBlock(input, mdast)) {
+				return { problem: 'a formula or an HTML block ends in the wrong place' };
+			}
+
+			for (const allowDangerousHtml of [false, true]) {
+				const direct = markdownToHtml(input, { ...tree, allowDangerousHtml });
+
+				if (liteToHtml(input, { ...tree, allowDangerousHtml }) !== direct) {
+					return { problem: 'lite differs', output: direct };
+				}
+
+				if (markdownToHtml(input, { ...tree, allowDangerousHtml, plugins: [noop] }) !== direct) {
+					return { problem: 'the plugin path differs', output: direct };
+				}
+			}
+
+			const problem = checkEscaping(markdownToHtml(input, tree), mdast, false);
+
+			if (problem) {
+				return { problem: 'escaping: ' + problem };
+			}
+
+			if (changesFormula(input, mdast)) {
+				return undefined;
+			}
+
+			const output = markdownToMarkdown(input, { ...options, syntax: plugins });
+
+			if (markdownToMarkdown(output, { ...options, syntax: plugins }) !== output) {
+				return { problem: 'written differently by a second pass', output };
+			}
+
+			return changedSyntax(mdast, output, tree, plugins);
+		},
+	},
+	/** The text of a heading, for IDs and tables of contents, is the same with and without `mathml`. */
+	mathmlHeadings: {
+		generate: (random) => ({ parts: ['# ', ...tokens(random, HEADING_PARTS, 10)], options: {} }),
+		check(input) {
+			const texts: string[] = [];
+			const plugins: Plugin[] = [{ name: 'text', heading: (node) => void texts.push(headingText(node)) }];
+
+			markdownToHtml(input, { plugins });
+			markdownToHtml(input, { plugins, syntax: [mathml()] });
+
+			return texts[0] === texts[1] ? undefined : { problem: 'heading text differs', output: texts.join('\n') };
+		},
 	},
 	/** Every entry point on hostile strings: only the documented `RangeError` may be thrown. */
 	exceptions: {

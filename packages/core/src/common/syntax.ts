@@ -1,11 +1,12 @@
 import { DIRECTIVE, INLINE_MATH } from './kinds.ts';
+import type { Block } from '../parse/block-data.ts';
 import type { Blocks } from '../parse/block.ts';
 import type { MATH } from './kinds.ts';
 
 /** Markdown syntax for the `syntax` option, made by a picomark package such as `@picomark/plugin-math`. */
 export type Syntax = {
 	/** Internal: may change in any release. */
-	readonly [kind in typeof INLINE_MATH | typeof MATH | typeof DIRECTIVE]?: object;
+	readonly [hook in keyof SyntaxHooks]?: object;
 };
 
 /**
@@ -16,7 +17,11 @@ export type SyntaxHooks = {
 	readonly [INLINE_MATH]?: NodeSyntax;
 	readonly [MATH]?: NodeSyntax;
 	readonly [DIRECTIVE]?: DirectiveSyntax;
+	readonly rawHtml?: RawHtmlSyntax;
 };
+
+/** The kinds of nodes that only the `syntax` option makes. */
+export type SyntaxKind = keyof SyntaxHooks & number;
 
 /** What nodes of one kind turn into, from `value`, their value in the tree. */
 export type NodeSyntax = {
@@ -48,6 +53,16 @@ export type DirectiveSyntax = NodeSyntax & {
 	value(fields: Record<string, unknown>): string;
 };
 
+/** Raw HTML that goes on where CommonMark would end it. It stays a normal `html` node. */
+export type RawHtmlSyntax = {
+	/** Where inline HTML ends that starts with the tag or comment from `start` to `end`: at `end`, or after it. */
+	inlineEnd(text: string, start: number, end: number): number;
+	/** Whether HTML `block` goes on after the current line, a blank one. `block` keeps its `indent` for this hook. */
+	continues(blocks: Blocks, block: Block): boolean;
+	/** `html` without the parts where it goes on after blank lines. */
+	outside(html: string): string;
+};
+
 /** The `syntax` option as one object, or `undefined` without any. */
 export function mergeSyntax(syntax: readonly Syntax[] | undefined): SyntaxHooks | undefined {
 	if (!syntax?.length) {
@@ -56,7 +71,7 @@ export function mergeSyntax(syntax: readonly Syntax[] | undefined): SyntaxHooks 
 
 	for (const item of syntax) {
 		// Every syntax plugin has hooks for one of these.
-		if (typeof (item?.[INLINE_MATH] ?? item?.[DIRECTIVE]) !== 'object') {
+		if (typeof (item?.[INLINE_MATH] ?? item?.[DIRECTIVE] ?? item?.rawHtml) !== 'object') {
 			throw new TypeError(
 				'picomark: `syntax` takes only picomark syntax plugins, such as `math()`, not document or unified plugins',
 			);

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { markdownToHtml, markdownToMarkdown } from '@picomark/node';
+import { markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { headingIds } from '@picomark/plugin-heading-ids';
+import { mathml } from '../../../plugin-math/src/index.ts';
 import { toc } from '../../src/index.ts';
 import type { TocEntry, TocOptions } from '../../src/index.ts';
 import type { Plugin } from '@picomark/node';
@@ -28,6 +29,17 @@ describe('insert', () => {
 		).toBe(
 			'<h1 id="intro">Intro</h1>\n<ul>\n<li><a href="#usage">Usage</a>\n<ul>\n<li><a href="#options">Options</a></li>\n</ul>\n</li>\n<li><a href="#api">API</a></li>\n</ul>\n' +
 				'<h2 id="usage">Usage</h2>\n<h3 id="options">Options</h3>\n<h2 id="api">API</h2>\n',
+		);
+	});
+
+	test('finds a comment that another plugin inserted', () => {
+		const comment: Plugin = {
+			name: 'comment',
+			before: (root, ctx) => ctx.prepend(root, { type: 'raw', value: '<!-- toc -->' }),
+		};
+
+		expect(markdownToHtml('# A', { plugins: [comment, toc()] })).toBe(
+			'<!-- toc -->\n<ul>\n<li><a href="#a">A</a></li>\n</ul>\n<h1 id="a">A</h1>\n',
 		);
 	});
 
@@ -192,6 +204,37 @@ describe('entries', () => {
 
 	test('leaves out inline HTML from the text', () => {
 		expect(entries('## A <kbd>B</kbd> *<kbd>C</kbd>*')).toEqual([{ depth: 2, text: 'A B C', id: 'a-b-c' }]);
+	});
+
+	test('keeps formulas from `mathml`', () => {
+		const formula = '<math><mi>x</mi><mo>+</mo><mi>y</mi></math>';
+		const options = { allowDangerousHtml: true, syntax: [mathml()], plugins: [toc()] };
+
+		expect(markdownToHtml(`<!-- toc -->\n\n# ${formula}`, options)).toBe(
+			`<!-- toc -->\n<ul>\n<li><a href="#xy">${formula}</a></li>\n</ul>\n<h1 id="xy">${formula}</h1>\n`,
+		);
+	});
+
+	test('are the same without positions in the result', () => {
+		const input = '# Solve <math><mi>x</mi></math>\n\n# <math><mi>y</mi></math>';
+
+		const read = (position: boolean) => {
+			let result: TocEntry[] = [];
+
+			const plugins = [headingIds(), toc({ onEntries: (list) => (result = list) })];
+			const tree = markdownToMdast(input, { plugins, position, syntax: [mathml()] });
+
+			return [result, tree.children.map((node) => node.data)];
+		};
+
+		expect(read(false)).toEqual([
+			[
+				{ depth: 1, text: 'Solve x', id: 'solve-x' },
+				{ depth: 1, text: 'y', id: 'y' },
+			],
+			[{ hProperties: { id: 'solve-x' } }, { hProperties: { id: 'y' } }],
+		]);
+		expect(read(true)).toEqual(read(false));
 	});
 
 	test('leaves out image descriptions from the text', () => {

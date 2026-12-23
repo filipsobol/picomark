@@ -22,7 +22,7 @@ const MARKER = 5;
 // The depth of a heading, number of a list, marker length of a fence, type of raw HTML, length of indented code without
 // trailing blank lines, or where the last line of a paragraph starts in its text.
 const COUNT = 6;
-// The content indentation of a list item, or the indentation of a fence.
+// The content indentation of a list item, the indentation of a fence, or what a syntax plugin remembers about raw HTML.
 const INDENT = 7;
 const LINE = 8;
 const END = 9;

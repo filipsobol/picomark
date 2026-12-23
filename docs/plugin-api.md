@@ -63,11 +63,11 @@ Plugins get a `NodeView`: a read-only view of an [mdast](https://github.com/synt
 
 The other fields depend on the type. `children`, `data`, and array and object fields are frozen.
 
-A view works only while plugins run. Using it after the conversion returned, or after its node was removed or replaced, throws. To keep something for later, copy the fields you need. For debugging, `JSON.stringify(node)` prints a node as plain mdast.
+A view works only while plugins run. Using it after the conversion returned, or after its node was removed or replaced, throws. To keep something for later, copy the fields you need. For debugging, `JSON.stringify(node)` prints a node as plain mdast, with `raw` nodes.
 
 ### Node types
 
-The table below lists the node types and their fields. [`ctx.set`](#ctxset) can change every field except `ordered`, `spread`, `align`, `identifier`, `label` and `referenceType`.
+The table below lists the node types and their fields. [`ctx.set`](#ctxset) can change every field except `ordered`, `spread`, `align`, `identifier`, `label` and `referenceType`. It can't change `raw` nodes.
 
 "Element" tells whether the node renders as an HTML element, so that `hName` and [`ctx.setAttribute`](#ctxsetattribute) work.
 
@@ -81,6 +81,7 @@ The table below lists the node types and their fields. [`ctx.set`](#ctxset) can 
 | `listItem` | `checked`, `spread` | ✅ | ✅ |
 | `code` | `value`, `lang`, `meta` | ❌ | ✅ |
 | `html` | `value` | ❌ | ❌ |
+| `raw` | `value` | ❌ | ❌ |
 | `thematicBreak` | | ❌ | ✅ |
 | `table` | `align` | ✅ | ✅ |
 | `tableRow`, `tableCell` | | ✅ | ✅ |
@@ -98,6 +99,7 @@ The table below lists the node types and their fields. [`ctx.set`](#ctxset) can 
 | `footnoteReference` | `identifier`, `label` | ❌ | ✅ |
 
 - `html` is both a block of HTML and a single tag in text. `a <b>c</b>` has two `html` nodes, with a `text` node between them.
+- `raw` is HTML that a plugin inserted. mdast has no such type. See [raw HTML](#raw-html).
 - `checked` is `null` for items that aren't tasks. `spread` tells whether there are blank lines between the items of a list, or in an item.
 - `[text](url)` is a `link`, but `[text][label]` is a `linkReference`, whose URL is in a `definition`. Images work the same way.
 
@@ -231,7 +233,7 @@ set(
 ): void
 ```
 
-Changes a field of a node. TypeScript knows which value each field takes. Throws if the [node type](#node-types) doesn't have the field, or if the value doesn't fit.
+Changes a field of a node. TypeScript knows which value each field takes. Throws if the [node type](#node-types) doesn't have the field, if the value doesn't fit, or if the node is a [`raw` node](#raw-html).
 
 | Field | Value |
 | --- | --- |
@@ -367,6 +369,8 @@ ctx.insertAfter(heading, {
 // <aside class="note">Updated today.</aside>
 ```
 
+This also works for a new `text` node, which has no element otherwise.
+
 `data.hChildren` throws, and other fields of `data` are dropped, except `directiveLabel`.
 
 ### Raw HTML
@@ -380,19 +384,69 @@ ctx.append(heading, {
 });
 ```
 
-Never put text from the document in a `raw` node without escaping it.
+Each `raw` node must be complete HTML. Don't insert half a tag or comment, and don't open an element in one node and close it in another. For example, `markdownToMarkdown` leaves out an unclosed block such as `<!--` or `<pre>` with content after it.
 
-An `html` node, on the other hand, is HTML from the document. It shows as text, also if you insert it, unless [`allowDangerousHtml`](options.md#allowdangeroushtml) is on.
+To wrap other nodes in an element, insert a node with `children` and set its `hName` instead, such as a `blockquote` with `hName: 'div'`.
 
-After you insert a `raw` node, it becomes an `html` node in the tree, because mdast has no `raw` type. picomark remembers that it came from a plugin and still doesn't escape it. This affects how you work with it later:
+#### Text from the document
 
-- To find it, use an `html` visitor or `ctx.descendants(root, 'html')`.
-- To move or copy it, insert its [view](#content). A plain copy shows as text.
-- To change it, [replace](#ctxreplace) it with a new `raw` node. After `ctx.set(node, 'value', …)`, it shows as text, as the new value may have HTML from the document.
+Don't put text from the document in a `raw` node, because that text can then add its own HTML to the page, such as a script. For such text, use other nodes, which picomark escapes:
 
-`markdownToHast` returns it as a `raw` node, like in unified. If you pass that tree to `rehype-stringify`, turn on its `allowDangerousHtml` option. Otherwise, the HTML shows as text.
+```ts
+// Unsafe: `name` is from the document and can contain HTML
+ctx.append(heading, { type: 'raw', value: `<strong>${name}</strong>` });
 
-The `value` must be complete HTML, not half a tag or comment. `markdownToMarkdown` leaves out an unclosed block such as `<!--` or `<pre>` with content after it.
+// Safe
+ctx.append(heading, { type: 'strong', children: [name] });
+```
+
+Some elements, such as `<kbd>`, don't have their own node type. To insert one, use a `text` node, and set the element and its attributes in `data`:
+
+```ts
+ctx.append(heading, {
+	type: 'text',
+	value: name,
+	data: {
+		hName: 'kbd',
+		hProperties: { title: name }
+	}
+});
+```
+
+picomark escapes attribute values, but [doesn't check them](#ctxsetattribute), so don't put text from the document in an attribute such as `href`, `onclick` or `style`. For links, use a `link` node, as picomark checks its `url`.
+
+#### `raw` and `html` nodes
+
+There are two node types for HTML: `raw` is for HTML that a plugin adds, and `html` is for HTML that was already in the document. They differ in a few ways:
+
+| | `html` | `raw` |
+| --- | --- | --- |
+| Who wrote the HTML | The document | A plugin |
+| Output of `markdownToHtml` | Text, or HTML with [`allowDangerousHtml`](options.md#allowdangeroushtml) | HTML |
+| Visitor that gets the node | `html` | `raw` |
+| Node in `markdownToMdast` | `html` | `html`, as mdast has no `raw` type |
+| Node in `markdownToHast` | `text`, or `raw` with `allowDangerousHtml` | `raw` |
+
+If you insert an `html` node, picomark treats it like HTML from the document, and escapes it unless [`allowDangerousHtml`](options.md#allowdangeroushtml) is on.
+
+A plugin that needs all HTML must have both an `html` and a `raw` visitor. The same goes for `ctx.descendants`, which finds one type at a time.
+
+In the result of `markdownToHast`, a `raw` node isn't always from a plugin: with `allowDangerousHtml`, HTML from the document is in `raw` nodes too, like in unified. If you pass that tree to `rehype-stringify`, turn on its `allowDangerousHtml` option. Otherwise, the HTML shows as text.
+
+#### Changing `raw` nodes
+
+To change a `raw` node, [replace](#ctxreplace) it with a new one. `ctx.set` throws an error, because the new value could contain text from the document. With `ctx.replace`, you decide again that the HTML is safe.
+
+A `raw` visitor also gets the new node. If it replaces every node that it gets, it never finishes, so picomark stops it with an error. Replace the nodes in `after` instead, or check first if a node still needs the change:
+
+```ts
+for (const node of ctx.descendants(root, 'raw')) {
+	ctx.replace(node, {
+		type: 'raw',
+		value: node.value.replace('<svg', '<svg aria-hidden="true"')
+	});
+}
+```
 
 ## Errors
 

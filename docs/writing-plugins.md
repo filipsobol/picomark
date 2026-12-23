@@ -135,11 +135,13 @@ These mistakes are easy to make when you write a plugin:
 
 4. **HTML in an `html` node shows as text.** To insert HTML, use a `raw` node, such as `{ type: 'raw', value: '<svg>…</svg>' }`. See [raw HTML](plugin-api.md#raw-html).
 
-5. **Text in a `raw` node isn't escaped.** If you put text from the document in it, that text can add its own HTML to the page. Insert the text as a string instead, and picomark escapes it.
+5. **An `html` visitor doesn't get HTML from other plugins.** It only gets `html` nodes. To find HTML that plugins inserted, add a `raw` visitor too.
 
-6. **Setting the `href` attribute skips the URL check.** picomark blocks unsafe URLs such as `javascript:`, but it only checks the `url` of a link. To change where a link goes, use `ctx.set(link, 'url', …)`, not `ctx.setAttribute(link, 'href', …)`.
+6. **Text in a `raw` node isn't escaped.** If you put text from the document in it, that text can add its own HTML to the page. Insert the text as a string instead, and picomark escapes it.
 
-7. **Nodes stop working after the plugins ran.** If you need something later, copy the value, such as `node.url`, instead of keeping the node.
+7. **Setting the `href` attribute skips the URL check.** picomark blocks unsafe URLs such as `javascript:`, but it only checks the `url` of a link. To change where a link goes, use `ctx.set(link, 'url', …)`, not `ctx.setAttribute(link, 'href', …)`.
+
+8. **Nodes stop working after the plugins ran.** If you need something later, copy the value, such as `node.url`, instead of keeping the node.
 
 ## Recipes
 

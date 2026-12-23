@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
+import { htmlToMarkdown } from '@picomark/node/html';
 import { markdownToHtml as liteToHtml } from '@picomark/node/lite';
-import { plain, renderBoth } from './helpers.ts';
+import { examples, plain, renderBoth } from './helpers.ts';
 import type { Content, MarkdownToHtmlOptions, MdastNode, Plugin } from '@picomark/node';
 
 const DANGEROUS = { allowDangerousHtml: true };
@@ -193,32 +194,129 @@ test('HTML from plugins stays HTML only in `raw` nodes', () => {
 	).toBe('<p>a</p>\n&lt;title>\n');
 });
 
-test('raw HTML from a plugin stays HTML when another plugin moves it', () => {
-	const wrap: Plugin = {
-		name: 'wrap',
-		after: (root, ctx) => ctx.replace(root.children[1], { type: 'blockquote', children: [root.children[1]] }),
-	};
-
-	expect(markdownToHtml('a', { plugins: [append({ type: 'raw', value: '<hr>' }), wrap] })).toBe(
-		'<p>a</p>\n<blockquote>\n<hr>\n</blockquote>\n',
-	);
-});
-
-test('raw HTML from a plugin shows as text after another plugin changes it', () => {
+test('plugins see HTML from plugins as `raw`, and HTML of the document as `html`', () => {
+	const seen: string[] = [];
 	const plugins: Plugin[] = [
-		append({ type: 'raw', value: '<hr>' }),
 		{
-			name: 'join',
+			name: 'insert',
+			paragraph: (node, ctx) =>
+				ctx.append(node, [
+					{ type: 'raw', value: '<b>' },
+					{ type: 'html', value: '<i>' },
+				]),
+		},
+		{
+			name: 'read',
+			html: (node) => void seen.push(`html visitor: ${node.type} ${node.value}`),
+			raw: (node) => void seen.push(`raw visitor: ${node.type} ${node.value}`),
 			after(root, ctx) {
-				const [document, raw] = ctx.descendants(root, 'html');
-
-				ctx.set(raw, 'value', raw.value + document.value);
+				seen.push(...Array.from(ctx.descendants(root, 'html'), (node) => `html: ${node.value}`));
+				seen.push(...Array.from(ctx.descendants(root, 'raw'), (node) => `raw: ${node.value}`));
+				seen.push(...Array.from(ctx.descendants(root), (node) => node.type));
 			},
 		},
 	];
 
-	expect(markdownToHtml(IMG, { plugins })).toBe(`<p>${IMG_TEXT}</p>\n<p>&lt;hr&gt;${IMG_TEXT}</p>\n`);
-	expect(JSON.stringify(markdownToHast(IMG, { plugins }))).not.toContain('"raw"');
+	expect(markdownToHtml('<u>', { plugins, allowDangerousHtml: true })).toBe('<u>\n');
+	expect(seen).toStrictEqual(['html visitor: html <u>', 'html: <u>', 'html']);
+	seen.length = 0;
+	expect(markdownToHtml('a <u>', { plugins })).toBe('<p>a &lt;u&gt;<b>&lt;i&gt;</p>\n');
+	expect(seen).toStrictEqual([
+		'html visitor: html <u>',
+		'raw visitor: raw <b>',
+		'html visitor: html <i>',
+		'html: <u>',
+		'html: <i>',
+		'raw: <b>',
+		'paragraph',
+		'text',
+		'html',
+		'raw',
+		'html',
+	]);
+});
+
+test('`raw` nodes stay `raw` when a plugin moves or copies them', () => {
+	const types: string[] = [];
+	const copy: Plugin = {
+		name: 'copy',
+		after(root, ctx) {
+			const raw = root.children[1];
+
+			ctx.append(root, { type: 'blockquote', children: [raw, plain(raw) as unknown as MdastNode] });
+			ctx.remove(raw);
+			types.push(...root.children[1].children.map((node) => node.type));
+		},
+	};
+
+	expect(markdownToHtml('a', { plugins: [append({ type: 'raw', value: '<hr>' }), copy] })).toBe(
+		'<p>a</p>\n<blockquote>\n<hr>\n<hr>\n</blockquote>\n',
+	);
+	expect(types).toStrictEqual(['raw', 'raw']);
+});
+
+test('the JSON of a view has `raw` nodes, also inside other nodes', () => {
+	let json: unknown[] = [];
+	const plugins: Plugin[] = [
+		append({ type: 'blockquote', children: [{ type: 'raw', value: '<hr>' }] }),
+		{ name: 'json', after: (root) => void (json = [plain(root), plain(root.children[0].children[0])]) },
+	];
+
+	const quote = (type: string) => ({
+		type: 'root',
+		children: [{ type: 'blockquote', children: [{ type, value: '<hr>' }] }],
+	});
+
+	expect(plain(markdownToMdast('', { plugins, position: false }))).toStrictEqual(quote('html'));
+	expect(json).toStrictEqual([quote('raw'), { type: 'raw', value: '<hr>' }]);
+});
+
+test('a `raw` node can only be replaced, not changed', () => {
+	const edit = (after: Plugin['after']) =>
+		markdownToHtml(IMG, { plugins: [append({ type: 'raw', value: '<hr>' }), { name: 'edit', after }] });
+
+	expect(() => edit((root, ctx) => ctx.set(root.children[1], 'value', IMG))).toThrow(
+		new TypeError("picomark: `value` can't be set on a raw node. Use `ctx.replace` with a new `raw` node."),
+	);
+	expect(() => edit((root, ctx) => ctx.setAttribute(root.children[1], 'id', 'x'))).toThrow(
+		'a raw node has no element to set attribute "id" on',
+	);
+	expect(() => edit((root, ctx) => ctx.append(root.children[1], 'x'))).toThrow("a raw node can't have children");
+	expect(() =>
+		edit((root, ctx) => {
+			const raw = root.children[1];
+
+			ctx.remove(raw);
+			ctx.remove(raw);
+		}),
+	).toThrow('this raw node was removed');
+	expect(edit((root, ctx) => ctx.replace(root.children[1], { type: 'raw', value: '<br>' }))).toBe(
+		`<p>${IMG_TEXT}</p>\n<br>\n`,
+	);
+});
+
+test('no document has `raw` nodes', () => {
+	const json: string[] = [];
+	const options = {
+		allowDangerousHtml: true,
+		plugins: [
+			{
+				name: 'json',
+				raw: () => void json.push('"type":"raw"'),
+				after: (root) => void json.push(JSON.stringify(root)),
+			},
+		],
+	} satisfies MarkdownToHtmlOptions;
+
+	const inputs = examples('spec.json');
+
+	for (const { markdown } of inputs) {
+		htmlToMarkdown(markdownToHtml(markdown, options), { plugins: options.plugins });
+	}
+
+	expect(json.length).toBe(2 * inputs.length);
+	expect(json.join('')).toContain('"type":"html"');
+	expect(json.join('')).not.toContain('"type":"raw"');
 });
 
 test.each<[string, Plugin]>([

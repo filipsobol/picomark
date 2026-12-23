@@ -54,6 +54,7 @@ test.each<[string, string, string, string]>([
 	['- [x] a', 'task-list-item', 'x', 'class x'],
 	['- [x] a', 'type="checkbox"', 'type="text"', 'input type text'],
 	['a[^x]\n\n[^x]: n', '#user-content-fn-x', '/x', 'footnote href'],
+	['[a] [^x]\n\n[^x]: n\n\n    [a]: /u', 'href="/u"', 'href="/v"', 'links'],
 ])('checkEscaping() reports %j with %j changed to %j', (markdown, from, to, problem) => {
 	const html = markdownToHtml(markdown);
 	const tree = markdownToMdast(markdown);

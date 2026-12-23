@@ -35,6 +35,9 @@ export type HeadingIdsOptions = {
 const NOT_SLUG = /[^\p{Alpha}\p{M}\p{Nd}\p{Pc} -]/gu;
 // Like TanStack Markdown and Pandoc, for headings without letters or digits, such as `## 🎉`.
 const EMPTY_SLUG = 'section';
+// Not a `<` on its own, as in `a < b`. Comments and tags also match without an end, so it takes linear time. The `+` keeps
+// V8's regex stack small.
+const COMMENT_OR_TAG = /<!--[^]*?(?:-->|$)|<[a-z/](?:[^>"']+|"[^"]*"|'[^']*')*>?/gi;
 const DEFAULT_CONTENT: Content = { type: 'raw', value: '<span class="icon icon-link"></span>' };
 const DEFAULT_PROPERTIES = { ariaHidden: 'true', tabIndex: -1 };
 
@@ -119,6 +122,17 @@ function addLink(heading: NodeView, id: string, autolink: AutolinkOptions, ctx: 
 	}
 }
 
+// The text of an `html` node: usually none, as most are a single tag, but syntax plugins can keep a whole element as one
+// node.
+function htmlText(html: string): string {
+	// Comments, processing instructions, declarations and CDATA have no text.
+	if (!/^<[a-z]/i.test(html)) {
+		return '';
+	}
+
+	return html.replace(COMMENT_OR_TAG, '').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+}
+
 /**
  * The text of a node as `headingIds` slugs it, like rehype-slug: unlike `ctx.textContent`, without inline HTML and
  * image descriptions. For plugins that need the same text as the slugs.
@@ -129,10 +143,17 @@ export function headingText(heading: NodeView): string {
 
 	// A stack rather than recursion, so deeply nested emphasis can't overflow the call stack.
 	for (let node = stack.pop(); node; node = stack.pop()) {
-		if (node.type === 'text' || node.type === 'inlineCode') {
-			text += node.value;
-		} else if (node.type !== 'html') {
-			pushReversed(stack, node.children);
+		switch (node.type) {
+			case 'text':
+			case 'inlineCode':
+				text += node.value;
+				break;
+			case 'html':
+				text += htmlText(node.value);
+				break;
+			default:
+				// The HTML of a badge or an icon from a plugin stays out, as `raw` nodes have no children.
+				pushReversed(stack, node.children);
 		}
 	}
 

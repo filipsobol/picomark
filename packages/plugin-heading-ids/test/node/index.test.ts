@@ -1,6 +1,7 @@
 import GithubSlugger, { slug as githubSlug } from 'github-slugger';
 import { describe, expect, test } from 'vitest';
 import { markdownToHtml, markdownToMarkdown } from '@picomark/node';
+import { mathml } from '../../../plugin-math/src/index.ts';
 import { createSlugger, headingIds, headingText } from '../../src/index.ts';
 import type { Plugin } from '@picomark/node';
 
@@ -147,6 +148,47 @@ test('headingText leaves out inline HTML and image descriptions', () => {
 	markdownToHtml('## *A* <b>B</b> ![C](c.png) `D`', { plugins: [plugin] });
 
 	expect(text).toBe('A B  D');
+});
+
+test.each([
+	['Solve <math><mi>x</mi><mo>+</mo><mi>y</mi></math> fast', 'Solve x+y fast'],
+	['<math display="block"><mi>x</mi></math>', 'x'],
+	['<math alttext="x > \'0\'"><mi>x</mi><mo>&gt;</mo><mn>0</mn></math>', 'x>0'],
+	['<math><mo>&lt;</mo><mo>&amp;</mo><mo>&amp;lt;</mo></math>', '<&&lt;'],
+	['<math><mi>x</mi><!-- <mi>y</mi> --></math><!-- z -->', 'x'],
+	['<math><mi>x</mi>', 'x'],
+	['<math><mi>x</mi><mo><</mo><mi>y</mi></math> end', 'x<y end'],
+	['<math><mtext>if x < y then</mtext><mi>z</mi></math> end', 'if x < y thenz end'],
+])('headingText reads formulas the same with and without `mathml`: %j', (markdown, expected) => {
+	const texts: string[] = [];
+	const plugin: Plugin = { name: 'text', heading: (node) => void texts.push(headingText(node)) };
+
+	markdownToHtml(`# ${markdown}`, { plugins: [plugin] });
+	markdownToHtml(`# ${markdown}`, { plugins: [plugin], syntax: [mathml()] });
+
+	expect(texts).toEqual([expected, expected]);
+});
+
+test.each([
+	'<?php echo $a->b ?>',
+	'<![CDATA[x>y]]>',
+	'<?php echo 1 ?>',
+	'<!DOCTYPE x>',
+	'<!-- x -->',
+	'<b title="x > y">',
+])('headingText leaves out %j', (html) => {
+	let text;
+	const plugin: Plugin = { name: 'text', heading: (node) => void (text = headingText(node)) };
+
+	markdownToHtml(`# A${html}B`, { plugins: [plugin] });
+
+	expect(text).toBe('AB');
+});
+
+test.each(['<b>New</b>', '<math><mi>x</mi></math>'])('leaves HTML that a plugin adds out of ids: %j', (value) => {
+	const badge: Plugin = { name: 'badge', heading: (node, ctx) => ctx.append(node, { type: 'raw', value }) };
+
+	expect(markdownToHtml('# Usage', { plugins: [badge, headingIds()] })).toBe(`<h1 id="usage">Usage${value}</h1>\n`);
 });
 
 describe('createSlugger', () => {

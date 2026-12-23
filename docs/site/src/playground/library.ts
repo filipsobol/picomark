@@ -5,5 +5,5 @@ export { alerts } from '@picomark/plugin-alerts';
 export { directives } from '@picomark/plugin-directives';
 export { externalLinks } from '@picomark/plugin-external-links';
 export { headingIds } from '@picomark/plugin-heading-ids';
-export { math } from '@picomark/plugin-math';
+export { math, mathml } from '@picomark/plugin-math';
 export { toc } from '@picomark/plugin-toc';

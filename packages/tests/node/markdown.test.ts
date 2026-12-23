@@ -1430,6 +1430,13 @@ test('markdownToMarkdown keeps labels with | and backslashes in table cells', ()
 	expect(markdownToHtml(markdown)).toContain('<a href="/w">x</a> <a href="/u">x</a>');
 });
 
+test.each(['html', 'raw'] as const)('a backslash at the end of `%s` from a plugin escapes no cell border', (type) => {
+	const plugin: Plugin = { name: 'x', inlineCode: (node, ctx) => ctx.replace(node, { type, value: '<b>\\' }) };
+	const options = { plugins: [plugin], tableCellPadding: false, tablePipeAlign: false };
+
+	expect(markdownToMarkdown('| `x` | b |\n| - | - |', options)).toBe('|<b>\\ |b|\n|-|-|\n');
+});
+
 test('markdownToMarkdown writes a link with | in a table cell as a resource link, not an autolink', () => {
 	const markdown = '| a |\n| - |\n| <http://x.co/a\\|b> |';
 	const output = markdownToMarkdown(markdown);

@@ -1,4 +1,4 @@
-import type { SyntaxHooks } from './syntax.ts';
+import type { SyntaxKind } from './syntax.ts';
 
 export const TYPES = [
 	'root',
@@ -32,7 +32,8 @@ export const TYPES = [
 	'math',
 	'containerDirective',
 ] as const;
-export type NodeType = (typeof TYPES)[number];
+/** The type of a node that plugins see: an mdast type, or `raw` for HTML that a plugin inserted as a `raw` node. */
+export type NodeType = (typeof TYPES)[number] | 'raw';
 // Numeric kinds, the index of each type in `TYPES`. The predicates below rely on their order.
 export const ROOT = 0;
 export const QUOTE = 1;
@@ -95,7 +96,7 @@ export function holdsBlocks(kind: number): boolean {
 }
 
 // Kinds that only the `syntax` option makes.
-export function syntaxKind(kind: number): kind is keyof SyntaxHooks {
+export function syntaxKind(kind: number): kind is SyntaxKind {
 	return kind === INLINE_MATH || kind === MATH || kind === DIRECTIVE;
 }
 

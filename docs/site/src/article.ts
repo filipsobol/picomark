@@ -11,7 +11,7 @@ export type MarkdownPage = MarkdownModule & { toc: TocEntry[] };
 
 function sidebar(current: string, plugins: boolean): string {
 	const item = ({ slug, title }: Page | Link) =>
-		`<li><a href="/docs/${slug}"${slug === current ? ' aria-current="page"' : ''}>${title}</a></li>`;
+		`<li><a href="/docs/${slug}"${slug === current ? ' aria-current="page"' : ''}>${escapeHtml(title)}</a></li>`;
 
 	return NAVIGATION.filter((group) => Boolean(group.plugins) === plugins)
 		.map(({ title, pages }) => `<p>${title}</p><ul>${pages.map(item).join('')}</ul>`)

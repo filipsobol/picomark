@@ -178,9 +178,10 @@ export function renderHtml(
 }
 
 export function parseRawHtml(inline: Inline, text: string, i: number): number {
-	const end = inlineHtml(inline.scan, text, i);
+	let end = inlineHtml(inline.scan, text, i);
 
 	if (end !== -1) {
+		end = inline.syntax?.rawHtml?.inlineEnd(text, i, end) ?? end;
 		inline.leaf(HTML, i, end, text.slice(i, end).replaceAll('\0', '\uFFFD'));
 	}
 

@@ -4,7 +4,8 @@ import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { Budget, ELEMENT_COST } from '../../core/src/common/budget.ts';
 import { TEXT, Tree } from '../../core/src/tree/arena.ts';
 import { directives } from '../../plugin-directives/src/index.ts';
-import { math } from '../../plugin-math/src/index.ts';
+import { headingIds } from '../../plugin-heading-ids/src/index.ts';
+import { math, mathml } from '../../plugin-math/src/index.ts';
 import { toc } from '../../plugin-toc/src/index.ts';
 import { noop } from './helpers.ts';
 import type { Context, HastNode, HastRoot, NodeView, Plugin } from '@picomark/node';
@@ -140,7 +141,7 @@ test.each<[string, number, (n: number) => string]>([
 	expectLinear(markdownToMarkdown, make, n);
 });
 
-const syntax = [math(), directives()];
+const syntax = [math(), mathml(), directives()];
 const syntaxToHtml = (markdown: string) => markdownToHtml(markdown, { syntax });
 const syntaxToMarkdown = (markdown: string) => markdownToMarkdown(markdown, { syntax });
 
@@ -151,6 +152,12 @@ test.each<[string, number, (n: number) => string]>([
 	['link and math openers', 10000, (n) => '[$'.repeat(n)],
 	['math fences with a dollar sign after them', 10000, (n) => '$$ a $'.repeat(n)],
 	['math blocks', 5000, (n) => '$$ a\n$$\n'.repeat(n)],
+	['tags outside of formulas', 10000, (n) => 'a ' + '<b>'.repeat(n)],
+	['formulas in HTML blocks', 10000, (n) => '<div>\n' + '<math>\n\n</math>\n'.repeat(n)],
+	['blank lines in a formula', 2500, (n) => '<div>\n<math>\n' + 'a\n\n'.repeat(n) + '</math>'],
+	['unfinished formulas in HTML blocks', 10000, (n) => '<div>\n<math>\n\n'.repeat(n)],
+	['self-closing formulas with a blank line in HTML blocks', 5000, (n) => '<div>\n<math\n\n/>\n\n'.repeat(n)],
+	['HTML blocks without formulas', 2500, (n) => '<div>\n\n'.repeat(n)],
 	['unclosed labels', 5000, (n) => ':::a['.repeat(n)],
 	['lines of unclosed labels', 5000, (n) => ':::a[\n'.repeat(n)],
 	['nested labels', 5000, (n) => ':::a' + '['.repeat(n) + ']'.repeat(n)],
@@ -164,6 +171,20 @@ test.each<[string, number, (n: number) => string]>([
 ])('linear on %s', { retry: 2, timeout: 60_000 }, (_, n, make) => {
 	expectLinear(syntaxToHtml, make, n);
 	expectLinear(syntaxToMarkdown, make, n);
+});
+
+test.each<[string, (n: number) => string]>([
+	['tags', (n) => '<mi>x</mi>'.repeat(n)],
+	['unclosed tags and quotes', (n) => `<a'"`.repeat(n)],
+	['unclosed comments', (n) => '<!--'.repeat(n)],
+])('linear on %s in a formula in a heading with an ID', { retry: 2 }, (_, make) => {
+	const options = { syntax, plugins: [headingIds()] };
+
+	expectLinear(
+		(markdown) => markdownToHtml(markdown, options),
+		(n) => `# <math>${make(n)}`,
+		10000,
+	);
 });
 
 test('linear on lazy lines after quotes in a directive', { retry: 2, timeout: 60_000 }, () => {

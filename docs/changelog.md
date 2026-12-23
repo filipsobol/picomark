@@ -26,7 +26,9 @@ The new default applies to `markdownToHtml`, `markdownToHast`, `/lite` and `@pic
 
 2. **Unsafe links now become text.** For example, `[click me](javascript:…)` becomes `click me`. The same goes for `vbscript:`, `file:` and `data:` URLs, and images with such URLs become their description. PNG, JPEG, GIF and WebP images in `data:` URLs stay. If you need one of the other URLs, write the link or image as HTML and set `allowDangerousHtml`.
 
-3. **Plugins now insert HTML with `raw` nodes.** If you wrote a plugin that adds HTML, or pass HTML to `autolink.content` of `headingIds`, change the node type from `html` to `raw`. Otherwise, the HTML shows as text:
+3. **Plugins must use `raw` nodes to add HTML.** Before, `html` nodes were used both for HTML in the document and for HTML that plugins add, such as icons. picomark now shows `html` nodes as text, because the document may come from someone you don't trust. Icons from plugins would then show as text too. That's why HTML from plugins now has its own node type, `raw`, which picomark adds to the page unchanged.
+
+    If you wrote a plugin that adds HTML, or if you pass HTML to `autolink.content` of `headingIds`, change the node type from `html` to `raw`:
 
     ```ts
     // Before
@@ -36,19 +38,53 @@ The new default applies to `markdownToHtml`, `markdownToHast`, `/lite` and `@pic
     ctx.append(node, { type: 'raw', value: '<svg>…</svg>' });
     ```
 
-    picomark doesn't escape `raw` nodes, so [escape any text from the document](https://picomark.dev/docs/plugin-api#raw-html) that you put in them. If you use picomark's own plugins, update them together with picomark.
+    picomark doesn't escape `raw` nodes, so don't put text from the document in one. [Use other nodes](https://picomark.dev/docs/plugin-api#text-from-the-document) for it instead.
+
+    If your plugin has an `html` visitor, it no longer gets the HTML that other plugins add. Add a `raw` visitor if you need that HTML too. The [plugin docs](https://picomark.dev/docs/plugin-api#raw-and-html-nodes) describe both node types.
+
+    If you use picomark's own plugins, update them together with picomark.
 
 #### Table of contents
 
 - `@picomark/plugin-toc` no longer adds the list under headings such as `## Contents` by default. Add a `<!-- toc -->` comment where you want it instead. To keep adding it under a heading, set the [`heading` option](https://github.com/filipsobol/picomark/tree/main/packages/plugin-toc#using-a-heading-instead).
-- `@picomark/plugin-toc` no longer replaces the whole section under that heading. It replaces only a list directly under it and keeps everything else.
+- With the `heading` option, `@picomark/plugin-toc` no longer replaces the whole section under the heading. It only replaces a list directly under the heading, and keeps everything else.
+
+### New `@picomark/vite` package
+
+`@picomark/vite` is a Vite plugin that lets you import Markdown files. Vite converts the files when it builds or serves your site, so picomark isn't in your bundle:
+
+```ts
+import { html, frontmatter } from './page.md';
+```
+
+You can also export what other plugins find in a file, such as its table of contents. See [Using with Vite](https://picomark.dev/docs/vite) for the setup.
+
+### New `mathml` plugin
+
+Markdown can contain formulas written in MathML, such as `<math><mi>x</mi></math>`. By default, picomark reads the text inside them as Markdown, which can break them. The new `mathml` plugin in `@picomark/plugin-math` keeps formulas as they're written:
+
+```ts
+import { mathml } from '@picomark/plugin-math';
+
+const markdown = '<math><mi>a</mi><mo>*</mo><mi>b</mi><mo>*</mo><mi>c</mi></math>';
+
+// Without the plugin, the two `*` turn into emphasis
+markdownToHtml(markdown, { allowDangerousHtml: true });
+// '<p><math><mi>a</mi><mo><em></mo><mi>b</mi><mo></em></mo><mi>c</mi></math></p>\n'
+
+// With the plugin, the formula stays as it is
+markdownToHtml(markdown, { allowDangerousHtml: true, syntax: [mathml()] });
+// '<p><math><mi>a</mi><mo>*</mo><mi>b</mi><mo>*</mo><mi>c</mi></math></p>\n'
+```
+
+Formulas are raw HTML, so they show as text unless you set `allowDangerousHtml`. This option keeps all other HTML too, so [sanitize the output](https://picomark.dev/docs/security#sanitizing) if you don't trust the Markdown. See [the plugin's page](https://picomark.dev/docs/plugin-math#mathml) for more details.
 
 ### Other changes
 
-- New package `@picomark/vite`: a Vite plugin that imports Markdown files as HTML and frontmatter, and can export what plugins find in them, such as a table of contents.
 - `@picomark/node` and `@picomark/browser` export three more types: `Syntax`, for the plugins in the `syntax` option, `NodeType`, for node names such as `'heading'`, and `MarkdownToHastOptions`, for the options of `markdownToHast`.
+- Fixed a rare bug in `markdownToMarkdown` with `tableCellPadding: false`, where HTML from a plugin could merge two table cells into one.
 - `@picomark/plugin-toc` with the `heading` option is faster for documents with many matching headings inside quotes or lists.
-- URLs in square brackets, such as `[see https://example.com]`, now become links, as in unified. Before, only email addresses did. The text of links and images stays the same.
+- URLs in square brackets, such as `[see https://example.com]`, now become links, as in unified. Before, only email addresses did. URLs in the text of a link or image still don't become links.
 
 ## 0.4.1
 

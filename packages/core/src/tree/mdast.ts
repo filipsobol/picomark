@@ -36,13 +36,14 @@ import {
 	NO_ALT,
 	REFERENCE_TYPES,
 	REFERENCE_TYPE,
+	TRUSTED,
 	containerKind,
 	definitionKind,
 	hasChildren,
 	positionOf,
 } from './arena.ts';
-import type { SyntaxHooks } from '../common/syntax.ts';
-import type { Tree, Position } from './arena.ts';
+import type { SyntaxKind } from '../common/syntax.ts';
+import type { NodeType, Tree, Position } from './arena.ts';
 import type { Document } from './build.ts';
 
 /** A plain mdast node, as remark-parse with remark-gfm produces it. */
@@ -256,7 +257,7 @@ export function dataUnits(tree: Tree, n: number): number {
 // The `data` of a node in mdast: from its syntax plugin, with what other plugins set.
 export function mdastData(tree: Tree, n: number): MdastNode['data'] {
 	const set = nodeData(tree, n);
-	const syntax = tree.syntax?.[tree.kind(n) as keyof SyntaxHooks]?.data(own(tree.value(n)));
+	const syntax = tree.syntax?.[tree.kind(n) as SyntaxKind]?.data(own(tree.value(n)));
 
 	return syntax && set
 		? { ...syntax, ...set, hProperties: { ...syntax.hProperties, ...set.hProperties } }
@@ -271,13 +272,22 @@ export function toMdast({ tree, root }: Document, position: boolean): MdastRoot 
 	return result;
 }
 
-export function toMdastNode(tree: Tree, root: number, position: boolean): MdastNode {
+// The types that plugins see. Unlike in mdast, `raw` is one, and its kind comes after all others.
+export const VIEW_TYPES: readonly NodeType[] = /* @__PURE__ */ (TYPES as readonly NodeType[]).concat('raw');
+
+export function viewKind(tree: Tree, n: number): number {
+	const kind = tree.kind(n);
+
+	return kind === HTML && tree.flags(n) & TRUSTED ? TYPES.length : kind;
+}
+
+export function toMdastNode(tree: Tree, root: number, position: boolean, view = false): MdastNode {
 	const convert = (n: number): MdastNode => {
 		const kind = tree.kind(n);
 		// V8 gives `{}` room for four fields, and other literals only for the ones they have.
 		const node = {} as MdastNode;
 
-		node.type = TYPES[kind];
+		node.type = view ? VIEW_TYPES[viewKind(tree, n)] : TYPES[kind];
 
 		const at = position ? positionOf(tree, n) : undefined;
 

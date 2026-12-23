@@ -152,7 +152,7 @@ export function checkEscaping(html: string, tree: MdastNode, dangerous: boolean)
 		}
 
 		// markdownToHtml writes only referenced footnotes, after the content, so links in footnotes aren't compared.
-		const want = expected(walk(tree, true));
+		const want = expected(walk(tree, true), resolver(walk(tree)));
 
 		for (const kind of ['links', 'images', 'classes'] as const) {
 			const list = found[kind].sort();
@@ -169,9 +169,9 @@ export function checkEscaping(html: string, tree: MdastNode, dangerous: boolean)
 // Browsers skip control characters and spaces before a URL, and tabs and line endings in it. picomark encodes them.
 const isUnsafe = (url: string) => /^(?:javascript|vbscript|file|data(?!:image\/(?:gif|png|jpeg|webp)[;,])):/i.test(url);
 
-// What links, images and code blocks should write, outside footnotes, as sorted lists.
-function expected(nodes: MdastNode[]) {
-	const resolve = resolver(nodes);
+// What links, images and code blocks should write, outside footnotes, as sorted lists. `resolve` also finds definitions in
+// footnotes.
+function expected(nodes: MdastNode[], resolve: ReturnType<typeof resolver>) {
 	const want = { links: [] as string[], images: [] as string[], classes: [] as string[] };
 
 	for (const node of nodes) {
@@ -190,6 +190,8 @@ function expected(nodes: MdastNode[]) {
 			want.images.push(pair + '\n' + withoutWhitespace(node.alt));
 		} else if (node.type === 'code' && node.lang) {
 			want.classes.push('language-' + String(node.lang).split(/\s+/)[0]);
+		} else if (node.type === 'inlineMath' || node.type === 'math') {
+			want.classes.push(`language-math math-${node.type === 'math' ? 'display' : 'inline'}`);
 		}
 	}
 

@@ -32,6 +32,7 @@ type Fields = {
 	inlineCode: Literal;
 	inlineMath: Literal;
 	html: Literal;
+	raw: Literal;
 	yaml: Literal;
 	toml: Literal;
 	code: Literal & { lang: string | null; meta: string | null };
@@ -70,8 +71,9 @@ export type Visitor<T extends NodeType = NodeType> = (node: NodeView<T>, ctx: Co
 
 /**
  * A picomark plugin: a `name`, optional `before` and `after` hooks, and visitors named after mdast node types, such as
- * `heading` or `link`. For each node, the visitors of all plugins run in plugin order. Nodes that plugins insert are
- * visited in the next pass, up to 100 passes. Hooks and visitors must be synchronous.
+ * `heading` or `link`. A `raw` visitor gets HTML that plugins inserted. For each node, the visitors of all plugins run in
+ * plugin order. Nodes that plugins insert are visited in the next pass, up to 100 passes. Hooks and visitors must be
+ * synchronous.
  *
  * ```ts
  * const headingIds: Plugin = {
@@ -134,7 +136,8 @@ export type Context = {
 	/**
 	 * Updates a field: `value`, `url`, `title`, `alt`, `lang`, `meta`, `depth`, `checked`, `start`, or `name` and
 	 * `attributes` of a directive. `hName` sets the HTML element the node renders as, as `data.hName` does in mdast.
-	 * Throws if the node type doesn't have the field or the value doesn't fit it. Replace the node for other changes.
+	 * Throws if the node type doesn't have the field or the value doesn't fit it, and for `raw` nodes. Replace the node for
+	 * other changes.
 	 *
 	 * ```ts
 	 * ctx.set(link, 'url', link.url.replace(/^http:/, 'https:'));
@@ -145,7 +148,7 @@ export type Context = {
 	 * Sets an HTML attribute on the node's element, as `data.hProperties` does in mdast. `null` or `false` removes it,
 	 * even one that picomark renders itself, such as `href`. Names are HTML attribute names; hast names such as
 	 * `className` work too, and `markdownToMdast` and `markdownToHast` keep them as given. Throws for nodes without an
-	 * element, such as `text`, `html` and `definition`.
+	 * element, such as `text`, `html`, `raw` and `definition`.
 	 */
 	setAttribute(
 		node: NodeView,

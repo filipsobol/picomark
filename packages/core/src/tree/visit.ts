@@ -2,7 +2,6 @@ import { attributeName } from '../common/attributes.ts';
 import { describe } from '../common/describe.ts';
 import { normalizeLabel } from '../syntax/link.ts';
 import {
-	TYPES,
 	LIST,
 	ITEM,
 	ROW,
@@ -23,6 +22,7 @@ import {
 import { fromMdast, setAttribute } from './mdast-insert.ts';
 import {
 	VIEW_ID,
+	VIEW_TYPES,
 	article,
 	dataUnits,
 	fields,
@@ -31,6 +31,7 @@ import {
 	own,
 	textContent,
 	toMdastNode,
+	viewKind,
 } from './mdast.ts';
 import { NO_ELEMENT, setField } from './set-field.ts';
 import { childrenWeight, fieldsWeight, weight } from './weight.ts';
@@ -41,8 +42,8 @@ import type { Context, NodeView, Plugin, Visitor } from './plugin.ts';
 
 const FINISHED =
 	'picomark: node views and the context can only be used while plugins run on their own document, not after the conversion returns';
-// What a plugin can have besides its `name`: two hooks, then a visitor for each kind.
-const KEYS = /* @__PURE__ */ (['before', 'after'] as ('before' | 'after' | NodeType)[]).concat(TYPES);
+// What a plugin can have besides its `name`: two hooks, then a visitor for each type.
+const KEYS = /* @__PURE__ */ (['before', 'after'] as ('before' | 'after' | NodeType)[]).concat(VIEW_TYPES);
 const HOOKS = 2;
 const MAX_PASSES = 100;
 // After two passes, the tree may grow by this many nodes plus this many times its size: a visitor that always replaces a
@@ -114,7 +115,7 @@ class View {
 	}
 
 	get type(): NodeType {
-		return TYPES[this.#walk.tree.kind(this.#walk.check(this))];
+		return VIEW_TYPES[viewKind(this.#walk.tree, this.#walk.check(this))];
 	}
 
 	get children(): readonly NodeView[] {
@@ -219,7 +220,7 @@ class View {
 	}
 
 	toJSON(): MdastNode {
-		return toMdastNode(this.#walk.tree, this.#walk.expand(this.#walk.check(this)), this.#walk.positions);
+		return toMdastNode(this.#walk.tree, this.#walk.expand(this.#walk.check(this)), this.#walk.positions, true);
 	}
 }
 
@@ -314,11 +315,10 @@ class Walk {
 			},
 			setAttribute: (node, name, value) => {
 				const n = this.check(node);
-				const kind = this.tree.kind(n);
 
-				if (NO_ELEMENT.has(kind)) {
+				if (NO_ELEMENT.has(this.tree.kind(n))) {
 					throw new TypeError(
-						`picomark: ${article(TYPES[kind])} node has no element to set attribute ${describe(name)} on`,
+						`picomark: ${article(VIEW_TYPES[viewKind(this.tree, n)])} node has no element to set attribute ${describe(name)} on`,
 					);
 				}
 
@@ -453,7 +453,7 @@ class Walk {
 		}
 	}
 
-	#call(plugin: Plugin, hook: Visitor, n: number, name: string = TYPES[this.tree.kind(n)]): void {
+	#call(plugin: Plugin, hook: Visitor, n: number, name: string = VIEW_TYPES[viewKind(this.tree, n)]): void {
 		this.#plugin = plugin.name;
 
 		const result: unknown = hook.call(plugin, this.view(n) as unknown as NodeView, this.#context);
@@ -474,7 +474,7 @@ class Walk {
 
 		// Removed nodes keep their links, so the walk continues after them.
 		for (let n = root; n; n = tree.following(n, root, enter)) {
-			const kind = tree.kind(n);
+			const kind = viewKind(tree, n);
 			const list = tree.born(n) === pass ? undefined : this.#handlers[kind];
 
 			for (let i = 0; list && i < list.length && !tree.removed(n); i++) {
@@ -523,7 +523,7 @@ class Walk {
 
 		if (this.tree.removed(n)) {
 			throw new Error(
-				`picomark: this ${TYPES[this.tree.kind(n)]} node was removed or replaced, or is inside a removed node; its view can no longer be used`,
+				`picomark: this ${VIEW_TYPES[viewKind(this.tree, n)]} node was removed or replaced, or is inside a removed node; its view can no longer be used`,
 			);
 		}
 
@@ -543,7 +543,7 @@ class Walk {
 	descendants<T extends NodeType>(node: NodeView, type: T | undefined): IterableIterator<NodeView<T>> {
 		const root = this.check(node);
 		const tree = this.tree;
-		const kind = type === undefined ? -1 : TYPES.indexOf(type);
+		const kind = type === undefined ? -1 : VIEW_TYPES.indexOf(type);
 
 		if (kind === -1 && type !== undefined) {
 			throw new TypeError('picomark: `descendants` takes an mdast node type, got ' + describe(type));
@@ -561,7 +561,7 @@ class Walk {
 		for (let n = next(root); n; n = next(n)) {
 			this.read(1);
 
-			if (kind === -1 || tree.kind(n) === kind) {
+			if (kind === -1 || viewKind(tree, n) === kind) {
 				found.push(n);
 			}
 		}
@@ -586,10 +586,10 @@ class Walk {
 		const n = this.check(reference);
 		const document = this.#document;
 		const tree = this.tree;
-		const kind = tree.kind(n);
+		const kind = viewKind(tree, n);
 
 		if (kind !== LINK_REF && kind !== IMAGE_REF) {
-			throw new TypeError(`picomark: ${article(TYPES[kind])} node has no definition`);
+			throw new TypeError(`picomark: ${article(VIEW_TYPES[kind])} node has no definition`);
 		}
 
 		if (document.stale) {
@@ -605,10 +605,10 @@ class Walk {
 
 	#container(node: NodeView): number {
 		const n = this.check(node);
-		const kind = this.tree.kind(n);
+		const kind = viewKind(this.tree, n);
 
 		if (!hasChildren(kind)) {
-			throw new TypeError(`picomark: ${article(TYPES[kind])} node can't have children`);
+			throw new TypeError(`picomark: ${article(VIEW_TYPES[kind])} node can't have children`);
 		}
 
 		return this.tree.pending(n) ? this.expand(n) : n;

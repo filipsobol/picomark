@@ -49,7 +49,7 @@ import { renderPending } from '../tree/build.ts';
 import { indexDefinitions } from '../tree/mdast.ts';
 import { CLOSE_TAGS, InlineRenderer, OPEN_TAGS } from './inline.ts';
 import type { AttributeValue } from '../common/attributes.ts';
-import type { NodeSyntax, SyntaxHooks } from '../common/syntax.ts';
+import type { NodeSyntax, SyntaxKind } from '../common/syntax.ts';
 import type { LiteOptions } from '../lite.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
@@ -276,7 +276,7 @@ export class HtmlRenderer {
 			case TOML:
 				return false;
 			default: {
-				const syntax = tree.syntax?.[tree.kind(n) as keyof SyntaxHooks];
+				const syntax = tree.syntax?.[tree.kind(n) as SyntaxKind];
 
 				if (syntax !== undefined) {
 					this.#renderSyntax(n, syntax);

@@ -16,6 +16,8 @@ const COUNTS: Record<string, number> = {
 	syntax: 1500,
 	syntaxTrees: 400,
 	syntaxHtml: 1000,
+	mathml: 1500,
+	mathmlHeadings: 1000,
 	exceptions: 300,
 };
 

@@ -176,12 +176,12 @@ export function endsAtBlankLine(value: string): boolean {
 }
 
 // Whether HTML `value` is a single HTML block, as from the parser: nothing follows the line or blank line that ends it.
-export function singleHtmlBlock(value: string): boolean {
+export function singleHtmlBlock(value: string, syntax: SyntaxHooks | undefined): boolean {
 	const kind = htmlKind(value);
 
 	return kind < HTML_BLOCK_TAG
 		? kind !== 0 && !endsHtml(kind, value, 0, Math.max(value.lastIndexOf('\n'), value.lastIndexOf('\r')) + 1)
-		: !/(?:\n|\r(?!\n))[ \t]*[\r\n]/.test(value);
+		: !/(?:\n|\r(?!\n))[ \t]*[\r\n]/.test(syntax?.rawHtml?.outside(value) ?? value);
 }
 
 export function unclosedHtml(value: string): boolean {

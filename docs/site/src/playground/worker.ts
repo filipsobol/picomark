@@ -13,7 +13,7 @@ const MAX_SOURCE = 1000;
 // First-party plugins by the option that takes them. `highlight` is missing, as it needs a highlighter.
 const PLUGINS = {
 	plugins: ['headingIds', 'toc', 'externalLinks', 'alerts'],
-	syntax: ['math', 'directives'],
+	syntax: ['math', 'mathml', 'directives'],
 } as const;
 
 const FUNCTIONS = {

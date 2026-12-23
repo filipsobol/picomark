@@ -293,6 +293,29 @@ describe.concurrent.each([
 		await expect.poll(() => page.locator('#text').textContent()).toBe('- a\n\n*b* $x$\n');
 	});
 
+	test('displays MathML formulas only with `allowDangerousHtml`', async ({ expect }) => {
+		const page = await open({
+			input: '<math><mi>a</mi><mo>*</mo><mi>b</mi><mo>*</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></math>',
+			mathml: '1',
+			version: 'unreleased',
+		});
+		const frame = page.frameLocator('iframe');
+
+		await page.locator('#run').click();
+		await expect.poll(() => frame.locator('p').textContent()).toContain('<math><mi>a</mi><mo>*</mo>');
+		expect(await frame.locator('math').count()).toBe(0);
+
+		await page.locator('[name=allowDangerousHtml]').check();
+		await expect.poll(() => frame.locator('math').textContent()).toBe('a*b*12');
+
+		// A fraction, with its numerator above its denominator.
+		const [numerator, denominator] = await frame
+			.locator('mn')
+			.evaluateAll((numbers) => numbers.map((number) => number.getBoundingClientRect().top));
+
+		expect(numerator).toBeLessThan(denominator);
+	});
+
 	test('shows the options of the plugins that are on, and applies them', async ({ expect }) => {
 		const page = await open({});
 		const prefix = page.getByRole('group', { name: 'headingIds options' }).getByLabel('prefix');

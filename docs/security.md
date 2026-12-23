@@ -68,7 +68,7 @@ Values that you read from a document, such as frontmatter, `ctx.textContent` or 
 
 With the default options, the HTML is already safe, so you don't need a sanitizer. You only need one if HTML or links from a document that you don't trust can get into your page without picomark's checks. This can happen when:
 
-- **You set `allowDangerousHtml: true`.** picomark then keeps all raw HTML. The `tagFilter` option doesn't make it safe, as it only escapes 9 tags, such as `<script>`, and leaves event handlers and `javascript:` links.
+- **You set `allowDangerousHtml: true`.** picomark then keeps all raw HTML, including formulas with [`mathml()`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-math#mathml), which it doesn't check. The `tagFilter` option doesn't make it safe, as it only escapes 9 tags, such as `<script>`, and leaves event handlers and `javascript:` links.
 - **Your plugins add HTML or attributes from the document** without checking them.
 - **Another tool writes the HTML.** For example, you render the output of `markdownToMdast`, `markdownToMarkdown`, `htmlToMdast` or `htmlToMarkdown` with it, or use picomark's parser in unified through [`/compat`](migrating.md). The tool then gets `javascript:` links, and often raw HTML, from the document.
 

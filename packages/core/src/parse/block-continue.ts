@@ -68,7 +68,7 @@ export function continueContainers(blocks: Blocks): number {
 
 				return 0;
 			case HTML:
-				if (!blank || data.count(block) < HTML_BLOCK_TAG) {
+				if (!blank || data.count(block) < HTML_BLOCK_TAG || blocks.syntax?.rawHtml?.continues(blocks, block)) {
 					continue;
 				}
 

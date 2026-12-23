@@ -22,7 +22,15 @@ import { autolink } from '../syntax/autolink.ts';
 import { footnoteKey, footnoteLabel } from '../syntax/footnote.ts';
 import { linkLabel, normalizeLabel } from '../syntax/link.ts';
 import { HTML_TAG } from '../syntax/raw-html.ts';
-import { isLineEnding, isSpace, spaces, MIN_FENCE_LENGTH, MIN_RULE_MARKERS, TAB_WIDTH } from '../syntax/shared.ts';
+import {
+	backslashesBefore,
+	isLineEnding,
+	isSpace,
+	spaces,
+	MIN_FENCE_LENGTH,
+	MIN_RULE_MARKERS,
+	TAB_WIDTH,
+} from '../syntax/shared.ts';
 import { delimiterRow } from '../syntax/table.ts';
 import {
 	ROOT,
@@ -632,8 +640,9 @@ class MarkdownWriter {
 	// whitespace inside the HTML changes then, but in an attribute value that can change the value: browsers drop line
 	// endings from a URL but keep spaces. ATX headings and table cells can't hold line endings at all.
 	#htmlLines(value: string): string {
-		// HTML from a parser starts with `<` and ends with `>`. Other values, which plugins can make, go on one line, as
-		// their first or last line could start a block together with what is written around it.
+		// HTML from a parser starts with `<` and ends with `>`, unless a syntax plugin takes in the rest of an unfinished
+		// element. That and other values, which plugins can make, go on one line, as their first or last line could start a
+		// block together with what is written around it.
 		return this.#lines(value, value.charCodeAt(0) === LESS_THAN_SIGN && value.endsWith('>'));
 	}
 
@@ -766,7 +775,7 @@ class MarkdownWriter {
 		if (tree.kind(tail) === HTML) {
 			const value = tree.value(tail);
 
-			return !singleHtmlBlock(value) || (leftKind === HTML && endsAtBlankLine(value));
+			return !singleHtmlBlock(value, tree.syntax) || (leftKind === HTML && endsAtBlankLine(value));
 		}
 
 		if (rightKind === HTML) {
@@ -1360,6 +1369,11 @@ class MarkdownWriter {
 		const around = this.#settings.tableCellPadding ? ' ' : '|';
 
 		const value = encodeLeadingSpace(this.#phrasingIn(C.TABLE_CELL, n, around, around));
+
+		// Without padding, a backslash at the end, which only raw HTML can have, would escape the `|` after the cell.
+		if (this.#settings.tableCellPadding === false && backslashesBefore(value, value.length) % 2) {
+			return value + ' ';
+		}
 
 		// A cell's content is trimmed when read, so spaces and tabs at its edges, which only character references
 		// make, are encoded too.

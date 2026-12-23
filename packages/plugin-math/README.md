@@ -1,6 +1,6 @@
 # @picomark/plugin-math
 
-The `math` plugin lets you write formulas as `$…$` in text, or as blocks between `$$` lines.
+The `math` plugin lets you write formulas as `$…$` in text, or as blocks between `$$` lines. The [`mathml` plugin](#mathml) keeps formulas that are written as MathML intact.
 
 ```sh
 npm install @picomark/plugin-math
@@ -52,3 +52,33 @@ A single `$` can start a formula, so `$5 and $6` would turn into one. Write pric
 
 - In table cells, `\|` in a formula becomes `|`. Write LaTeX's double bar as `\Vert` there.
 - A `$…$` formula that goes over several lines loses the indentation of its lines, and `markdownToMarkdown` can put it on one line. Use a block for formulas with `%` comments.
+
+## MathML
+
+MathML is a set of HTML elements for formulas, which browsers can display without a library. LLMs often write formulas this way, for example in HTML tables. Without a plugin, Markdown inside them is parsed too, so two `*` in a formula turn into emphasis, and a blank line can cut a table in half.
+
+The `mathml` plugin leaves everything in `<math>…</math>` as it's written:
+
+```ts
+import { markdownToHtml } from '@picomark/node';
+import { mathml } from '@picomark/plugin-math';
+
+markdownToHtml('<math><mi>a</mi><mo>*</mo><mi>b</mi><mo>*</mo><mi>c</mi></math>', {
+	allowDangerousHtml: true,
+	syntax: [mathml()]
+});
+// '<p><math><mi>a</mi><mo>*</mo><mi>b</mi><mo>*</mo><mi>c</mi></math></p>\n'
+```
+
+To use both kinds of formulas in one document, pass both plugins: `syntax: [math(), mathml()]`.
+
+Pass `mathml()` to `markdownToMarkdown` too if your documents have such formulas. Otherwise, it can add backslashes to them: `<mo>*</mo>` becomes `<mo>\*</mo>`.
+
+> [!WARNING]
+> Formulas are raw HTML, so they show as text unless you set `allowDangerousHtml: true`. That option keeps all other raw HTML too, and the plugin doesn't check what's in a formula. If you don't trust the Markdown, [sanitize the output](https://picomark.dev/docs/security#sanitizing).
+
+A few rules of Markdown still apply to formulas:
+
+- **In a paragraph,** a blank line in a formula ends the paragraph. A line that starts with `- ` starts a list, and a line of only `=` makes a heading. In HTML blocks, such as `<table>` or `<div>`, formulas can have such lines, as long as their `</math>` is there.
+- **In Markdown tables,** write `|` in a formula as `\|`.
+- **A `<math>` without `</math>`** takes the rest of its paragraph, as the formula may still be being written. To mention the element in text, write it as code: `` `<math>` ``.
