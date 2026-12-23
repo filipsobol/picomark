@@ -1,7 +1,7 @@
 {
 	"name": "@picomark/browser",
 	"version": "0.4.1",
-	"description": "A fast Markdown processor for browsers. Turn Markdown into HTML, customize it with plugins, or convert HTML and DOM nodes back to Markdown.",
+	"description": "A fast and safe Markdown processor for browsers. Turn Markdown into HTML that's safe by default, customize it with plugins, or convert HTML and DOM nodes back to Markdown.",
 	"keywords": [
 		"browser",
 		"commonmark",

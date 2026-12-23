@@ -29,7 +29,7 @@ const LOGO = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3
 </svg>`)}`;
 // The title and description of the landing page repeat the name, which is already in the image.
 const LANDING: Card = {
-	title: 'A fast Markdown processor for JavaScript',
+	title: 'A fast and safe Markdown processor for JavaScript',
 	description: 'Turn Markdown into HTML and back, and customize it with plugins.',
 };
 
@@ -65,7 +65,7 @@ async function render({ title, description }: Card): Promise<Buffer> {
 					box(
 						{
 							fontFamily: 'Fraunces',
-							fontSize: title.length > 20 ? 66 : 84,
+							fontSize: title.length > 20 ? 60 : 84,
 							fontWeight: 600,
 							lineHeight: 1.08,
 						},
