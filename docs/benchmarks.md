@@ -155,11 +155,11 @@ This chart shows what visitors of a page download, minified and gzipped, when it
 
 This chart shows the same for a page that also turns HTML back into Markdown, as an editor does.
 
-![Browser bundle: Markdown ↔ HTML (kB, lower is better): marked + turndown 23, picomark lite (browser) 32, picomark (browser) 43, markdown-it + turndown 47, unified 109](public/benchmarks/bundle-both-ways.svg)
+![Browser bundle: Markdown ↔ HTML (kB, lower is better): marked + turndown 23, picomark lite (browser) 33, picomark (browser) 44, markdown-it + turndown 47, unified 109](public/benchmarks/bundle-both-ways.svg)
 
 The last two charts show what npm installs, with all dependencies.
 
-![Install size (MB, lower is better): tanstack-markdown 0.21, picomark (browser) 0.23, markdown-exit 0.56, marked 0.75, picomark (Node.js) 0.96, comark 2.7, markdown-it 2.9, unified 3.1, md4x (Zig) 3.9, Sätteri (Rust) 4.7](public/benchmarks/install-size.svg)
+![Install size (MB, lower is better): tanstack-markdown 0.21, picomark (browser) 0.24, markdown-exit 0.56, marked 0.75, picomark (Node.js) 0.97, comark 2.7, markdown-it 2.9, unified 3.1, md4x (Zig) 3.9, Sätteri (Rust) 4.7](public/benchmarks/install-size.svg)
 
 ![Packages installed (lower is better): md4x (Zig) 1, tanstack-markdown 1, picomark (browser) 2, marked 2, picomark (Node.js) 4, Sätteri (Rust) 7, markdown-exit 9, markdown-it 10, comark 10, unified 85](public/benchmarks/packages.svg)
 
@@ -169,10 +169,10 @@ The last two charts show what npm installs, with all dependencies.
 
 | Library | Packages (core) | Packages (GFM setup) | Install size (GFM setup) | Bundle min (core) | Bundle min + gzip (core) | Bundle min + gzip (GFM setup) | Native binary |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| @picomark/node | 4 | 4 | 0.96 MB | 97.8 kB | 37.1 kB | 37.1 kB | none |
-| @picomark/node/lite | 4 | 4 | 0.96 MB | 61.1 kB | 25.4 kB | 25.4 kB | none |
-| @picomark/browser | 2 | 2 | 0.23 MB | 75.7 kB | 26.8 kB | 26.8 kB | none |
-| @picomark/browser/lite | 2 | 2 | 0.23 MB | 39.1 kB | 14.6 kB | 14.6 kB | none |
+| @picomark/node | 4 | 4 | 0.97 MB | 99.2 kB | 37.7 kB | 37.7 kB | none |
+| @picomark/node/lite | 4 | 4 | 0.97 MB | 62.1 kB | 25.8 kB | 25.8 kB | none |
+| @picomark/browser | 2 | 2 | 0.24 MB | 77.2 kB | 27.4 kB | 27.4 kB | none |
+| @picomark/browser/lite | 2 | 2 | 0.24 MB | 40.0 kB | 15.1 kB | 15.1 kB | none |
 | satteri | 7 | 7 | 4.74 MB | 65.9 kB (JS only) | 18.6 kB (JS only) | 18.6 kB (JS only) | 4.28 MB |
 | md4x | 1 | 1 | 3.92 MB | 129.8 kB (with WASM) | 104.5 kB (with WASM) | 104.5 kB (with WASM) | 0.38 MB |
 | markdown-exit | 6 | 9 | 0.56 MB | 104.1 kB | 37.3 kB | 39.3 kB | none |
@@ -184,18 +184,18 @@ The last two charts show what npm installs, with all dependencies.
 
 | HTML → Markdown | Packages | Install size | Bundle min | Bundle min + gzip |
 | --- | ---: | ---: | ---: | ---: |
-| @picomark/node/html | 4 | 0.96 MB | 261.2 kB | 80.2 kB |
-| @picomark/node/html/lite | 4 | 0.96 MB | 218.9 kB | 63.0 kB |
-| @picomark/browser/html | 2 | 0.23 MB | 75.4 kB | 26.9 kB |
-| @picomark/browser/html/lite | 2 | 0.23 MB | 55.3 kB | 20.3 kB |
+| @picomark/node/html | 4 | 0.97 MB | 261.5 kB | 80.3 kB |
+| @picomark/node/html/lite | 4 | 0.97 MB | 219.1 kB | 63.1 kB |
+| @picomark/browser/html | 2 | 0.24 MB | 75.8 kB | 27.1 kB |
+| @picomark/browser/html/lite | 2 | 0.24 MB | 55.5 kB | 20.4 kB |
 | unified | 104 | 4.23 MB | 303.4 kB | 86.3 kB |
 | turndown | 2 | 7.93 MB | 10.9 kB | 4.2 kB |
 | node-html-markdown | 12 | 1.48 MB | 231.6 kB | 87.0 kB |
 
 | Markdown ↔ HTML | Packages | Install size | Bundle min | Bundle min + gzip |
 | --- | ---: | ---: | ---: | ---: |
-| @picomark/browser | 2 | 0.23 MB | 122.0 kB | 42.9 kB |
-| @picomark/browser/lite | 2 | 0.23 MB | 88.8 kB | 32.1 kB |
+| @picomark/browser | 2 | 0.24 MB | 123.4 kB | 43.6 kB |
+| @picomark/browser/lite | 2 | 0.24 MB | 89.9 kB | 32.6 kB |
 | unified | 106 | 4.30 MB | 383.2 kB | 109.4 kB |
 | marked + turndown | 5 | 8.70 MB | 72.9 kB | 22.8 kB |
 | markdown-it + turndown | 13 | 10.88 MB | 118.1 kB | 47.3 kB |

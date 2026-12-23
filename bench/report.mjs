@@ -520,7 +520,7 @@ function contendersSection(byType, env) {
 		'',
 		'picomark is in the results three times:\n',
 		'- **picomark** is `markdownToHtml` from `@picomark/node`, with support for all [plugins](plugins.md).',
-		"- **picomark lite** is the smaller `@picomark/node/lite`. It gives the same HTML, but can't run document plugins. See [which import do I need?](getting-started.md#which-import-do-i-need)",
+		"- **picomark lite** is the smaller `@picomark/node/lite`. It gives the same HTML, but can't run document plugins. See [which import should I use?](getting-started.md#which-import-should-i-use)",
 		'- **unified + picomark** is unified with only its parser replaced by picomark, so you can keep your remark and rehype plugins. See [migrating from unified](migrating.md#step-1-replace-the-parser).\n',
 		'Sätteri and md4x are native libraries, written in Rust and Zig. They are faster than picomark in most of these benchmarks, but need a binary for each platform, or WebAssembly. turndown and node-html-markdown only convert HTML to Markdown.\n',
 	];
