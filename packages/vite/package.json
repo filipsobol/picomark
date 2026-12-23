@@ -1,6 +1,6 @@
 {
 	"name": "@picomark/vite",
-	"version": "0.4.1",
+	"version": "0.5.0",
 	"description": "Vite plugin that imports Markdown files as HTML and frontmatter, with picomark.",
 	"keywords": [
 		"frontmatter",

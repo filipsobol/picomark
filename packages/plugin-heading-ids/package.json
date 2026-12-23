@@ -1,6 +1,6 @@
 {
 	"name": "@picomark/plugin-heading-ids",
-	"version": "0.4.1",
+	"version": "0.5.0",
 	"description": "picomark plugin that adds GitHub-style IDs and optional anchor links to headings.",
 	"keywords": [
 		"anchor",

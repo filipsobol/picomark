@@ -1,6 +1,6 @@
 {
 	"name": "@picomark/core",
-	"version": "0.4.1",
+	"version": "0.5.0",
 	"description": "Shared code of @picomark/node and @picomark/browser. Not meant to be used directly.",
 	"keywords": [
 		"commonmark",
