@@ -14,7 +14,7 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 Many Markdown libraries keep raw HTML and links such as `javascript:` in their output, and leave it to you to sanitize it. picomark did the same, and its docs asked you to sanitize the output if you don't trust the Markdown. We think a safe default is better, so you now opt in to raw HTML when you need it.
 
-The new default applies to `markdownToHtml`, `markdownToHast`, `/lite` and `@picomark/vite`. `markdownToMdast`, `markdownToMarkdown` and `/compat` keep raw HTML and links as before.
+The new default applies to `markdownToHtml`, `markdownToHast`, `/lite` and `@picomark/vite`. `markdownToMdast`, `markdownToMarkdown` and `/compat` still keep raw HTML and links, because they return a syntax tree or Markdown, not HTML. If you turn their result into HTML with another tool, [sanitize it](https://picomark.dev/docs/security#sanitizing) if you don't trust the Markdown.
 
 1. **Raw HTML now shows as text.** HTML comments are removed from the output. `<br>` stays HTML, as it's the only way to break a line in a table cell. To keep all HTML and comments, as before, set [`allowDangerousHtml`](https://picomark.dev/docs/options#allowdangeroushtml). Use it for Markdown you trust, or together with a sanitizer:
 
