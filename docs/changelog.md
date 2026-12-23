@@ -6,6 +6,8 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+- `@picomark/plugin-toc` is faster for documents without a `<!-- toc -->` comment, unless you set `heading` or `onEntries`.
+
 ## 0.5.0
 
 ### Breaking changes

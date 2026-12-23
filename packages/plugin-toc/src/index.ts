@@ -64,16 +64,17 @@ export function toc(options: TocOptions = {}): Plugin {
 		// Only here are the headings and the ids that other plugins set final.
 		after(root, ctx) {
 			const children = root.children;
-			const found = Array.from(ctx.descendants(root, 'heading'), (node) => read(node, ctx));
+			const comment = children.find(
+				(child) => (child.type === 'html' || child.type === 'raw') && COMMENT.test(child.value),
+			);
 			const spot =
-				children.find(
-					(child) => (child.type === 'html' || child.type === 'raw') && COMMENT.test(child.value),
-				) ?? found.find(({ node, text }) => heading?.test(text) && ctx.parent(node) === root)?.node;
+				comment ?? children.find((child) => child.type === 'heading' && heading?.test(read(child, ctx).text));
 
 			if (!spot && !onEntries) {
 				return;
 			}
 
+			const found = Array.from(ctx.descendants(root, 'heading'), (node) => read(node, ctx));
 			const start = spot ? children.indexOf(spot) + 1 : 0;
 			// Like mdast-util-toc, links only top-level headings after the list, without subheadings of a matched heading.
 			const end = spot?.type === 'heading' ? sectionEnd(children, start, spot.depth) : start;

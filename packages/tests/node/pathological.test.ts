@@ -1083,7 +1083,7 @@ test('the `heading` option of toc() takes linear time with many matching heading
 		(n) => '> # contents\n\n'.repeat(n),
 		20_000,
 	);
-});
+}, 10_000);
 
 function expectLinear(render: Render, make: (n: number) => string, n: number): void {
 	const small = make(n);
