@@ -16,7 +16,7 @@ import type { MarkdownPage } from './article.ts';
 import type { Link, Page } from './navigation.ts';
 
 const DESCRIPTION =
-	'A fast Markdown processor for JavaScript. Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown.';
+	"A fast and safe Markdown processor for JavaScript. Turn Markdown into HTML that's safe by default, customize it with plugins, or convert HTML back to Markdown.";
 
 const rendered = import.meta.glob<MarkdownPage>(['../../*.md', '../../../packages/{plugin-*,vite}/README.md'], {
 	eager: true,
@@ -49,7 +49,7 @@ const versions = [
 
 export const files: Files = {
 	'index.html': layout({
-		title: 'picomark: a fast Markdown processor for JavaScript',
+		title: 'picomark: a fast and safe Markdown processor for JavaScript',
 		description: DESCRIPTION,
 		path: '/',
 		main: fill(landing, { chart }),

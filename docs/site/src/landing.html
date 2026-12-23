@@ -1,10 +1,10 @@
 <main class="mx-auto w-full max-w-3xl flex-1 px-5 py-20">
 	<h1 class="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
-		A fast Markdown processor for JavaScript
+		A fast and safe Markdown processor for JavaScript
 	</h1>
 	<p class="mt-6 text-lg text-muted">
-		Turn Markdown into HTML, customize it with plugins, or convert HTML back to Markdown. Runs in Node.js and
-		browsers.
+		Turn Markdown into HTML that's safe by default, customize it with plugins, or convert HTML back to Markdown.
+		Runs in Node.js and browsers.
 	</p>
 	<div class="mt-8 flex flex-wrap gap-3 text-sm font-medium">
 		<a class="rounded-lg border border-ink bg-ink px-4 py-2 text-page" href="/docs/getting-started">Get started</a>
@@ -16,6 +16,13 @@
 			<dd>
 				In static site builds and on servers, 2–9× faster than other JavaScript Markdown libraries, and ~28× to
 				~70× faster than unified.
+			</dd>
+		</div>
+		<div>
+			<dt><a href="/docs/security">Safe by default</a></dt>
+			<dd>
+				Raw HTML shows as text and unsafe links are blocked. Built and tested to stay fast on huge or malicious
+				documents.
 			</dd>
 		</div>
 		<div>
@@ -33,10 +40,6 @@
 		<div>
 			<dt><a href="/docs/benchmarks">Small</a></dt>
 			<dd>From about 15 kB in browsers. Pure TypeScript, without native binaries or WebAssembly.</dd>
-		</div>
-		<div>
-			<dt><a href="/docs/security">Hardened</a></dt>
-			<dd>Built and tested to stay fast on huge, deeply nested or malicious documents.</dd>
 		</div>
 	</dl>
 	<h2 class="mt-16 font-serif text-2xl font-semibold">Performance</h2>

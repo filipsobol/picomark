@@ -4,7 +4,7 @@
 
 # @picomark/browser
 
-`@picomark/browser` is a fast Markdown processor for browsers. Turn Markdown into HTML, customize it with plugins, or convert HTML and DOM nodes back to Markdown. It uses the browser's own HTML parser, so your users download less.
+`@picomark/browser` is a fast and safe Markdown processor for browsers. Turn Markdown into HTML that's safe by default, customize it with plugins, or convert HTML and DOM nodes back to Markdown. It uses the browser's own HTML parser, so your users download less.
 
 ```sh
 npm install @picomark/browser
