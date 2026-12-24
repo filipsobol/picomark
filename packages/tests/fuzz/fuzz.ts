@@ -10,6 +10,7 @@ import { markdownToHtml as liteToHtml } from '@picomark/node/lite';
 import { normalizeLabel, normalizeUri } from '../../core/src/syntax/link.ts';
 import { escapeHtml } from '../../core/src/syntax/shared.ts';
 import { alerts } from '../../plugin-alerts/src/index.ts';
+import { cjk } from '../../plugin-cjk/src/index.ts';
 import { directives } from '../../plugin-directives/src/index.ts';
 import { externalLinks } from '../../plugin-external-links/src/index.ts';
 import { headingIds, headingText } from '../../plugin-heading-ids/src/index.ts';
@@ -399,7 +400,13 @@ function inventory(tree: MdastNode): Map<string, number> {
 // purpose.
 const STRUCTURE = new Set(['heading', 'blockquote', 'table', 'thematicBreak', 'footnoteDefinition', 'code', 'image']);
 
-STRUCTURE.add('link').add('delete').add('footnoteReference').add('linkReference').add('imageReference');
+STRUCTURE.add('emphasis')
+	.add('strong')
+	.add('link')
+	.add('delete')
+	.add('footnoteReference')
+	.add('linkReference')
+	.add('imageReference');
 
 const PHRASING_TYPES = new Set([
 	'text',
@@ -493,8 +500,8 @@ const withTitle = ({ attributes }: Directive) => ({ hName: 'div', hProperties: {
 const stringifier = unified().use(rehypeStringify, { allowDangerousHtml: true });
 const hastToHtml = (tree: ReturnType<typeof markdownToHast>) => stringifier.stringify(tree as never);
 
-// Math and directives, and what they're made of.
-const syntax = [math(), directives()];
+// Math, directives and CJK emphasis, and what they're made of.
+const syntax = [math(), directives(), cjk()];
 const SYNTAX = [
 	'$',
 	'$',
@@ -532,6 +539,10 @@ const SYNTAX = [
 	'\n    :::: \n',
 	'\n- ```\n  \t::::\n',
 	'\n:::::a\n- ',
+	'漢',
+	'「',
+	'。',
+	'漢**「a」**漢',
 ];
 
 const SYNTAX_TOKENS = [...MARKDOWN_TOKENS, ...SYNTAX, ...SYNTAX, ...SYNTAX, ...SYNTAX];

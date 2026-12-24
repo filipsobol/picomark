@@ -42,7 +42,7 @@ For how the code works and where to make a change, see [Architecture](architectu
 | `@picomark/core` | The code that all packages share. Not meant for direct use. | none |
 | `@picomark/node` | picomark for servers and tools. | `@picomark/core`, `parse5` |
 | `@picomark/browser` | picomark for browsers. | `@picomark/core` |
-| `@picomark/plugin-math`, `@picomark/plugin-directives` | Extra Markdown syntax that users turn on with the `syntax` option. | `@picomark/core` |
+| `@picomark/plugin-math`, `@picomark/plugin-directives`, `@picomark/plugin-cjk` | Extra Markdown syntax that users turn on with the `syntax` option. | `@picomark/core` |
 | Other `@picomark/plugin-*` | Ready-made document plugins, one per package. | `@picomark/core`. `plugin-toc` also needs `@picomark/plugin-heading-ids`. |
 | `@picomark/vite` | Vite plugin that imports Markdown files. Also builds [picomark.dev](https://picomark.dev). | `@picomark/node` |
 | `@picomark/tests` | Private test suite. | — |

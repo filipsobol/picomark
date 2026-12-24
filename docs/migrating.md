@@ -111,6 +111,7 @@ The table shows what to use in picomark instead of plugins and options of other 
 | `remark-github-blockquote-alert`, `remark-github-alerts`, `markdown-it-github-alerts`, `@mdit/plugin-alert`, `marked-alert` | [`@picomark/plugin-alerts`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-alerts#readme) |
 | `remark-math` | [`@picomark/plugin-math`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-math#readme) |
 | `remark-directive` | [`@picomark/plugin-directives`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-directives#readme) |
+| `remark-cjk-friendly`, `remark-cjk-friendly-gfm-strikethrough` | [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-cjk#readme) |
 
 What to check when you switch:
 

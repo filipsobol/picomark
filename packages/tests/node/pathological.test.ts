@@ -3,6 +3,7 @@ import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } f
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { Budget, ELEMENT_COST } from '../../core/src/common/budget.ts';
 import { TEXT, Tree } from '../../core/src/tree/arena.ts';
+import { cjk } from '../../plugin-cjk/src/index.ts';
 import { directives } from '../../plugin-directives/src/index.ts';
 import { headingIds } from '../../plugin-heading-ids/src/index.ts';
 import { math, mathml } from '../../plugin-math/src/index.ts';
@@ -141,7 +142,7 @@ test.each<[string, number, (n: number) => string]>([
 	expectLinear(markdownToMarkdown, make, n);
 });
 
-const syntax = [math(), mathml(), directives()];
+const syntax = [math(), mathml(), directives(), cjk()];
 const syntaxToHtml = (markdown: string) => markdownToHtml(markdown, { syntax });
 const syntaxToMarkdown = (markdown: string) => markdownToMarkdown(markdown, { syntax });
 
@@ -152,6 +153,7 @@ test.each<[string, number, (n: number) => string]>([
 	['link and math openers', 10000, (n) => '[$'.repeat(n)],
 	['math fences with a dollar sign after them', 10000, (n) => '$$ a $'.repeat(n)],
 	['math blocks', 5000, (n) => '$$ a\n$$\n'.repeat(n)],
+	['emphasis next to CJK punctuation', 10000, (n) => '漢**「a」'.repeat(n)],
 	['tags outside of formulas', 10000, (n) => 'a ' + '<b>'.repeat(n)],
 	['formulas in HTML blocks', 10000, (n) => '<div>\n' + '<math>\n\n</math>\n'.repeat(n)],
 	['blank lines in a formula', 2500, (n) => '<div>\n<math>\n' + 'a\n\n'.repeat(n) + '</math>'],

@@ -18,6 +18,8 @@ test.each<[string, string, string]>([
 	['a', '# a', 'node:heading'],
 	['a', '> a', 'node:blockquote'],
 	['a', '~~a~~', 'node:delete'],
+	['a', '*a*', 'node:emphasis'],
+	['a', '**a**', 'node:strong'],
 	['\\[x]\n\n[x]: /u', '[x]\n\n[x]: /u', 'link:/u'],
 	['[a](u)', '[a](u "t")', 'title:t'],
 	['a\\[^x]\n\n[^x]: n', 'a[^x]\n\n[^x]: n', 'node:footnoteReference'],

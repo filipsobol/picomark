@@ -2,6 +2,7 @@
 export { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 export { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 export { alerts } from '@picomark/plugin-alerts';
+export { cjk } from '@picomark/plugin-cjk';
 export { directives } from '@picomark/plugin-directives';
 export { externalLinks } from '@picomark/plugin-external-links';
 export { headingIds } from '@picomark/plugin-heading-ids';

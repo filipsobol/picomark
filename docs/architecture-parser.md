@@ -81,11 +81,12 @@ These functions take the parser or renderer as their first parameter, so the mod
 
 ## Syntax plugins
 
-Plugins can turn on three kinds of syntax: math, container directives and MathML. `common/syntax.ts` describes their hooks.
+Plugins can turn on math, container directives, MathML and CJK emphasis. `common/syntax.ts` describes their hooks.
 
 - **Math:** core already knows how to find `$…$` and `$$`, because they work almost like code. The plugin turns on this part of the parser, and says what math becomes in HTML, mdast and Markdown.
 - **Directives:** the plugin also parses the opening line, such as `:::note[Title]{.wide}`. Core handles the closing line and the blocks inside.
 - **MathML:** formulas in `<math>` are raw HTML, which core already finds. The plugin only makes core keep a whole formula together. Core asks the plugin at the two places where raw HTML normally ends: at a blank line in an HTML block, and after a single tag in text. If a formula is still open, the HTML goes on, so core doesn't read the formula as Markdown. The Markdown writer asks the plugin too, because it must know which blank lines don't end an HTML block. Formulas become normal `html` nodes, so later code treats them like all other raw HTML.
+- **CJK emphasis:** the plugin only changes where a run of `*` or `~` can open and close. The Markdown writer asks the plugin too, so that it doesn't encode characters around a marker that works as it is.
 
 An app can have two copies of core: one that the plugin imports, and one that the main package imports. So code that a hook imports from core can't rely on anything that was set up in the main package's copy. For example, only that copy can decode named character references such as `&copy;`. The parser therefore passes its `unescape` function to the `start` hook, so that the plugin doesn't import its own.
 

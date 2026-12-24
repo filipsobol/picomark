@@ -83,6 +83,11 @@ export const NAVIGATION: { title: string; plugins?: true; pages: (Page | Link)[]
 				title: 'Directives',
 				description: 'Add custom blocks, such as notes and warnings, to Markdown.',
 			},
+			{
+				slug: 'plugin-cjk',
+				title: 'CJK emphasis',
+				description: 'Make bold and italic work next to punctuation in Chinese, Japanese and Korean text.',
+			},
 		],
 	},
 	{

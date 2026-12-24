@@ -1,7 +1,10 @@
-// Math and directives against remark-math and remark-directive. Their other tests are in their packages.
+// Math, directives and CJK emphasis against remark-math, remark-directive and remark-cjk-friendly. Their other tests are in their packages.
 
 import rehypeStringify from 'rehype-stringify';
+import remarkCjkFriendly from 'remark-cjk-friendly';
+import remarkCjkFriendlyStrikethrough from 'remark-cjk-friendly-gfm-strikethrough';
 import remarkDirective from 'remark-directive';
+import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
@@ -9,12 +12,13 @@ import { unified } from 'unified';
 import { expect, test } from 'vitest';
 import { markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { markdownToHtml as liteToHtml } from '@picomark/node/lite';
+import { cjk } from '../../plugin-cjk/src/index.ts';
 import { directives } from '../../plugin-directives/src/index.ts';
 import { math } from '../../plugin-math/src/index.ts';
 import { noop, plain } from './helpers.ts';
 
-// Both, as they must not get in each other's way.
-const syntax = [math(), directives()];
+// All, as they must not get in each other's way.
+const syntax = [math(), directives(), cjk()];
 const remarkMathParser = unified().use(remarkParse).use(remarkMath);
 const remarkMathHtml = unified()
 	.use(remarkParse)
@@ -22,6 +26,13 @@ const remarkMathHtml = unified()
 	.use(remarkRehype, { allowDangerousHtml: true })
 	.use(rehypeStringify, { allowDangerousHtml: true, closeSelfClosing: true });
 const remarkDirectiveParser = unified().use(remarkParse).use(remarkDirective);
+const remarkCjkHtml = unified()
+	.use(remarkParse)
+	.use(remarkGfm)
+	.use(remarkCjkFriendly)
+	.use(remarkCjkFriendlyStrikethrough)
+	.use(remarkRehype)
+	.use(rehypeStringify);
 
 const MATH_SAMPLES = [
 	'a $b$ c',
@@ -166,4 +177,38 @@ test.each([
 	// Comments pair brackets in labels.
 	expect(liteToHtml(written, { syntax }).replaceAll(/<!--[[\]]+-->/g, '')).toBe(liteToHtml(markdown, { syntax }));
 	expect(markdownToMarkdown(written, { syntax })).toBe(written);
+});
+
+const CJK_SAMPLES = [
+	'**この文は重要です。**次',
+	'これは**「重要」**です',
+	'这是*“重点”。*后面',
+	'**이 텍스트(문장)**는',
+	'~~「取り消し」~~です ~「一」~です ~~~「三」~~~です',
+	'これは_「重要」_です __「重要」__です',
+	'a**(b)**c **(漢)**c',
+	'**「a」 **b ** 「a」**b',
+	'\u3000**「a」**\u3000b',
+	'**「a」**',
+	'漢*「a**「b」**c」*漢',
+	'漢**「a」***b*',
+	'\u{20BB7}**(a)**\u{20BB7}',
+	'a**\u{20BB7}(a)**b',
+	'葛\u{E0100}**(a)**b',
+	'a**。\uFE00**b',
+	'\u201D\uFE01**(a)** \u201D**(a)**',
+	'**「a」**\uFEFFb',
+	'😀**(a)**b ㊙\uFE0F**(a)**b',
+	'한국어**(a)**b',
+	'\\**「a」**b 漢\\***「a」**b',
+	'| 漢**「a」**漢 |\n| - |',
+];
+
+test.each(CJK_SAMPLES)('renders emphasis like remark-cjk-friendly: %j', (markdown) => {
+	const html = liteToHtml(markdown, { syntax });
+	const written = markdownToMarkdown(markdown, { syntax });
+
+	expect(html.trimEnd()).toBe(String(remarkCjkHtml.processSync(markdown)));
+	expect(markdownToHtml(markdown, { syntax, plugins: [noop] })).toBe(html);
+	expect(markdownToHtml(written, { syntax })).toBe(html);
 });

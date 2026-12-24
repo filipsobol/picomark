@@ -906,7 +906,7 @@ class MarkdownWriter {
 
 	#span(run: PhrasingRun, n: number, marker: string, after: string): void {
 		const inner = this.#phrasing(n, marker, marker, marker);
-		const [value, encodeBefore, encodeAfter] = writeSpan(inner, marker, run.before, after);
+		const [value, encodeBefore, encodeAfter] = writeSpan(inner, marker, run.before, after, this.#tree.syntax);
 
 		run.result +=
 			encodeBefore && run.last && !isLineEnding(run.before.charCodeAt(0)) ? encodeLast(run.last) : run.last;

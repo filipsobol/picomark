@@ -18,6 +18,7 @@ export type SyntaxHooks = {
 	readonly [MATH]?: NodeSyntax;
 	readonly [DIRECTIVE]?: DirectiveSyntax;
 	readonly rawHtml?: RawHtmlSyntax;
+	readonly emphasis?: EmphasisSyntax;
 };
 
 /** The kinds of nodes that only the `syntax` option makes. */
@@ -63,6 +64,15 @@ export type RawHtmlSyntax = {
 	outside(html: string): string;
 };
 
+/** Other rules for where emphasis, strong and strikethrough open and close. */
+export type EmphasisSyntax = {
+	/**
+	 * Whether a run of `code` between `left` and `right` can both open and close. The parser passes its whole text as both,
+	 * so that it doesn't copy it, and the run from `start` to `end` in it.
+	 */
+	both(code: number, left: string, right: string, start?: number, end?: number): boolean;
+};
+
 /** The `syntax` option as one object, or `undefined` without any. */
 export function mergeSyntax(syntax: readonly Syntax[] | undefined): SyntaxHooks | undefined {
 	if (!syntax?.length) {
@@ -71,7 +81,7 @@ export function mergeSyntax(syntax: readonly Syntax[] | undefined): SyntaxHooks 
 
 	for (const item of syntax) {
 		// Every syntax plugin has hooks for one of these.
-		if (typeof (item?.[INLINE_MATH] ?? item?.[DIRECTIVE] ?? item?.rawHtml) !== 'object') {
+		if (typeof (item?.[INLINE_MATH] ?? item?.[DIRECTIVE] ?? item?.rawHtml ?? item?.emphasis) !== 'object') {
 			throw new TypeError(
 				'picomark: `syntax` takes only picomark syntax plugins, such as `math()`, not document or unified plugins',
 			);

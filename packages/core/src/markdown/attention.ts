@@ -6,15 +6,28 @@ import { LAST_BMP_CODE_POINT } from '../common/chars.ts';
 import { codePointBefore } from '../parse/inline-scan.ts';
 import { backslashesBefore } from '../syntax/shared.ts';
 import { PUNCTUATION, WHITESPACE, classifyCharacter, encodeCharacterReference } from './escape.ts';
+import type { SyntaxHooks } from '../common/syntax.ts';
 
 const INSIDE = 1;
 const OUTSIDE = 2;
 
 /** `inner` between `marker`s, and whether the characters `before` and `after` the span need encoding. */
-export function writeSpan(inner: string, marker: string, before: string, after: string): [string, boolean, boolean] {
-	const open = encodeInfo(codePointBefore(before, before.length), inner.codePointAt(0)!, marker);
+export function writeSpan(
+	inner: string,
+	marker: string,
+	before: string,
+	after: string,
+	syntax: SyntaxHooks | undefined,
+): [string, boolean, boolean] {
+	const emphasis = syntax?.emphasis;
+	const code = marker.charCodeAt(0);
+	const open = emphasis?.both(code, before, inner)
+		? 0
+		: encodeInfo(codePointBefore(before, before.length), inner.codePointAt(0)!, marker);
 	let value = open & INSIDE ? encodeFirst(inner) : inner;
-	const close = encodeInfo(after.codePointAt(0)!, codePointBefore(value, value.length), marker);
+	const close = emphasis?.both(code, value, after)
+		? 0
+		: encodeInfo(after.codePointAt(0)!, codePointBefore(value, value.length), marker);
 
 	if (close & INSIDE) {
 		value = encodeLast(value);

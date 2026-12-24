@@ -47,9 +47,11 @@ import {
 	InlineScan,
 	delimiterFlags,
 	specialFor,
+	CLOSE,
 	CLOSE_NODE,
 	DELIMITER,
 	LEAF,
+	OPEN,
 	OPEN_NODE,
 	RUN,
 	VALUE,
@@ -206,10 +208,14 @@ export class Inline {
 	}
 
 	delimiterRun(text: string, begin: number, start: number, end: number, code: number): boolean {
-		const flags = delimiterFlags(text, start, end, code, this.scan.gfm);
+		let flags = delimiterFlags(text, start, end, code, this.scan.gfm);
 
 		if (flags === 0) {
 			return false;
+		}
+
+		if (this.syntax?.emphasis?.both(code, text, text, start, end)) {
+			flags = OPEN | CLOSE;
 		}
 
 		if (start > begin) {
