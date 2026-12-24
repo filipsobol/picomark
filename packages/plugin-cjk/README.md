@@ -26,6 +26,5 @@ If you use `markdownToMarkdown` or `htmlToMarkdown`, pass `cjk()` to them too. T
 
 ## Good to know
 
-- The plugin changes `*` and `~`, but not `_`. Use `*` for italic text next to Chinese, Japanese and Korean characters.
-- Text without such characters renders the same with and without the plugin.
+- The plugin doesn't change `_`, because names such as `売上_2026_最終` would turn italic. Use `*` for italic text without spaces around it.
 - The rules are those of [markdown-cjk-friendly](https://github.com/tats-u/markdown-cjk-friendly), which `remark-cjk-friendly` uses too. Only rare cases with invisible characters differ.

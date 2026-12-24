@@ -7,7 +7,7 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 ## Unreleased
 
 - The new [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-cjk#readme) makes bold, italic and strikethrough work next to punctuation in Chinese, Japanese and Korean text, as in `**この文は重要です。**次`. It follows the rules of `remark-cjk-friendly`, apart from rare cases with invisible characters.
-- `markdownToHtml` without document plugins is about 5% faster for technical docs, and more for documents with many tables.
+- `markdownToHtml` is about 5% faster in long-running processes, such as servers, unless you use document plugins.
 - `@picomark/plugin-toc` is faster for documents without a `<!-- toc -->` comment, unless you set `heading` or `onEntries`.
 
 ## 0.5.0
