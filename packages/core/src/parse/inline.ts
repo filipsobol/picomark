@@ -27,7 +27,7 @@ import { resolveEmailLiterals } from '../syntax/email-literal.ts';
 import { parseFootnoteReference } from '../syntax/footnote.ts';
 import { resolveLink } from '../syntax/link.ts';
 import { parseRawHtml } from '../syntax/raw-html.ts';
-import { isPunctuation, isSpace, skipSpace } from '../syntax/shared.ts';
+import { isPunctuation, isSpace, matchEnd, skipRun, skipSpace } from '../syntax/shared.ts';
 import {
 	bracketBottom,
 	bracketSlot,
@@ -72,7 +72,7 @@ export class Inline {
 	readonly footnotes: Map<string, number>;
 	readonly syntax: SyntaxHooks | undefined;
 	private readonly breaks: boolean;
-	private readonly special: RegExp;
+	readonly special: RegExp;
 	readonly scan: InlineScan;
 
 	// The string fields of slots; inline-delimiters.ts has the others.
@@ -124,31 +124,26 @@ export class Inline {
 		resetDelimiters();
 	}
 
-	collect(text: string): void {
+	// The HTML renderer may have written a prefix already. Resume at the match it found, with text pending from `from`.
+	collect(text: string, from: number = skipSpace(text, 0), first: number = matchEnd(this.special, text, from)): void {
 		this.reset();
 
-		// Bounds checks against `end` avoid out-of-bounds reads, which deoptimize.
 		const end = text.length;
+		let begin = from;
+		let i: number;
 
-		const special = this.special;
-		let i = skipSpace(text, 0);
-		let begin = i;
-
-		while (true) {
-			// A native scan is fast from the first call, unlike a JS loop.
-			special.lastIndex = i;
-
-			if (!special.test(text)) {
-				break;
-			}
-
-			i = special.lastIndex - 1;
+		for (let next = first; next > 0; next = matchEnd(this.special, text, i)) {
+			i = next - 1;
 
 			const code = text.charCodeAt(i);
 
 			// Only GFM stops at the literal autolink anchors: the `.` of `www.`, the `:` of `://` and `@`.
-			if (code === FULL_STOP || code === COLON || code === COMMERCIAL_AT) {
-				const stop = parseLiteralAutolink(this, text, i, begin, code);
+			// They and line endings can stay part of the text before them.
+			if (code === FULL_STOP || code === COLON || code === COMMERCIAL_AT || code === LINE_FEED) {
+				const stop =
+					code === LINE_FEED
+						? this.lineEnding(text, begin, i)
+						: parseLiteralAutolink(this, text, i, begin, code);
 
 				if (stop === -1) {
 					i++;
@@ -160,26 +155,12 @@ export class Inline {
 			}
 
 			if (code === ASTERISK || code === LOW_LINE || code === TILDE) {
-				const start = i++;
+				const start = i;
 
-				while (i < end && text.charCodeAt(i) === code) {
-					i++;
-				}
+				i = skipRun(text, start);
 
 				if (this.delimiterRun(text, begin, start, i, code)) {
 					begin = i;
-				}
-
-				continue;
-			}
-
-			if (code === LINE_FEED) {
-				const next = this.lineEnding(text, begin, i);
-
-				if (next === -1) {
-					i++;
-				} else {
-					i = begin = next;
 				}
 
 				continue;
@@ -219,7 +200,7 @@ export class Inline {
 
 		if (this.skipped !== 0) {
 			this.masked = maskText(text, this.slots);
-			this.collect(text);
+			this.collect(text, from);
 			this.masked = '';
 		}
 	}

@@ -1,3 +1,4 @@
+import { GRAVE_ACCENT } from '../common/chars.ts';
 import { EMPHASIS, INLINE_CODE, IMAGE, BREAK, HTML, INLINE_MATH } from '../common/kinds.ts';
 import {
 	closeCount,
@@ -11,11 +12,11 @@ import {
 	trimShared,
 } from '../parse/inline-delimiters.ts';
 import { CLOSE_NODE, DELIMITER, LEAF, OPEN_NODE, RUN, VALUE } from '../parse/inline-scan.ts';
-import { renderCodeSpan } from '../syntax/code-span.ts';
+import { renderCodeSpan, scanCodeSpan } from '../syntax/code-span.ts';
 import { FootnoteRefs, renderFootnoteReference } from '../syntax/footnote.ts';
 import { titleAttribute, unsafeUrl, urlHtml } from '../syntax/link.ts';
 import { htmlText, renderHtml } from '../syntax/raw-html.ts';
-import { escapeHtml } from '../syntax/shared.ts';
+import { escapeHtml, matchEnd, skipSpace } from '../syntax/shared.ts';
 import type { Budget } from '../common/budget.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
 import type { LiteOptions } from '../lite.ts';
@@ -49,16 +50,46 @@ export class InlineRenderer {
 
 	// Appends `text`, trimmed by `trimInline`, to `before` as HTML, the same as `renderTree` renders its nodes.
 	render(before: string, text: string): string {
+		const { special, scan } = this.inline;
+		let html = before;
+		let begin = skipSpace(text, 0);
+
+		// Code spans can't contain other inline syntax. Until the first other construct, nothing can enclose them.
+		scan.reset();
+
+		let next = matchEnd(special, text, begin);
+
+		while (next > 0 && text.charCodeAt(next - 1) === GRAVE_ACCENT) {
+			const i = next - 1;
+			const end = scanCodeSpan(scan, text, i);
+
+			if (scan.code === undefined) {
+				break;
+			}
+
+			this.budget.fit(html.length);
+			html += text.slice(begin, i) + renderCodeSpan(scan.code, 0);
+			begin = end;
+			next = matchEnd(special, text, begin);
+		}
+
+		if (next < 0) {
+			return html + text.slice(begin);
+		}
+
+		this.inline.collect(text, begin, next);
+
+		return this.renderSlots(html, text);
+	}
+
+	private renderSlots(before: string, text: string): string {
+		let html = before;
 		const inline = this.inline;
-
-		inline.collect(text);
-
 		const { value } = inline;
 		const nodes = this.nodes;
 		const kinds = this.kinds;
 		// Inside image descriptions, which render as plain text.
 		let alt = 0;
-		let html = before;
 
 		for (let slot = 0; slot < inline.slots; slot++) {
 			this.budget.fit(html.length);

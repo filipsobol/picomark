@@ -56,6 +56,8 @@ The result is a list of _slots_. A slot is a piece of the text, with a note on w
 
 Two classes read slots. `InlineRenderer` writes HTML from them, and `InlineBuilder` (`tree/inline-tree.ts`) makes tree nodes from them. So one parser serves both paths.
 
+`InlineRenderer.render` writes plain text and code spans at the start of a block straight to HTML, without slots. This makes headings, table cells and API docs faster, as many of them have nothing else. At the first other construct, `Inline.collect` takes over from that position.
+
 Slots never move. The parser only knows whether a `*` is emphasis once it finds the matching `*`. A `[` is only a link if the right text follows its `]`. When the parser finds out, it adds a note to the slots that already exist. Nothing has to be inserted.
 
 Only a URL in brackets, as in `[see https://example.com]`, makes the parser read a text twice. Links can't contain other links, so the first scan skips the URL until it's clear that the brackets aren't a link or image. The second scan then links it.
@@ -98,6 +100,6 @@ The text of a block isn't always one range of the source, because the parser cut
 - **Parsing takes linear time, on any input.** Each search either moves forward, or remembers that it failed. For example, when a code span has no closing backticks, the parser remembers that there are none. Otherwise, a thousand unclosed code spans would each search the rest of the text. A new search needs the same care.
 - **No recursion for nesting.** Markdown can nest thousands of levels deep, and recursion would overflow the stack. Use the stack of open blocks, or a loop. Directives are the exception: they may use recursion, because the plugin limits how deep they nest.
 - **One inline scan at a time.** All calls share the arrays behind the slots, so that each paragraph doesn't allocate its own. Finish reading the slots of one text before you scan the next one.
-- **The fast path and the tree path read the same slots.** If a new construct needs a different value in the tree, check `inline.tree`, as `parseCodeSpan` does.
+- **The fast path and the tree path read the same slots.** If a new construct needs a different value in the tree, check `inline.tree`, as `parseCodeSpan` does. The exception is plain text and code spans at the start of a block, which `InlineRenderer.render` writes without slots. Make changes to code spans in `scanCodeSpan` or `renderCodeSpan`, which it uses too.
 
 The [Rules for hot paths](development.md#rules-for-hot-paths) section of the development guide explains how to keep this code fast.

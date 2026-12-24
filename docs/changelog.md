@@ -6,6 +6,7 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
+- `markdownToHtml` without document plugins is about 5% faster for technical docs, and more for documents with many tables.
 - `@picomark/plugin-toc` is faster for documents without a `<!-- toc -->` comment, unless you set `heading` or `onEntries`.
 
 ## 0.5.0

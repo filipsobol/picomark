@@ -53,14 +53,15 @@ function lineSpace(code: number): boolean {
 	return code === SPACE || code === LINE_FEED;
 }
 
+// Returns the end of the span and stores its value in `scan.code`. An unmatched run ends at `i` and has no value.
 // Also for inline math, which differs only in its marker.
-export function parseCodeSpan(inline: Inline, text: string, start: number, kind: number): number {
+export function scanCodeSpan(scan: InlineScan, text: string, start: number): number {
 	const i = skipRun(text, start);
 	const size = i - start;
-	const close = codeEnd(inline.scan, text, i, text[start], size);
+	const close = codeEnd(scan, text, i, text[start], size);
 
 	if (close < 0) {
-		inline.slot(RUN, start, i);
+		scan.code = undefined;
 
 		return i;
 	}
@@ -71,10 +72,23 @@ export function parseCodeSpan(inline: Inline, text: string, start: number, kind:
 		value = value.slice(1, -1);
 	}
 
-	// `escapeHtml` does this without a tree.
-	inline.leaf(kind, start, close + size, inline.tree ? value.replaceAll('\0', '\uFFFD') : value);
+	scan.code = value;
 
 	return close + size;
+}
+
+export function parseCodeSpan(inline: Inline, text: string, start: number, kind: number): number {
+	const end = scanCodeSpan(inline.scan, text, start);
+	const value = inline.scan.code;
+
+	if (value === undefined) {
+		inline.slot(RUN, start, end);
+	} else {
+		// `escapeHtml` does this without a tree.
+		inline.leaf(kind, start, end, inline.tree ? value.replaceAll('\0', '\uFFFD') : value);
+	}
+
+	return end;
 }
 
 export function renderCodeSpan(value: string, alt: number): string {

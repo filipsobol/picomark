@@ -81,20 +81,24 @@ export function delimiterRow(text: string, start: number, end: number): string {
 	return aligns;
 }
 
-function tableRow(inline: InlineRenderer, before: string, text: string, aligns: string, start: number): string {
+function tableRow(inline: InlineRenderer, before: string, table: string, aligns: string, start: number): string {
 	const tags = start === 0 ? TH : TD;
-	const rowEnd = trimEnd(text, start, text.indexOf('\n', start));
+	// Bound both searches to this row, including when a short row has no pipes.
+	const text = table.slice(start, trimEnd(table, start, table.indexOf('\n', start)));
+	const escaped = text.includes('\\|');
 	let html = before + '<tr>\n';
-	let pos = rowStart(text, start);
+	let pos = rowStart(text, 0);
 
 	for (let column = 0; column < aligns.length; column++) {
 		inline.budget.fit(html.length);
 		html += tags[aligns[column]];
 
-		if (pos < rowEnd) {
-			const stop = cellEnd(text, pos, rowEnd);
+		if (pos < text.length) {
+			const pipe = escaped ? cellEnd(text, pos, text.length) : text.indexOf('|', pos);
+			const stop = pipe < 0 ? text.length : pipe;
+			const cell = text.slice(pos, trimEnd(text, pos, stop));
 
-			html = inline.render(html, trimInline(text.slice(pos, stop).replaceAll('\\|', '|')));
+			html = inline.render(html, escaped ? cell.replaceAll('\\|', '|') : cell);
 			pos = stop + 1;
 		}
 

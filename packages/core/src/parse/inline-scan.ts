@@ -112,6 +112,8 @@ export class InlineScan {
 	readonly gfm: boolean;
 	readonly refs: Map<string, Reference>;
 	literalStop = 0;
+	// Set by `scanCodeSpan`: the content of the code span, or `undefined` if nothing closes it.
+	code: string | undefined;
 	// Set by `resolveLink`: the end of the link, and for references the raw label and the type
 	// (0 shortcut, 1 collapsed, 2 full). `label` is null for inline links.
 	linkEnd = 0;

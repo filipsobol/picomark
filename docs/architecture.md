@@ -21,7 +21,7 @@ The file paths on the architecture pages are relative to `packages/core/src/`, u
 
 1. It removes a byte order mark (BOM), and turns every line ending into `\n`. Then it finds where the [frontmatter](options.md) ends.
 2. `Blocks.parse` (`parse/block.ts`) goes through the document line by line and finds its blocks, such as paragraphs, lists and code. It doesn't parse the text inside the blocks yet. On the way, it collects link definitions and footnotes.
-3. `renderBlocks` (`render/blocks.ts`) goes through the blocks and writes their HTML. For the text in each block, `Inline.collect` (`parse/inline.ts`) finds the links, emphasis and code, and `InlineRenderer` (`render/inline.ts`) writes them.
+3. `renderBlocks` (`render/blocks.ts`) goes through the blocks and writes their HTML. For the text in each block, `Inline.collect` (`parse/inline.ts`) finds the links, emphasis and code, and `InlineRenderer` (`render/inline.ts`) writes them. Plain text and code spans at the start of a block skip `Inline.collect`.
 4. `renderFootnotes` adds the footnotes at the end, in the order of their first reference.
 
 The text is parsed only after all blocks, because a link such as `[text][label]` can use a definition from the end of the document.
