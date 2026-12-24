@@ -153,7 +153,7 @@ export const markdown = {
 
 		return unifiedHtml([picomarkParse]);
 	},
-	// satteri@0.11.7 README, "Markdown to HTML". Without plugins, `markdownToHtml` makes one native call
+	// satteri@0.12.0 README, "Markdown to HTML". Without plugins, `markdownToHtml` makes one native call
 	// (`markdownToHtmlFast` in its dist/compile.js).
 	async satteri() {
 		const { markdownToHtml } = await import('satteri');

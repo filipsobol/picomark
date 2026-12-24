@@ -71,7 +71,7 @@ const CONTENDERS = [
 		name: 'satteri',
 		native: true,
 		// Its browser build loads the binary from a separate WebAssembly package.
-		external: ['@bruits/satteri-wasm32-wasi'],
+		external: ['@bruits/satteri-wasm32-wasip1'],
 		core: {
 			roots: ['satteri'],
 			entry: `import { markdownToHtml } from "satteri";\nexport const render = (source) => markdownToHtml(source).html;`,
