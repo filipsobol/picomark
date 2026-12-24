@@ -27,7 +27,7 @@ picomark is new, and its API may still change before 1.0.
 
 ## Why picomark?
 
-- **[Fast](https://picomark.dev/docs/benchmarks):** 2–9× faster than other JavaScript Markdown libraries in static site builds and on servers, and ~28× to ~74× faster than unified.
+- **[Fast](https://picomark.dev/docs/benchmarks):** 2–9× faster than other JavaScript Markdown libraries in static site builds and on servers, and ~28× to ~70× faster than unified.
 - **[Safe by default](https://picomark.dev/docs/security):** raw HTML shows as text and unsafe links are blocked. Built and tested to stay fast on huge or malicious documents, and limits how much output they can produce.
 - **[Follows the specs](https://picomark.dev/docs/compatibility):** passes every CommonMark and GFM spec test.
 - **[Small](https://picomark.dev/docs/getting-started#which-import-should-i-use):** ~15 kB in browsers (minified and gzipped), or ~28 kB with document plugins. No native binaries or WebAssembly.

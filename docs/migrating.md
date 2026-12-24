@@ -7,7 +7,7 @@ Our [benchmarks](benchmarks.md) show how much faster each step makes your pipeli
 | | Static build | Long-running server |
 | --- | ---: | ---: |
 | Step 1: picomark's parser in your unified pipeline | ~6× | ~9× |
-| Step 2: only picomark | ~28× | ~74× |
+| Step 2: only picomark | ~28× | ~70× |
 
 Step 1 was measured with only `remark-rehype` and `rehype-stringify` after the parser. The plugins you keep take as long as before, so the more you have, the smaller the gain.
 
@@ -54,7 +54,7 @@ It takes the [options](options.md) of `markdownToMdast`. If your pipeline didn't
 
 Known limits:
 
-- remark plugins that add new Markdown syntax, such as `remark-math` and `remark-directive`, don't work with picomark's parser. For math and directives, use the [picomark packages](#plugins) instead, as in `.use(picomarkParse, { syntax: [math(), directives()] })`.
+- remark plugins that add or change Markdown syntax, such as `remark-math` and `remark-directive`, don't work with picomark's parser. For math, directives and CJK emphasis, use the [picomark packages](#plugins) instead, as in `.use(picomarkParse, { syntax: [math(), directives(), cjk()] })`.
 - Don't add `remark-parse` after `picomarkParse`, as it would replace the parser again.
 - If your pipeline outputs Markdown (with `remark-stringify`) instead of HTML, keep `remark-gfm` and `.use(remarkFrontmatter, ['yaml', 'toml'])`. picomark does the parsing, but without them `remark-stringify` throws an error when it has to write a table or frontmatter, for example. If you use math or directives, keep `remark-math` and `remark-directive` for the same reason.
 

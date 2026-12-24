@@ -80,7 +80,7 @@ markdownToHtml('one\ntwo', { breaks: true });
 syntax?: readonly Syntax[]; // Default: none
 ```
 
-Turns on extra Markdown syntax, such as math, from [syntax plugins](plugins.md#syntax-plugins).
+Turns on extra Markdown syntax, such as math, or changes how existing syntax works, with [syntax plugins](plugins.md#syntax-plugins).
 
 ```ts
 import { math } from '@picomark/plugin-math';
