@@ -8,9 +8,9 @@ export type EntityDecoder = (text: string, start: number, end: number) => string
 
 // The longest name, `CounterClockwiseContourIntegral`, has 31 characters.
 const REFERENCE = /&(?:#x([\da-f]{1,6})|#(\d{1,7})|[\da-z]{1,31});/iy;
-// Like micromark, C0 and C1 controls other than whitespace, DEL, surrogates and noncharacters become U+FFFD.
-// oxlint-disable-next-line no-control-regex -- see above.
-const DISALLOWED = /[\0-\x08\x0b\x0e-\x1f\x7f-\x9f\p{Surrogate}\p{Noncharacter_Code_Point}]/u;
+// As in the CommonMark spec, NUL and invalid code points become U+FFFD. Unlike in micromark, other controls and
+// noncharacters stay, so what the writer encodes reads back the same.
+const INVALID = /[\0\p{Surrogate}]/u;
 const ESCAPE = /\\([!-/:-@[-`{-~])|&[#\da-z]{1,31};/gi;
 const MAYBE_ESCAPE = /[&\\]/;
 
@@ -44,7 +44,7 @@ export function entity(text: string, start: number): { value: string; end: numbe
 	const code = hex === undefined ? Number(decimal) : parseInt(hex, 16);
 	const value = code > MAX_CODE_POINT ? '\uFFFD' : String.fromCodePoint(code);
 
-	return { value: DISALLOWED.test(value) ? '\uFFFD' : value, end };
+	return { value: INVALID.test(value) ? '\uFFFD' : value, end };
 }
 
 export function unescapeMarkdown(text: string): string {

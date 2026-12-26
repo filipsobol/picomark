@@ -704,9 +704,8 @@ const syntaxNodes = (tree: MdastNode) =>
 					child.type === 'html' ? '' : (child.value ?? child.alt ?? (child.type === 'break' ? ' ' : '')),
 				);
 
-			return JSON.stringify(
-				[type, value, meta, name, attributes, text?.join('').replaceAll(/[\v\0\uFFFD]/g, '')],
-				(_, field) => (typeof field === 'string' ? collapse(field) : field),
+			return JSON.stringify([type, value, meta, name, attributes, text?.join('')], (_, field) =>
+				typeof field === 'string' ? collapse(field) : field,
 			);
 		})
 		.join('\n');

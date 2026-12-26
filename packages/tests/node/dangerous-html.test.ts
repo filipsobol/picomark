@@ -96,7 +96,7 @@ test.each([
 	// Relative URLs once they're encoded, although browsers ignore these characters in other places.
 	['< javascript:x>', '%20javascript:x'],
 	['java&#9;script:x', 'java%09script:x'],
-	['&#1;javascript:x', '%EF%BF%BDjavascript:x'],
+	['&#1;javascript:x', '%01javascript:x'],
 ])('other URLs stay: %s', (url, written) => {
 	expect(render(`[a](${url})`)).toBe(`<p><a href="${written}">a</a></p>\n`);
 });

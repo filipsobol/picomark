@@ -173,9 +173,11 @@ test('`mailto:` and `xmpp:` join an email literal unless a character that can be
 	);
 });
 
-test('numeric character references to controls and noncharacters decode to U+FFFD, like micromark', () => {
-	expect(renderBoth('&#128;&#x7F;&#xFFFF;&#1;&#9;&#xFDD0;&#x1FFFE;&#xA0;')).toBe('<p>����\t�� </p>\n');
-	expect(markdownToMdast('&#x7F;').children[0].children![0]).toMatchObject({ value: '�' });
+test('numeric character references to NUL and surrogates decode to U+FFFD, and to other controls as they are', () => {
+	expect(renderBoth('&#0;&#xD800;&#xDFFF;')).toBe('<p>\uFFFD\uFFFD\uFFFD</p>\n');
+	expect(renderBoth('&#128;&#x7F;&#xFFFF;&#1;&#9;&#xFDD0;&#x1FFFE;&#xA0;')).toBe(
+		'<p>\x80\x7F\uFFFF\x01\t\uFDD0\u{1FFFE}\xA0</p>\n',
+	);
 });
 
 test.each([

@@ -257,7 +257,7 @@ test('markdownToMarkdown classifies whole code points next to markers and unders
 		[
 			[strong('.'), '\uFFFF_b c_\uFFFF', strong('.')],
 			'**.**&#xFFFF;\\_b c\\_&#xFFFF;**.**',
-			'<strong>.</strong>\uFFFD_b c_\uFFFD<strong>.</strong>',
+			'<strong>.</strong>\uFFFF_b c_\uFFFF<strong>.</strong>',
 		],
 	] as const) {
 		expect(markdownToMarkdown('p', { plugins: [replaceWith({ type: 'paragraph', children })] })).toBe(
@@ -419,8 +419,8 @@ const SEPARATORS = {
 	'<!-- x -->': '........................',
 	'<div>x</div>': 'BBBBBBBBBBBBBBBBBBBBBBBB',
 	'<i>\nx\n</i>': 'BBBBBBBBBBBBBBBBBBBBBBBB',
-	'| x |\n| - |\n| y |': 'B.B....BBBB....>.....BB.',
-	'| \\- |\n| - |': 'B.B....BBBB....>.....BB.',
+	'| x |\n| - |\n| y |': 'B.B....BBBB.............',
+	'| \\- |\n| - |': 'B.B....BBBB.............',
 	'[x]: /u': '.......BBB.....>.....BB.',
 	'> x': '>.>....>>>>BBBBB........',
 	'> ***': '...........BBBBB........',
@@ -1589,6 +1589,8 @@ test.each([
 		'| &#x20;\\ |\n|-|',
 		'| &#x20;\\\\ |\n| -------- |\n',
 	],
+	['a control character after strong text', '**http://a.co**\u000B', '**<http://a.co>**&#xB;\n'],
+	['a control character before strong text', '\u000B**~~~~**', '&#xB;**\\~\\~\\~\\~**\n'],
 ])('markdownToMarkdown writes Markdown that a second pass keeps: %s', (_, markdown, output) => {
 	expect(markdownToMarkdown(markdown)).toBe(output);
 	expect(markdownToMarkdown(output)).toBe(output);

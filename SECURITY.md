@@ -23,12 +23,12 @@ picomark is designed with linear-time algorithms, non-recursive Markdown travers
 - Quadratic or worse time on any Markdown or HTML input.
 - Unbounded memory or output amplification bypassing picomark's limits.
 - Stack overflows on deeply nested Markdown or HTML input.
-- `markdownToMarkdown()` / `htmlToMarkdown()` turning plain text into links, images, or raw HTML when picomark or another CommonMark and GFM parser with the same extensions reads the output.
+- `markdownToMarkdown()` / `htmlToMarkdown()` turning plain text into links, images, or raw HTML when picomark, GitHub, remark or another parser that follows the CommonMark and GFM specs reads the output.
 - XSS from Markdown input with the default options.
 - Security bugs (such as escaping issues, quadratic behavior, or DOM clobbering) in first-party `@picomark/plugin-*` packages.
 
 **Out of scope:**
 - Harmful or broken third-party or custom plugins. picomark doesn't check the HTML and attributes that plugins add.
-- Output that only goes wrong in parsers that don't follow CommonMark and GFM, or that lack an extension the Markdown uses, such as footnotes.
+- Correct Markdown that another parser reads wrong, because it has a bug or doesn't support an extension that the Markdown uses, such as footnotes.
 - Email addresses, `http://`, `https://` and `www.` URLs in plain text that another parser links even though picomark escaped them. The link only goes to the address that the text shows.
 - XSS from raw HTML in Markdown input with `allowDangerousHtml: true`, or from `raw` nodes that a custom plugin inserts. Sanitize that HTML, for example with DOMPurify. See [docs/security.md](docs/security.md#sanitizing).

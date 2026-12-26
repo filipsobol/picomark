@@ -17,6 +17,7 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 ## Making changes
 
 - **Checking other parsers:** compare with remark through `remark-rehype` and `rehype-stringify`. Turn on `allowDangerousHtml` in both. Otherwise, raw HTML disappears from remark's output and shows as text in picomark's. Don't only test an input at the end of the document. Also try it with text after it and inside other blocks, such as lists and block quotes. A fix can match GitHub and remark at the end of the document and still break a list when more content follows.
+- **Bugs in other parsers:** if GitHub and remark read picomark's Markdown correctly but another parser doesn't, don't work around it, unless it affects normal documents and the fix is tiny.
 - **Differences from unified that we don't fix:**
   - Output that renders the same, such as attribute order, `<br />`, entity style, blank lines and extra escaping.
   - Positions or `spread` in rare cases.
@@ -28,7 +29,7 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
   - URLs. Check the scheme before percent-encoding: encoding can hide a scheme, but never create one.
   - Markdown that the writer outputs. It must read back as the same tree, and never turn text into live markup.
   - `markdownToHtml` output, as the benchmarks compare it with unified's.
-- **Security review:** changes to escaping, URLs, the Markdown writer, output limits, HTML parsing or plugin reads need a separate security review. It tries hostile input, checks how other parsers read picomark's Markdown, and runs inputs of size n, 4n and 16n to check for linear time.
+- **Security review:** changes to escaping, URLs, the Markdown writer, output limits, HTML parsing or plugin reads need a separate security review. It tries hostile input, checks how GitHub and remark read picomark's Markdown, and runs inputs of size n, 4n and 16n to check for linear time.
 - **HTML → Markdown stability:** if an editor opens the Markdown as HTML and saves it again, the Markdown must not change. `packages/tests/fixtures/round-trip.ts` checks this, and its list of unstable inputs must only shrink.
 - **Architecture docs:** if a change breaks something that an [architecture page](architecture.md) says, update the page.
 - **Changelog:** add every change that users can notice, such as new features, changed output or behaviour, fixes and breaking changes. Write a short line for users in the `## Unreleased` section at the top of [changelog.md](changelog.md). Refactors, tests and internal changes don't go there.

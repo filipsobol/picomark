@@ -129,8 +129,8 @@ const PARAGRAPH_TAKES = STARTS_TEXT | STARTS_TAG | STARTS_LIST | STARTS_UNDERLIN
 const NESTED_PARAGRAPH_TAKES = STARTS_TEXT | STARTS_TAG | STARTS_TABLE;
 // Text can follow a definition on the next line. A table can't, as GitHub would read the definition as text.
 const DEFINITION_TAKES = STARTS_TAG | STARTS_LIST | STARTS_TABLE;
-// markdown-it and marked read tags as rows, and marked also lists that can't interrupt a paragraph.
-const TABLE_TAKES = STARTS_TEXT | STARTS_TAG | STARTS_LIST | STARTS_TABLE;
+// Text that starts with a tag is a row. A complete tag alone is one only in markdown-it and marked.
+const TABLE_TAKES = STARTS_TEXT | STARTS_TAG | STARTS_TABLE;
 const EVERYTHING = -1;
 const GFM_KINDS = new Set([TABLE, FOOTNOTE, DELETE, FOOTNOTE_REF]);
 
@@ -718,7 +718,7 @@ class MarkdownWriter {
 					return nested ? NESTED_PARAGRAPH_TAKES : PARAGRAPH_TAKES;
 				}
 
-				// Some parsers move a table into the list or block quote before it if that ends in a table.
+				// remark and marked move a table into the list or block quote before it if that ends in a table.
 				return nested ? STARTS_TABLE : TABLE_TAKES;
 			case HTML: {
 				const value = tree.value(tail);
