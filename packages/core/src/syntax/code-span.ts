@@ -5,7 +5,7 @@ import type { InlineScan } from '../parse/inline-scan.ts';
 import type { Inline } from '../parse/inline.ts';
 import type { HtmlRenderer } from '../render/tree.ts';
 
-const CHANGED = /[\0\n"&<>]/;
+const CHANGED = /[\n"&<>]/;
 
 // Returns the start of the run of `size` `marker`s, backticks or dollar signs, that closes a span opened before `start`,
 // or -1. The first scan that finds none records the last run of each size from `start` on, so later ones that would fail
@@ -84,8 +84,7 @@ export function parseCodeSpan(inline: Inline, text: string, start: number, kind:
 	if (value === undefined) {
 		inline.slot(RUN, start, end);
 	} else {
-		// `escapeHtml` does this without a tree.
-		inline.leaf(kind, start, end, inline.tree ? value.replaceAll('\0', '\uFFFD') : value);
+		inline.leaf(kind, start, end, value);
 	}
 
 	return end;

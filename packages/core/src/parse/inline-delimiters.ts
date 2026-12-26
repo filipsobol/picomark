@@ -145,13 +145,7 @@ export function resolveDelimiters(bottom: number): void {
 		if (opener <= limit) {
 			bottoms[key] = previous[closer];
 
-			const after = next[closer];
-
-			if (!(closerFlags & OPEN)) {
-				remove(closer);
-			}
-
-			closer = after;
+			closer = next[closer];
 			continue;
 		}
 

@@ -110,9 +110,7 @@ function addEmail(inline: Inline, text: string, edge: number, localPart: number,
 
 	const value = unescapeMarkdown(text.slice(start, stop));
 
-	inline.scan.literalStop = stop;
-
-	const open = inline.pushLiteral(protocol === '' ? 'mailto:' + value : value, value, start);
+	const open = inline.pushLiteral(protocol === '' ? 'mailto:' + value : value, value, start, stop);
 
 	if (text.charCodeAt(start - 1) === LOW_LINE || text.charCodeAt(stop) === LOW_LINE) {
 		inline.emails.push(open);

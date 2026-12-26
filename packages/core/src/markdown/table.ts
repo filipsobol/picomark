@@ -12,7 +12,7 @@ export function markdownTable(cells: string[][], align: string, settings: Settin
 	const layout: Layout = {
 		align,
 		longest: [],
-		padding: settings.tableCellPadding !== false,
+		padding: settings.tableCellPadding,
 		aligned: settings.tablePipeAlign,
 	};
 	const widest = cells.reduce((most, row) => Math.max(most, row.length), 0);
@@ -35,8 +35,8 @@ export function markdownTable(cells: string[][], align: string, settings: Settin
 	const rowSizes = cells.length ? [sizes[0], layout.longest, ...sizes.slice(1)] : [layout.longest];
 
 	// Padding every cell to its column's widest cell lets one wide cell over many short rows multiply the input, so a
-	// table whose padding the budget can't pay for is written unaligned, as with `tablePipeAlign: false`.
-	if (layout.aligned && budget.align(alignCost(layout, rows, rowSizes))) {
+	// table whose aligned size the budget can't pay for is written unaligned, as with `tablePipeAlign: false`.
+	if (layout.aligned && budget.align(rows.length * layout.longest.reduce((sum, size) => sum + size, 0))) {
 		for (let column = 0; column < delimiters.length; column++) {
 			const delimiter = delimiters[column];
 
@@ -91,29 +91,6 @@ function delimiterCells(layout: Layout, columns: number): string[] {
 	return delimiters;
 }
 
-// What aligning adds (padding, dashes, the space in empty cells), counted before any of it is allocated.
-function alignCost(layout: Layout, rows: string[][], rowSizes: number[][]): number {
-	let added = 0;
-
-	for (let r = 0; r < rows.length; r++) {
-		for (let column = 0; column < Math.max(1, rows[r].length); column++) {
-			const cell = rows[r][column] ?? '';
-			const size = layout.longest[column] - (r === 1 ? cell.length : rowSizes[r][column] || 0);
-
-			// NaN for the one cell of a table without columns, which gets no padding.
-			if (size > 0) {
-				added += size;
-			}
-
-			if (layout.padding && !cell) {
-				added++;
-			}
-		}
-	}
-
-	return added;
-}
-
 function tableLine(layout: Layout, row: string[], sizes: number[]): string {
 	let line = '|';
 
@@ -147,8 +124,7 @@ function alignCell(cell: string, size: number, code: string | undefined): string
 		return cell + ' '.repeat(size);
 	}
 
-	// markdown-table's expression, which `repeat` truncates the same way for a fractional `stringLength`.
-	const half = size / 2;
+	const after = Math.floor(size / 2);
 
-	return ' '.repeat(size % 2 ? half + 0.5 : half) + cell + ' '.repeat(size % 2 ? half - 0.5 : half);
+	return ' '.repeat(size - after) + cell + ' '.repeat(after);
 }

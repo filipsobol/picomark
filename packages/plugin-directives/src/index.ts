@@ -136,8 +136,7 @@ export function directives({ html }: DirectivesOptions = {}): Syntax {
 const start: DirectiveSyntax['start'] = (blocks, parentDepth, unescape) => {
 	const { data, source, first, end } = blocks;
 	const from = skipRun(source, first);
-	// The parser replaces NUL only in what it makes itself.
-	const line = source.slice(from, end).replaceAll('\0', '\uFFFD');
+	const line = source.slice(from, end);
 	const head = from - first < MIN_COLONS || blocks.directives.length >= MAX_DEPTH ? undefined : parse(line, unescape);
 
 	if (head === undefined) {
@@ -151,6 +150,7 @@ const start: DirectiveSyntax['start'] = (blocks, parentDepth, unescape) => {
 
 	data.setFence(block, source.charCodeAt(first), from - first, blocks.firstCol - blocks.col, write(name, attributes));
 	blocks.directives.push(blocks.stack.length - 1);
+	// TODO(0.6.0): remove. Only `@picomark/core` 0.5.0 needs this call.
 	blocks.clearBlank();
 
 	if (label !== undefined) {
@@ -159,6 +159,7 @@ const start: DirectiveSyntax['start'] = (blocks, parentDepth, unescape) => {
 		const paragraph = data.add(PARAGRAPH, text - 1, block);
 
 		data.extendText(paragraph, text, stop);
+		// TODO(0.6.0): pass only the array. `@picomark/core` 0.5.0 needs the object.
 		data.setAnchors(paragraph, { anchors: [0, text] });
 		data.setStop(paragraph, stop + 1);
 		data.setFlag(paragraph, LABEL);

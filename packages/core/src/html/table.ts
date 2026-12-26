@@ -11,39 +11,14 @@ const ALIGN_LETTERS = /* @__PURE__ */ new Map([
 	['center', 'c'],
 	['right', 'r'],
 ]);
-// The largest spans browsers use.
+// The largest `colspan` browsers use.
 const MAX_COLSPAN = 1000;
-const MAX_ROWSPAN = 65534;
 
-export function cell(state: Converter, n: number, children: number[]): void {
-	const node = state.make(CELL, 0, '', null, n);
-
-	append(state.tree, node, children);
-
-	// Like browsers, spans below 1 or that don't parse count as 1, except a row span of 0, which reaches the end of
-	// the row group.
-	const rowSpan = nonNegative(state.hast.attribute(n, 'rowspan'));
-	const colSpan = nonNegative(state.hast.attribute(n, 'colspan'));
-
-	(state.cells ??= new Map()).set(node, [
-		rowSpan === 0 ? 0 : Math.min(rowSpan || 1, MAX_ROWSPAN),
-		Math.min(colSpan || 1, MAX_COLSPAN),
-		// Unlike in hast-util-to-mdast, also from `style`, which editors write, and which wins over `align` in browsers.
-		styleValue(state.hast, n, 'text-align') || state.hast.attribute(n, 'align') || '',
-	]);
-	state.out.push(node);
-}
-
-export function row(state: Converter, n: number, children: number[]): void {
-	state.parent(ROW, n, specificContent(state.tree, children, CELL));
-	(state.groups ??= new Map()).set(state.out[state.out.length - 1], state.hast.parent(n));
-}
-
-export function table(state: Converter, n: number, children: number[], headless: boolean): void {
+export function table(state: Converter, n: number, children: number[]): void {
 	const tree = state.tree;
 	const rows = specificContent(tree, children, ROW);
 
-	if (headless) {
+	if (isHeadless(state.hast, n)) {
 		rows.unshift(tree.makeNode(ROW));
 	}
 
@@ -76,16 +51,16 @@ export function table(state: Converter, n: number, children: number[], headless:
 // at the latest at the end of the row group (`rowspan=0` reaches it), and cells go in the next free column, which
 // gets the first valid `align` of its cells.
 function placeCells(state: Converter, rows: number[], grid: number[][], align: (string | undefined)[]): number {
-	const tree = state.tree;
+	const { hast, tree } = state;
 	const taken: number[] = [];
 	let columns = 1;
 
 	for (let rowIndex = 0; rowIndex < grid.length; rowIndex++) {
 		const placed: number[] = [];
-		const group = state.groups?.get(rows[rowIndex]);
+		const group = rowGroup(state, rows[rowIndex]);
 
 		// A row of its own, outside the parsed row groups, is a group too.
-		if (group === undefined || group !== state.groups?.get(rows[rowIndex - 1])) {
+		if (group === undefined || group !== rowGroup(state, rows[rowIndex - 1])) {
 			taken.length = 0;
 		}
 
@@ -94,11 +69,17 @@ function placeCells(state: Converter, rows: number[], grid: number[][], align: (
 				placed.push(tree.makeNode(CELL));
 			}
 
-			const [rowSpan, colSpan, value] = state.cells?.get(node) ?? [1, 1, ''];
+			// The null node, without attributes, for a cell that no element made.
+			const element = state.elements.get(node) ?? 0;
+			const rowSpan = span(hast, element, 'rowspan');
+			const colSpan = Math.min(span(hast, element, 'colspan') || 1, MAX_COLSPAN);
 			const column = placed.length;
 			const end = rowSpan === 0 ? Infinity : rowIndex + rowSpan;
 
-			align[column] ??= ALIGN_LETTERS.get(value);
+			// Unlike in hast-util-to-mdast, also from `style`, which editors write, and which wins over `align` in browsers.
+			align[column] ??= ALIGN_LETTERS.get(
+				styleValue(hast, element, 'text-align') || hast.attribute(element, 'align') || '',
+			);
 			placed.push(node);
 
 			while (placed.length < column + colSpan) {
@@ -117,7 +98,7 @@ function placeCells(state: Converter, rows: number[], grid: number[][], align: (
 	return columns;
 }
 
-export function isHeadless(hast: Hast, element: number): boolean {
+function isHeadless(hast: Hast, element: number): boolean {
 	let rowIndex = 0;
 
 	for (let n = hast.first(element); n; n = hast.following(n, element, !hast.is(n, 'table'))) {
@@ -133,9 +114,15 @@ export function isHeadless(hast: Hast, element: number): boolean {
 	return true;
 }
 
-// HTML's rules for parsing non-negative integers, or NaN: `" 2x"` is 2, `"1e2"` is 1, and `" "` and `"-1"` don't parse.
-function nonNegative(value: string | undefined): number {
-	const match = /^[\t\n\f\r ]*([+-]?)(\d+)/.exec(value ?? '');
+// Like browsers, spans below 0 or that don't parse count as 1. A row span of 0 reaches the end of the row group.
+function span(hast: Hast, element: number, name: string): number {
+	const value = Number.parseInt(hast.attribute(element, name) ?? '', 10);
 
-	return !match || (match[1] === '-' && Number(match[2]) !== 0) ? Number.NaN : Number.parseInt(match[2], 10);
+	return value >= 0 ? value : 1;
+}
+
+function rowGroup(state: Converter, row: number): number | undefined {
+	const element = state.elements.get(row);
+
+	return element && state.hast.parent(element);
 }

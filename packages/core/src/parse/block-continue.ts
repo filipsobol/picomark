@@ -59,7 +59,6 @@ export function continueContainers(blocks: Blocks): number {
 			case DIRECTIVE:
 				if (indent >= TAB_WIDTH || !isFenceEnd(blocks, block)) {
 					blocks.advance(Math.min(indent, data.indent(block)));
-					blocks.scanIndent();
 					continue;
 				}
 
@@ -100,8 +99,6 @@ function continueIndented(blocks: Blocks, width: number, indent: number, blank: 
 	} else {
 		return false;
 	}
-
-	blocks.scanIndent();
 
 	return true;
 }
@@ -144,10 +141,6 @@ export function skipLines(blocks: Blocks, start: number): number {
 	// last line without one.
 	const found = source.indexOf(end, start);
 	const stop = source.lastIndexOf('\n', found === -1 ? source.length : found) + 1;
-
-	if (stop <= start) {
-		return start;
-	}
 
 	data.extendText(block, start, stop);
 

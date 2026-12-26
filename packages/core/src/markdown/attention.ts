@@ -2,7 +2,6 @@
 // LICENSE.
 // Writes emphasis, strong and strikethrough spans: the characters around a marker are encoded as character references
 // where it wouldn't open or close next to them.
-import { LAST_BMP_CODE_POINT } from '../common/chars.ts';
 import { codePointBefore } from '../parse/inline-scan.ts';
 import { backslashesBefore } from '../syntax/shared.ts';
 import { PUNCTUATION, WHITESPACE, classifyCharacter, encodeCharacterReference } from './escape.ts';
@@ -43,9 +42,7 @@ export function firstCharacter(value: string): string {
 }
 
 export function lastCharacter(value: string): string {
-	const code = value.codePointAt(value.length - 2);
-
-	return code !== undefined && code > LAST_BMP_CODE_POINT ? value.slice(-2) : value.slice(-1);
+	return String.fromCodePoint(codePointBefore(value, value.length));
 }
 
 export function encodeFirst(value: string): string {

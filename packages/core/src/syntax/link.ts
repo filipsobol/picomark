@@ -64,7 +64,7 @@ export function normalizeLabel(text: string): string {
 
 	const words = text.split(/[ \t\r\n]+/).filter(Boolean);
 
-	return foldCase(words.join(' ').replaceAll('\0', '\uFFFD'));
+	return foldCase(words.join(' '));
 }
 
 // The `label`: the source label with escapes and character references decoded, or as given (maybe none) for inserted nodes.
@@ -137,7 +137,7 @@ export function destinationEnd(text: string, start: number): number {
 	for (; i < text.length; i++) {
 		const code = text.charCodeAt(i);
 
-		if ((code > 0 && code <= SPACE) || code === DELETE_CHARACTER) {
+		if (code <= SPACE || code === DELETE_CHARACTER) {
 			break;
 		}
 
@@ -252,7 +252,7 @@ export function resolveLink(
 		scan.referenceType = labelEnd === -1 ? REFERENCE_SHORTCUT : REFERENCE_COLLAPSED;
 	}
 
-	if (ref && labelEnd !== -1) {
+	if (labelEnd !== -1) {
 		scan.linkEnd = labelEnd;
 	}
 

@@ -14,7 +14,7 @@ export function list(state: Converter, n: number): void {
 	if (ordered) {
 		const start = Number.parseInt(state.hast.attribute(n, 'start') ?? '', 10);
 
-		tree.setNumber(node, Number.isFinite(start) ? start : 1);
+		tree.starts.set(node, Number.isFinite(start) ? start : 1);
 	}
 }
 

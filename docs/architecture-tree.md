@@ -43,7 +43,7 @@ New nodes wait for the next pass. Otherwise, a plugin that adds a link after eac
 
 ### Views
 
-Plugins never get a node number. They get a `View`: a small object that reads its fields from the tree when they're accessed. Plugins can't change a view. All edits must go through `ctx`, because only then can picomark keep definitions, loose lists and limits correct. `Walk.check` rejects views of removed nodes, and views used after the plugins have finished.
+Plugins never get a node number. They get a `View`: a small object that reads its fields from the tree when they're accessed. Plugins can't change a view. All edits must go through `ctx`, because only then can picomark keep definitions and limits correct. `Walk.check` rejects views of removed nodes, and views used after the plugins have finished.
 
 ### Edits
 

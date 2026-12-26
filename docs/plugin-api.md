@@ -127,7 +127,7 @@ If a directive has a label, it's the first child: a paragraph with `data.directi
 readonly source: string
 ```
 
-The text that positions point into: the Markdown without a byte order mark (BOM), or the HTML for `htmlToMarkdown` and `htmlToMdast`. It's empty in `@picomark/browser/html`.
+The text that positions point into: the Markdown without a byte order mark (BOM) and with U+FFFD instead of NUL, or the HTML for `htmlToMarkdown` and `htmlToMdast`. It's empty in `@picomark/browser/html`.
 
 ```ts
 const { start, end } = link.position!;

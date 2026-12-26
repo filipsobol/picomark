@@ -17,7 +17,7 @@ export function atxHeadingStart(blocks: Blocks, parentDepth: number, first: numb
 	const data = blocks.data;
 	const heading = blocks.push(HEADING, first);
 
-	data.setHeading(heading, stop - first);
+	data.setCount(heading, stop - first);
 
 	const content = skipSpace(source, stop);
 	let tail = trimEnd(source, content, end);
@@ -35,11 +35,10 @@ export function atxHeadingStart(blocks: Blocks, parentDepth: number, first: numb
 	data.extendText(heading, content, tail);
 
 	if (blocks.tree) {
-		data.setAnchors(heading, { anchors: [0, content] });
+		data.setAnchors(heading, [0, content]);
 	}
 
 	data.setStop(heading, end);
-	blocks.clearBlank();
 	blocks.close(blocks.stack.length - 1);
 
 	return true;

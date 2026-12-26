@@ -329,6 +329,8 @@ test.each([
 	['display: !important none', 'axb\n'],
 	['display: none !ximportant', 'axb\n'],
 	['display: none !importantx', 'axb\n'],
+	['display:none;display', 'ab\n'],
+	['display:none\\9', 'axb\n'],
 ])('htmlToMarkdown reads display: none in style as browsers do: %s', (style, markdown) => {
 	expect(htmlToMarkdown(`<p>a<span style="${style}">x</span>b</p>`)).toBe(markdown);
 });
@@ -405,6 +407,14 @@ test.each([
 		'<p><a href="mailto:script">script</a></p><p>x</p>',
 		'[script](mailto:script)\n\nx\n',
 	],
+	[
+		'a mailto link whose label is a URL',
+		'<p><a href="mailto:http://a.co">http://a.co</a></p>',
+		'[http://a.co](mailto:http://a.co)\n',
+	],
+	...['command', 'content', 'element', 'isindex', 'menuitem', 'nextid', 'shadow', 'spacer'].map(
+		(name): [string, string, string] => [`the text in <${name}>`, `<p>a <${name}>b</${name}></p>`, 'a b\n'],
+	),
 	['text directly in a list', '<ul>hi &lt;img src=x&gt; [a](u)</ul>', '* hi \\<img src=x> \\[a]\\(u)\n'],
 	['text directly in a description list', '<dl>hi &lt;img src=x&gt;</dl>', '* hi \\<img src=x>\n'],
 	['a block and hidden text in inline code', '<code>a<div>b</div><i hidden>c</i></code>', '`a b`\n'],
@@ -657,7 +667,7 @@ test('htmlToMarkdown keeps code next to text and tables apart', () => {
 	expect(htmlToMarkdown('<ul>x<pre>&lt;img src=x&gt;</pre></ul>')).toBe('* x\n  ```\n  <img src=x>\n  ```\n');
 	// A table after a list doesn't continue the list's last paragraph, which would move it and the code into that item.
 	expect(htmlToMarkdown('<ul><ul>@</ul><table></table><pre>&lt;img src=y&gt;</pre>')).toBe(
-		'* * @\n\n  |   |\n  | - |\n\n  ```\n  <img src=y>\n  ```\n',
+		'* * @\n\n  |   |\n  | - |\n  ```\n  <img src=y>\n  ```\n',
 	);
 });
 
@@ -702,4 +712,12 @@ test('htmlToMarkdown decodes the identifier of a reference a plugin inserts, in 
 	};
 
 	expect(fresh('<p>x</p>', { plugins: [plugin] })).toBe('\\[^a\\&b]x\n');
+});
+
+test('htmlToMarkdown finds `display: none` after strings with parentheses and semicolons', () => {
+	const image = `background: url("data:image/svg+xml;utf8,<svg>(;)")`;
+
+	expect(htmlToMarkdown(`<p style='${image}; display: none; font-family: "A;B"'>a`)).toBe('');
+	expect(htmlToMarkdown(`<p style='${image}; font-family: "A; display: none;"'>a`)).toBe('a\n');
+	expect(htmlToMarkdown(`<p style='font-family:"a;display:none'>vis</p>`)).toBe('vis\n');
 });

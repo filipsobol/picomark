@@ -383,7 +383,7 @@ importers:
   packages/plugin-alerts:
     dependencies:
       '@picomark/core':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../core
     devDependencies:
       '@picomark/browser':
@@ -396,7 +396,7 @@ importers:
   packages/plugin-cjk:
     dependencies:
       '@picomark/core':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../core
     devDependencies:
       '@picomark/browser':
@@ -409,7 +409,7 @@ importers:
   packages/plugin-directives:
     dependencies:
       '@picomark/core':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../core
     devDependencies:
       '@picomark/browser':
@@ -422,7 +422,7 @@ importers:
   packages/plugin-external-links:
     dependencies:
       '@picomark/core':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../core
     devDependencies:
       '@picomark/browser':
@@ -435,7 +435,7 @@ importers:
   packages/plugin-heading-ids:
     dependencies:
       '@picomark/core':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../core
     devDependencies:
       '@picomark/browser':
@@ -451,7 +451,7 @@ importers:
   packages/plugin-highlight:
     dependencies:
       '@picomark/core':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../core
     devDependencies:
       '@picomark/browser':
@@ -470,7 +470,7 @@ importers:
   packages/plugin-math:
     dependencies:
       '@picomark/core':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../core
     devDependencies:
       '@picomark/browser':
@@ -483,10 +483,10 @@ importers:
   packages/plugin-toc:
     dependencies:
       '@picomark/core':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../core
       '@picomark/plugin-heading-ids':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../plugin-heading-ids
     devDependencies:
       '@picomark/browser':
@@ -557,7 +557,7 @@ importers:
   packages/vite:
     dependencies:
       '@picomark/node':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../node
     devDependencies:
       vite:

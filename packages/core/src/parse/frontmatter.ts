@@ -1,4 +1,4 @@
-import { nextLineStart, withoutBom } from '../syntax/shared.ts';
+import { nextLineStart, cleanSource } from '../syntax/shared.ts';
 
 // Frontmatter like micromark-extension-frontmatter: a `---` (YAML) or `+++` (TOML) line at the very start of the document,
 // optionally followed by spaces or tabs, up to the next line that is the same fence. Unclosed fences aren't frontmatter.
@@ -32,9 +32,9 @@ export function scanFrontmatter(source: string): Matter | null {
 
 	return {
 		kind: fence === '---' ? 'yaml' : 'toml',
-		value: value.replaceAll('\0', '\uFFFD').replaceAll(/\r\n?/g, '\n'),
+		value: value.replaceAll(/\r\n?/g, '\n'),
 		end,
-		content: end === source.length ? end : nextLineStart(source, end),
+		content: nextLineStart(source, end),
 	};
 }
 
@@ -47,7 +47,7 @@ export function scanFrontmatter(source: string): Matter | null {
  * ```
  */
 export function frontmatter(markdown: string): Frontmatter | null {
-	const matter = scanFrontmatter(withoutBom(markdown));
+	const matter = scanFrontmatter(cleanSource(markdown));
 
 	return matter && { kind: matter.kind, value: matter.value };
 }

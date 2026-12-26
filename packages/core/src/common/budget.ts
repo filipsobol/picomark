@@ -18,8 +18,8 @@ export const ELEMENT_COST = 10;
 export class Budget {
 	size: number = 0;
 	left: number = BASE;
-	// What table alignment may pad, apart from `left`: `left` holds what the whole input allows before writing starts,
-	// so padding earlier tables could otherwise spend what later content needs.
+	// What aligned tables may take, apart from `left`: `left` holds what the whole input allows before writing starts, so
+	// earlier tables could otherwise spend what later content needs.
 	alignLeft: number = BASE;
 
 	constructor(size: number) {
@@ -78,36 +78,6 @@ export class Budget {
 
 		return output;
 	}
-}
-
-interface GeneratedNode {
-	value?: string;
-	properties?: Record<string, unknown>;
-	children?: GeneratedNode[];
-}
-
-// What hast nodes that markdownToHast generates weigh, as tree nodes do: a node each, plus their strings.
-export function weigh(node: GeneratedNode): number {
-	let sum = ELEMENT_COST + (node.value?.length ?? 0);
-
-	// No allocation: this runs for every footnote back-reference, task item and code block.
-	const properties = node.properties;
-
-	for (const key in properties) {
-		const value = properties[key];
-
-		sum += typeof value === 'string' ? value.length : String(value).length;
-	}
-
-	const children = node.children;
-
-	if (children !== undefined) {
-		for (let i = 0; i < children.length; i++) {
-			sum += weigh(children[i]);
-		}
-	}
-
-	return sum;
 }
 
 function tooLarge(): RangeError {

@@ -134,56 +134,26 @@ function literalEnd(text: string, start: number, from: number): number {
 	return stop;
 }
 
-function wwwLiteral(inline: Inline, text: string, at: number): number {
-	const start = at - 3;
+// The start of the literal whose `.` or `:` is at `at`, or -1.
+function literalStart(text: string, at: number, begin: number, www: boolean): number {
+	if (www) {
+		return at === 3 || LITERAL_BEFORE.test(text[at - 4]) ? at - 3 : -1;
+	}
 
-	if (start !== 0 && !LITERAL_BEFORE.test(text[start - 1])) {
+	// Like remark and GitHub, the domain can't start with punctuation.
+	if (/[.-]/.test(text.charAt(at + 3))) {
 		return -1;
 	}
 
-	const domain = domainEnd(text, start);
-
-	if (domain === -1) {
-		return -1;
-	}
-
-	inline.scan.literalStop = literalEnd(text, start, domain);
-
-	// A bare `www.` is not a link.
-	return inline.scan.literalStop > at + 1 ? start : -1;
-}
-
-function schemeLiteral(inline: Inline, text: string, at: number, begin: number): number {
 	let start = at;
 
 	while (start > begin && letter(text.charCodeAt(start - 1))) {
 		start--;
 	}
 
-	const scheme = text.slice(start, at).toLowerCase();
-
 	// Unlike `www.`, cmark-gfm and remark only require a non-letter before the scheme.
 	// Like remark and GitHub, not `ftp://`, which cmark-gfm's spec tests link.
-	if ((scheme !== 'http' && scheme !== 'https') || letter(text.charCodeAt(start - 1))) {
-		return -1;
-	}
-
-	// Like remark and GitHub, the domain can't start with punctuation.
-	const first = text.charCodeAt(at + 3);
-
-	if (first === HYPHEN_MINUS || first === FULL_STOP) {
-		return -1;
-	}
-
-	const domain = domainEnd(text, at + 3);
-
-	if (domain === -1) {
-		return -1;
-	}
-
-	inline.scan.literalStop = literalEnd(text, start, domain);
-
-	return start;
+	return /^https?$/i.test(text.slice(start, at)) && !letter(text.charCodeAt(start - 1)) ? start : -1;
 }
 
 export function parseLiteralAutolink(inline: Inline, text: string, i: number, begin: number, code: number): number {
@@ -204,9 +174,18 @@ export function parseLiteralAutolink(inline: Inline, text: string, i: number, be
 		source = inline.masked;
 	}
 
-	const start = code === FULL_STOP ? wwwLiteral(inline, source, i) : schemeLiteral(inline, source, i, begin);
+	const www = code === FULL_STOP;
+	const start = literalStart(source, i, begin, www);
+	const domain = start === -1 ? -1 : domainEnd(source, www ? start : i + 3);
 
-	if (start === -1) {
+	if (domain === -1) {
+		return -1;
+	}
+
+	const stop = literalEnd(source, start, domain);
+
+	// A bare `www.` is not a link.
+	if (www && stop <= i + 1) {
 		return -1;
 	}
 
@@ -214,10 +193,9 @@ export function parseLiteralAutolink(inline: Inline, text: string, i: number, be
 		inline.slot(RUN, begin, start);
 	}
 
-	const stop = inline.scan.literalStop;
-	const value = text.slice(start, stop).replaceAll('\0', '\uFFFD');
+	const value = text.slice(start, stop);
 
-	inline.pushLiteral(code === FULL_STOP ? 'http://' + value : value, value, start);
+	inline.pushLiteral(www ? 'http://' + value : value, value, start, stop);
 
 	return stop;
 }

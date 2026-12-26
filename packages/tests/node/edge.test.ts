@@ -304,6 +304,40 @@ test('lists in footnotes are tight, loose and `spread` like other lists', () => 
 	expect(list(tight)).toMatchObject({ spread: false, children: [{ spread: false }] });
 });
 
+test('blank lines in a fence, or after an empty item with nothing after it, keep a list tight', () => {
+	for (const [markdown, html] of [
+		['-\n  ```\n  - c\n\n- a\n', '<ul>\n<li>\n<pre><code>- c\n\n</code></pre>\n</li>\n<li>a</li>\n</ul>\n'],
+		['-\n-\n\n\n\n', '<ul>\n<li></li>\n<li></li>\n</ul>\n'],
+	]) {
+		expect(renderBoth(markdown), markdown).toBe(html);
+		expect(markdownToMdast(markdown).children, markdown).toMatchObject([
+			{ type: 'list', spread: false, children: [{ spread: false }, { spread: false }] },
+		]);
+	}
+});
+
+test('tabs that containers partly use, tables after a paragraph and lazy lines keep their content', () => {
+	expect(renderBoth('-\t\tx\n~~~\na')).toBe(
+		'<ul>\n<li>\n<pre><code>  x\n</code></pre>\n</li>\n</ul>\n<pre><code>a\n</code></pre>\n',
+	);
+	expect(renderBoth('>10. ```\n>\t\n> x')).toBe(
+		'<blockquote>\n<ol start="10">\n<li>\n<pre><code>\n</code></pre>\n</li>\n</ol>\n<p>x</p>\n</blockquote>\n',
+	);
+	expect(renderBoth('[a]: /u\n>\t> a\n>     >\n-->', { breaks: true })).toBe(
+		'<blockquote>\n<blockquote>\n<p>a<br />\n&gt;<br />\n--&gt;</p>\n</blockquote>\n</blockquote>\n',
+	);
+
+	const table = 'x\na\nb | c\n-|-';
+
+	expect(renderBoth(table)).toBe(
+		'<p>x\na</p>\n<table>\n<thead>\n<tr>\n<th>b</th>\n<th>c</th>\n</tr>\n</thead>\n</table>\n',
+	);
+	expect(markdownToMdast(table).children).toMatchObject([
+		{ type: 'paragraph', position: { start: { offset: 0 }, end: { offset: 3 } } },
+		{ type: 'table', position: { start: { offset: 4 }, end: { offset: 13 } } },
+	]);
+});
+
 test("a blank line ends an empty list item, however far it's indented, as in the spec", () => {
 	for (const markdown of ['-\n   \n  foo\n', '-\n\t\n  foo\n', '1.\n   \n   foo\n']) {
 		expect(renderBoth(markdown), markdown).toMatch(/<li><\/li>\n<\/[ou]l>\n<p>foo<\/p>\n$/);
@@ -428,4 +462,18 @@ test('breaks option turns soft line breaks into hard breaks across all outputs',
 		'<h1>A<br />\nb</h1>\n<p>c<br />\nd</p>\n',
 	);
 	expect(types).toEqual(['text,break,text']);
+});
+
+test('NUL becomes U+FFFD before parsing, also in ctx.source', () => {
+	let source = '';
+	const plugin: Plugin = {
+		name: 'source',
+		before(_, ctx) {
+			source = ctx.source;
+		},
+	};
+
+	expect(renderBoth('https://\0a.co')).toBe('<p><a href="https://%EF%BF%BDa.co">https://\uFFFDa.co</a></p>\n');
+	markdownToHtml('a\0', { plugins: [plugin] });
+	expect(source).toBe('a\uFFFD');
 });

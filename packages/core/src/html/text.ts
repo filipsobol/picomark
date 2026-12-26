@@ -1,5 +1,4 @@
-import { SPACE } from '../common/chars.ts';
-import { LINE, NOT_RENDERED, TABLE_PART, TEXT, group, hidden } from './hast.ts';
+import { LINE, NOT_RENDERED, SKIPPABLE, TABLE_PART, TEXT, group, hidden } from './hast.ts';
 import type { Hast } from './hast.ts';
 
 // Runs of HTML white space, except single spaces, which stay as they are: most text then needs no new string.
@@ -9,21 +8,13 @@ export function whitespace(value: string): boolean {
 	return !/[^\t\n\f\r ]/.test(value);
 }
 
-export function collapseWhitespace(value: string, trim: boolean): string {
-	const result = value.replace(WHITESPACE_RUN, ' ');
-
-	if (!trim) {
-		return result;
-	}
-
-	const start = result.charCodeAt(0) === SPACE ? 1 : 0;
-
-	return result.slice(start, result.charCodeAt(result.length - 1) === SPACE ? -1 : undefined);
+export function collapseWhitespace(value: string): string {
+	return value.replace(WHITESPACE_RUN, ' ');
 }
 
 // collapse-white-space with `{style: 'html', trim: true}`.
-export function collapse(value: string | undefined): string {
-	return value ? collapseWhitespace(value, true) : '';
+export function collapse(value = ''): string {
+	return collapseWhitespace(value).replaceAll(/^ | $/g, '');
 }
 
 // More than white space and zero-width characters.
@@ -69,7 +60,7 @@ export function toText(hast: Hast, n: number): string {
 				}
 			} else if (
 				!hidden(hast, child) &&
-				(!(group(hast, child) & NOT_RENDERED) || hast.attribute(child, 'open') !== undefined)
+				(!(group(hast, child) & (SKIPPABLE | NOT_RENDERED)) || hast.attribute(child, 'open') !== undefined)
 			) {
 				element(child, start);
 			}

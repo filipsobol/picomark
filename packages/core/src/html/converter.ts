@@ -6,6 +6,7 @@ import { normalizeUri } from '../syntax/link.ts';
 import { isLineEnding } from '../syntax/shared.ts';
 import {
 	BREAK,
+	CELL,
 	CODE,
 	DELETE,
 	EMPHASIS,
@@ -17,6 +18,7 @@ import {
 	PARAGRAPH,
 	QUOTE,
 	ROOT,
+	ROW,
 	RULE,
 	STRONG,
 	TABLE,
@@ -27,9 +29,9 @@ import { cleanup, collapseText } from './cleanup.ts';
 import { input, select, textarea } from './forms.ts';
 import { ELEMENT, ROOT as HAST_ROOT, TEXT as HAST_TEXT, hidden, spaceSeparated } from './hast.ts';
 import { dl, list, listItem } from './lists.ts';
-import { cell, isHeadless, row, table } from './table.ts';
+import { table } from './table.ts';
 import { VISIBLE, collapse, emptyLinkLabel, toText } from './text.ts';
-import { append, childList, dropSurroundingBreaks, hasFlow, pushAll, wrap } from './wrap.ts';
+import { EDGE, append, childList, dropSurroundingBreaks, hasFlow, pushAll, specificContent, wrap } from './wrap.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Hast } from './hast.ts';
 
@@ -39,7 +41,7 @@ type Handler = (state: Converter, n: number, inFlow: boolean) => void;
 // Other elements convert to their children.
 const HANDLER_GROUPS: [string, Handler][] = [
 	[
-		'applet area basefont bgsound caption col colgroup command content datalist dialog element embed frame frameset isindex keygen link math menu menuitem meta nextid noembed noframes optgroup option param script shadow source spacer style svg template title track',
+		'applet area basefont bgsound caption col colgroup datalist dialog embed frame frameset keygen link math menu meta noembed noframes optgroup option param script source style svg template title track',
 		() => {},
 	],
 	[
@@ -68,9 +70,9 @@ const HANDLER_GROUPS: [string, Handler][] = [
 	['q', (state, n) => state.q(n)],
 	['select', select],
 	['table', (state, n) => state.table(n)],
-	['td th', (state, n) => cell(state, n, state.children(n))],
+	['td th', (state, n) => state.tableNode(CELL, n)],
 	['textarea', textarea],
-	['tr', (state, n) => row(state, n, state.children(n))],
+	['tr', (state, n) => state.tableNode(ROW, n)],
 	['wbr', (state, n) => state.leaf(TEXT, n, '\u200B')],
 ];
 
@@ -93,18 +95,15 @@ export class Converter {
 	readonly out: number[] = [];
 	// The leading checkbox of the list item being converted, which its content leaves out.
 	checkbox = 0;
-	// `rowspan`, `colspan` and `align` of cells, and the row group (`thead`, `tbody` or `tfoot`) of rows, until their
-	// table reads them.
-	cells: Map<number, [number, number, string]> | undefined;
-	groups: Map<number, number> | undefined;
+	// The elements that rows and cells come from.
+	readonly elements: Map<number, number> = new Map();
 	// The URL of the first `base`: undefined before it, empty if it isn't an http or https one.
 	#base: string | undefined;
 	#inTable = false;
 	#inLink = false;
 	// How many texts, codes and images that show something were made.
 	#shown = 0;
-	// The parts of nested flow elements, by the fragment node that stands for them in `out` (see `flow`).
-	readonly #fragments = new Map<number, number[]>();
+	#links = 0;
 
 	constructor(hast: Hast, tree: Tree) {
 		this.hast = hast;
@@ -180,33 +179,26 @@ export class Converter {
 		this.#base = base?.protocol === 'http:' || base?.protocol === 'https:' ? base.href : '';
 	}
 
-	// In another flow element, the parts (all flow) stay together as one fragment, which the outer `wrap` passes as
-	// flow without going through them again: nested `<div>a` would take quadratic time. A lone fragment goes on as it is.
+	// In another flow element, whose `wrap` groups the content, an edge on each side keeps it apart from the text around it.
 	flow(n: number, inFlow: boolean): void {
 		const out = this.out;
-		const parts = wrap(this.tree, this.children(n, true));
 
-		if (inFlow && parts.length === 1 && this.#fragments.has(parts[0])) {
-			out.push(parts[0]);
-		} else if (inFlow && parts.length > 1) {
-			const fragment = this.tree.makeNode(ROOT);
-
-			this.#fragments.set(fragment, parts);
-			out.push(fragment);
-		} else {
-			this.#expand(parts);
+		if (!inFlow) {
+			return pushAll(out, wrap(this.tree, this.children(n, true)));
 		}
-	}
 
-	#expand(nodes: number[]): void {
-		for (const node of nodes) {
-			const parts = this.#fragments.get(node);
+		const before = out.length;
 
-			if (parts) {
-				this.#expand(parts);
-			} else {
-				this.out.push(node);
-			}
+		out.push(EDGE);
+
+		for (let child = this.hast.first(n); child; child = this.hast.next(child)) {
+			this.#visit(child, true);
+		}
+
+		if (out.length === before + 1) {
+			out.pop();
+		} else {
+			out.push(EDGE);
 		}
 	}
 
@@ -224,6 +216,16 @@ export class Converter {
 		}
 	}
 
+	tableNode(kind: number, n: number): void {
+		const children = this.children(n);
+
+		// The browser can pass a row without its table, whose content no parser put in cells.
+		this.elements.set(
+			this.parent(kind, n, kind === ROW ? specificContent(this.tree, children, CELL) : children),
+			n,
+		);
+	}
+
 	table(n: number): void {
 		// A table in another becomes text.
 		if (this.#inTable) {
@@ -237,7 +239,7 @@ export class Converter {
 		const children = this.children(n);
 
 		this.#inTable = false;
-		table(this, n, children, isHeadless(this.hast, n));
+		table(this, n, children);
 	}
 
 	a(n: number): void {
@@ -256,7 +258,7 @@ export class Converter {
 		this.#inLink = inLink;
 
 		// After the children, as a `base` among them counts (hast-util-to-mdast resolves last).
-		const url = this.#resolve(this.hast.attribute(n, 'href') || null);
+		const url = this.#resolve(this.hast.attribute(n, 'href'));
 
 		this.#link(n, children, url, shown, [emptyLinkLabel(this.hast, n)]);
 	}
@@ -273,9 +275,10 @@ export class Converter {
 		const hast = this.hast;
 		const tree = this.tree;
 		const shown = this.#shown;
+		const links = this.#links;
 		let nodes = this.children(n);
 
-		if (nodes.some((node) => hasLink(tree, node) || hasFlow(tree, node))) {
+		if (this.#links !== links || nodes.some((node) => hasFlow(tree, node))) {
 			return pushAll(this.out, nodes);
 		}
 
@@ -366,6 +369,8 @@ export class Converter {
 		const title = collapse(this.hast.attribute(n, 'title')) || null;
 
 		if (label !== undefined) {
+			this.#links++;
+
 			// Unlike hast-util-to-mdast, the URL is encoded as `markdownToHtml` encodes it, so the Markdown doesn't
 			// change on the next round trip (`/a b` would become `/a%20b`).
 			const node = this.make(LINK, 0, normalizeUri(url), label === title ? null : title, n);
@@ -398,13 +403,13 @@ export class Converter {
 
 	img(n: number): void {
 		const alt = collapse(this.hast.attribute(n, 'alt'));
-		const url = this.#resolve(this.hast.attribute(n, 'src') || null);
+		const url = this.#resolve(this.hast.attribute(n, 'src'));
 
 		this.out.push(this.#image(url, collapse(this.hast.attribute(n, 'title')) || null, alt, n));
 	}
 
-	#resolve(url: string | null): string {
-		if (url === null) {
+	#resolve(url: string | undefined): string {
+		if (!url) {
 			return '';
 		}
 
@@ -417,19 +422,6 @@ export class Converter {
 
 		return URL.parse(url, this.#base)?.href ?? url;
 	}
-}
-
-function hasLink(tree: Tree, n: number): boolean {
-	for (let node = n; node; node = tree.following(node, n, tree.kind(node) !== IMAGE)) {
-		// Nested media search the same nodes at every level.
-		tree.budget.spend(1);
-
-		if (tree.kind(node) === LINK) {
-			return true;
-		}
-	}
-
-	return false;
 }
 
 function trimTrailingLines(value: string): string {

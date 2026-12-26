@@ -32,7 +32,6 @@ export function thematicBreakStart(
 	blocks.close(parentDepth);
 
 	blocks.data.setStop(blocks.push(RULE, first), end);
-	blocks.clearBlank();
 	blocks.close(blocks.stack.length - 1);
 
 	return true;

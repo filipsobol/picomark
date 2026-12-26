@@ -39,9 +39,9 @@ export const MIN_FENCE_LENGTH = 3;
 export const MIN_MATH_FENCE_LENGTH = 2;
 export const TAB_WIDTH = 4;
 
-// Like micromark, a leading byte order mark isn't content and doesn't count toward offsets.
-export function withoutBom(source: string): string {
-	return source.charCodeAt(0) === ZERO_WIDTH_NO_BREAK_SPACE ? source.slice(1) : source;
+// Like micromark, a leading byte order mark isn't content and doesn't count toward offsets, and NUL is U+FFFD.
+export function cleanSource(source: string): string {
+	return (source.charCodeAt(0) === ZERO_WIDTH_NO_BREAK_SPACE ? source.slice(1) : source).replaceAll('\0', '\uFFFD');
 }
 
 // The characters `escapeHtml` replaces. Its global `lastIndex` finds each one: a regex scan is several times faster
@@ -97,21 +97,17 @@ export function alphanumeric(code: number): boolean {
 	return letter(code) || digit(code);
 }
 
+const LINE_ENDING = /[\r\n]/g;
+
 // `cr` says whether the source has CRs; without them `indexOf` is much faster.
 export function lineEnd(source: string, start: number, cr: boolean): number {
 	if (!cr) {
 		return source.indexOf('\n', start);
 	}
 
-	for (let pos = start; pos < source.length; pos++) {
-		const code = source.charCodeAt(pos);
+	const end = matchEnd(LINE_ENDING, source, start);
 
-		if (code === LINE_FEED || code === CARRIAGE_RETURN) {
-			return pos;
-		}
-	}
-
-	return -1;
+	return end === -1 ? -1 : end - 1;
 }
 
 export function nextLineStart(source: string, pos: number): number {
@@ -246,7 +242,7 @@ export function inlineEnd(text: string, start: number, end: number): number {
 }
 
 // `anchors`: pairs of inline text offset and the source offset it starts at, one pair per line.
-export type Anchors = { anchors: number[] | null };
+export type Anchors = number[];
 
 function anchorIndex(anchors: number[], offset: number): number {
 	let low = 0;
@@ -265,8 +261,7 @@ function anchorIndex(anchors: number[], offset: number): number {
 	return low * 2;
 }
 
-export function sourceOffset(block: Anchors, offset: number): number {
-	const anchors = block.anchors!;
+export function sourceOffset(anchors: Anchors, offset: number): number {
 	const i = anchorIndex(anchors, offset);
 
 	return anchors[i + 1] + offset - anchors[i];

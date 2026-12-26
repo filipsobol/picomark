@@ -20,12 +20,11 @@ import {
 	YAML,
 	TOML,
 	ORDERED,
-	NO_START,
 	UNCHECKED,
 	CHECKED,
 	NEWLINE,
 } from './arena.ts';
-import { checkDepth, checkField, checkStart, checkedFlag, setAlt } from './mdast-insert.ts';
+import { checkDepth, checkField, setStart, checkedFlag, setAlt } from './mdast-insert.ts';
 import { VIEW_TYPES, article, viewKind } from './mdast.ts';
 import type { Tree } from './arena.ts';
 
@@ -103,7 +102,7 @@ export function setField(tree: Tree, n: number, field: string, value: unknown): 
 				throw new TypeError('picomark: only ordered lists have a `start`');
 			}
 
-			tree.setNumber(n, checkStart(value) ?? NO_START);
+			setStart(tree, n, value);
 			break;
 		case 'hName':
 			checkTagName(value);

@@ -61,7 +61,7 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 
 				html +=
 					(ordered ? '<ol' : '<ul') +
-					listAttributes(ordered, data.count(block), data.hasFlag(block, TASK)) +
+					listAttributes(ordered ? data.count(block) : undefined, data.hasFlag(block, TASK)) +
 					'>\n';
 				containers.push(block);
 				end = data.end(block);
@@ -119,7 +119,7 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 						: renderCode(data.text(block), data.info(block));
 				break;
 			case HTML:
-				html += renderHtml(inline, data.text(block).replaceAll('\0', '\uFFFD'), true);
+				html += renderHtml(inline, data.text(block), true);
 				break;
 			case TABLE:
 				html = renderTable(inline, html + '<table>\n', data.text(block), data.info(block)) + '</table>\n';

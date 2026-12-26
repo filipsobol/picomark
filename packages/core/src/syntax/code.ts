@@ -8,9 +8,7 @@ import type { HtmlRenderer } from '../render/tree.ts';
 
 // The language of a code block: its info string up to the first whitespace, as cmark and GitHub split it.
 export function firstWord(info: string): string {
-	const end = info.search(/[\t-\r ]/);
-
-	return end === -1 ? info : info.slice(0, end);
+	return info.split(/[\t-\r ]/, 1)[0];
 }
 
 function trimStart(value: string): string {
@@ -39,7 +37,6 @@ export function fenceStart(blocks: Blocks, parentDepth: number, first: number, e
 
 	// Character references may add whitespace at the start.
 	blocks.data.setFence(fence, code, stop - first, indent, trimStart(unescapeMarkdown(info)));
-	blocks.clearBlank();
 
 	return true;
 }
@@ -59,15 +56,11 @@ export function isFenceEnd(blocks: Blocks, fence: Block): boolean {
 
 // Like remark-rehype, the class ends at any whitespace, not only ASCII.
 function languageClass(lang: string): string {
-	const end = lang.search(/\s/);
-
-	return ' class="language-' + escapeHtml(end === -1 ? lang : lang.slice(0, end)) + '"';
+	return ' class="language-' + escapeHtml(lang.split(/\s/, 1)[0]) + '"';
 }
 
 export function renderCode(text: string, info: string): string {
-	const lang = firstWord(info);
-
-	return (lang ? '<pre><code' + languageClass(lang) + '>' : '<pre><code>') + escapeHtml(text) + '</code></pre>\n';
+	return '<pre><code' + (info && languageClass(info)) + '>' + escapeHtml(text) + '</code></pre>\n';
 }
 
 export function renderCodeNode(renderer: HtmlRenderer, n: number): string {

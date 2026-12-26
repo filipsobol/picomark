@@ -26,12 +26,11 @@ Running these steps for every line of a long code block would waste time. `skipL
 
 This is enough to walk the blocks as a tree, so blocks don't need lists of their children. Where possible, the text of a block is a range of the source. If its lines started with `>` or indentation, the text is a new string without them.
 
-### When a block closes
+A definition (`[d]: /docs`) looks like a paragraph until the paragraph ends. So when a paragraph closes, `stripDefinitions` takes the definitions out of it.
 
-Some things are only known at the end of a block, so `close` handles them:
+### Loose lists
 
-- **Definitions** (`[d]: /docs`) look like a paragraph until the paragraph ends. Then `stripDefinitions` takes them out of the paragraph.
-- **Loose lists** need all their items first. `spread` works out which lists and items have blank lines between their parts.
+A list is loose if there's a blank line between two of its items, or between two blocks in the same item. The parser checks this when it adds a block after a blank line. Blank lines inside a quote or directive don't count for the lists around it.
 
 ## Inline content
 

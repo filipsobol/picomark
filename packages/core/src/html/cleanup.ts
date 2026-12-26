@@ -21,12 +21,12 @@ import type { Tree } from '../tree/arena.ts';
 
 // hast-util-to-mdast's `exit`. Collapsing white space in text is left to `collapseText`: it gives the same result on
 // merged text, and would make long runs of merges quadratic here. Recursion is bounded by the nesting limit of `Hast`.
-export function cleanup(tree: Tree, n: number, root: number = n): void {
+export function cleanup(tree: Tree, n: number): void {
 	const kind = tree.kind(n);
 
 	for (let child = hasChildren(kind) ? tree.first(n) : 0, next; child; child = next) {
 		next = tree.next(child);
-		cleanup(tree, child, root);
+		cleanup(tree, child);
 	}
 
 	// Unlike hast-util-to-mdast, also cells, whose edges HTML doesn't show white space at either, as after a field that's
@@ -52,7 +52,7 @@ export function cleanup(tree: Tree, n: number, root: number = n): void {
 		tree.unlink(n);
 	}
 
-	if (n === root || !mergeable(kind)) {
+	if (!mergeable(kind)) {
 		return;
 	}
 
@@ -65,9 +65,6 @@ export function cleanup(tree: Tree, n: number, root: number = n): void {
 	}
 }
 
-// White space that `collapseWhitespace` changes.
-const UNCOLLAPSED = /[\t\n\f\r]| {2}/;
-
 // Unlike hast-util-to-mdast, which only removes spaces and tabs around line endings in text, collapses white space in
 // text, inline code and code in phrasing (written as inline code) as HTML shows it, so the Markdown doesn't change on
 // the next round trip. Runs come from tables and blocks read as text, and from merged text around fields left out.
@@ -75,12 +72,8 @@ export function collapseText(tree: Tree, root: number): void {
 	for (let n = root; n; n = tree.following(n, root, tree.kind(n) !== IMAGE)) {
 		const kind = tree.kind(n);
 
-		// Most values have nothing to collapse.
-		if (
-			(kind === TEXT || kind === INLINE_CODE || (kind === CODE && !holdsBlocks(tree.kind(tree.parent(n))))) &&
-			UNCOLLAPSED.test(tree.value(n))
-		) {
-			tree.setValue(n, collapseWhitespace(tree.value(n), false));
+		if (kind === TEXT || kind === INLINE_CODE || (kind === CODE && !holdsBlocks(tree.kind(tree.parent(n))))) {
+			tree.setValue(n, collapseWhitespace(tree.value(n)));
 		}
 	}
 }

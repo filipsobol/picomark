@@ -127,7 +127,6 @@ export function tableStart(blocks: Blocks, start: number, end: number): boolean 
 	}
 
 	data.setTable(header === 0 ? paragraph : splitTable(blocks, paragraph, line, lineEnd), line, aligns);
-	blocks.clearBlank();
 
 	return true;
 }
@@ -266,7 +265,7 @@ export function buildTable(tree: Tree, inline: InlineBuilder, data: BlockData, t
 		for (let pos = rowStart(text, line); pos < end;) {
 			const stop = cellEnd(text, pos, end);
 			// Like remark, a cell starts at its leading pipe.
-			const cellStart = pos > line && text.charCodeAt(pos - 1) === VERTICAL_LINE ? pos - 1 : pos;
+			const cellStart = pos > line ? pos - 1 : pos;
 			const cell = tree.makeNode(
 				CELL,
 				0,
@@ -279,7 +278,7 @@ export function buildTable(tree: Tree, inline: InlineBuilder, data: BlockData, t
 			const anchors = [0, sourceOffset(lines, base + pos)];
 			const value = unescapePipes(text.slice(pos, stop), anchors, lines, base + pos);
 
-			inline.build(trimInline(value), cell, { anchors }, 0);
+			inline.build(trimInline(value), cell, anchors, 0);
 			pos = stop + 1;
 		}
 

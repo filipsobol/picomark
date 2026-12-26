@@ -66,12 +66,14 @@ const ATTRIBUTES = new Set([
 ]);
 
 // Groups of tag names, as bits, so one map lookup answers every group test.
-// hast-util-minify-whitespace: blocks, content (embedded elements and form controls) and skippable elements.
+// hast-util-minify-whitespace: blocks, content (embedded elements and form controls) and skippable elements. The last
+// group leaves out elements without content, such as `link`, as skipping them changes nothing.
 export const BLOCK = 1;
 export const CONTENT = 2;
 export const SKIPPABLE = 4;
 
-// In code: elements on lines of their own, those that hold rows or cells, and those that are left out, unless `open` as a dialog can be.
+// In code: elements on lines of their own, those that hold rows or cells, and those that are left out along with the
+// skippable ones. An element of either group stays if it's `open`, as a dialog can be.
 export const LINE = 8;
 export const TABLE_PART = 16;
 export const NOT_RENDERED = 32;
@@ -84,21 +86,15 @@ const GROUPS = /* @__PURE__ */ (() => {
 
 	for (const [names, bits] of [
 		[
-			'address article aside blockquote body br caption center col colgroup dd dialog dir div dl dt figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html legend li listing main menu nav ol optgroup option p plaintext pre section summary table tbody td tfoot th thead tr ul xmp',
-			BLOCK,
+			'address article aside blockquote body caption center dd dir div dl dt figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr html legend li listing main menu nav ol p plaintext pre section tr ul xmp',
+			BLOCK | LINE,
 		],
+		['br col colgroup dialog head optgroup option summary table tbody td tfoot th thead', BLOCK],
 		['audio button canvas embed iframe img input math object picture select svg textarea video', CONTENT],
-		[
-			'area base basefont dialog datalist head link meta noembed noframes param script source style template track title',
-			SKIPPABLE,
-		],
-		[
-			'address article aside blockquote body caption center dd dir dl dt div figure figcaption footer form h1 h2 h3 h4 h5 h6 header hgroup hr html legend li listing main menu nav ol p plaintext pre section tr ul xmp',
-			LINE,
-		],
+		['datalist dialog head noembed noframes script style template title', SKIPPABLE],
 		['table tbody tfoot thead tr', TABLE_PART],
-		['datalist dialog head noembed noframes noscript rp script style template title', NOT_RENDERED],
-		['listing plaintext pre script style textarea xmp', PRE],
+		['noscript rp', NOT_RENDERED],
+		['listing plaintext pre textarea xmp', PRE],
 	] as const) {
 		for (const name of names.split(' ')) {
 			table.set(name, (table.get(name) ?? 0) | bits);

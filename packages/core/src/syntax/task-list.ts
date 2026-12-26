@@ -1,10 +1,9 @@
 import { LEFT_SQUARE_BRACKET } from '../common/chars.ts';
-import { CHECKED, ITEM, UNCHECKED, definitionKind } from '../common/kinds.ts';
+import { CHECKED, UNCHECKED, definitionKind } from '../common/kinds.ts';
 import { TASK } from '../parse/block-data.ts';
 import { isSpace, matchEnd } from './shared.ts';
 import type { Block } from '../parse/block-data.ts';
 import type { Blocks } from '../parse/block.ts';
-import type { HtmlRenderer } from '../render/tree.ts';
 import type { Tree } from '../tree/arena.ts';
 
 export const TASK_ITEM_CLASS = ' class="task-list-item"';
@@ -49,29 +48,4 @@ export function rendered(tree: Tree, n: number): number {
 	}
 
 	return sibling;
-}
-
-export function taskCheckbox(renderer: HtmlRenderer, n: number): string {
-	const tree = renderer.tree;
-	const item = tree.parent(n);
-	const state = tree.kind(item) === ITEM ? tree.flags(item) & (UNCHECKED | CHECKED) : 0;
-
-	if (!state) {
-		return '';
-	}
-
-	let before = tree.prev(n);
-
-	// Back from `n`, as a walk from the first child for every paragraph would pass its definitions each time.
-	while (before && definitionKind(tree.kind(before))) {
-		before = tree.prev(before);
-	}
-
-	if (before || !renderer.paragraph(n)) {
-		return '';
-	}
-
-	const input = taskInput(state);
-
-	return tree.first(n) || tree.pending(n) ? input : input.trimEnd();
 }

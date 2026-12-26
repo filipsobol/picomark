@@ -552,6 +552,15 @@ describe('ctx.definition', () => {
 		expect(urls('[a]\n\n[a]: /1', (root, ctx) => ctx.remove(root.children[1]))).toStrictEqual([undefined]);
 	});
 
+	test('a copy of a definition before the others comes first', () => {
+		const copy: Plugin = {
+			name: 'copy',
+			before: (root, ctx) => ctx.insertBefore(root.children[0], root.children[2]),
+		};
+
+		expect(markdownToHtml('[a]\n\n[a]: /1\n\n[a]: /2', { plugins: [copy] })).toBe('<p><a href="/2">a</a></p>\n');
+	});
+
 	test('a lookup after removing the definition updates content that no plugin read', () => {
 		const plugin: Plugin = {
 			name: 'late',
@@ -1459,6 +1468,35 @@ test('inserted nodes keep data.hName, and data.hChildren throws', () => {
 	expect(
 		markdownToHtml('p', { plugins: [insert({ type: 'blockquote', data: { hChildren: null }, children: [] })] }),
 	).toBe('<blockquote>\n</blockquote>\n');
+});
+
+test('copies of inserted references keep their label as given', () => {
+	const reference = { type: 'linkReference', children: [], label: '&#42;', identifier: 'x', referenceType: 'full' };
+	const copy: Plugin = { name: 'copy', after: (root, ctx) => ctx.insertAfter(root.children[0], root.children[0]) };
+	const plugins = [insert({ type: 'heading', depth: 1, children: [reference] }), copy];
+
+	expect(markdownToMdast('p', { plugins, position: false }).children).toStrictEqual([
+		{ type: 'heading', depth: 1, children: [reference] },
+		{ type: 'heading', depth: 1, children: [reference] },
+	]);
+});
+
+test('inserted tables without align have none in markdownToMdast', () => {
+	const table = { type: 'table', children: [{ type: 'tableRow', children: [{ type: 'tableCell', children: [] }] }] };
+
+	expect(markdownToMdast('p', { plugins: [insert(table)], position: false }).children[0]).toStrictEqual(table);
+});
+
+test.each([
+	[{ type: 'linkReference' }, 'a linkReference node needs an `identifier` or `label`'],
+	[
+		{ type: 'linkReference', identifier: 'a', referenceType: 'short' },
+		'`referenceType` must be "shortcut", "collapsed" or "full", got "short"',
+	],
+])('inserting the invalid reference %j throws', (reference, error) => {
+	const plugins = [insert({ type: 'paragraph', children: [{ ...reference, children: [] }] })];
+
+	expect(() => markdownToHtml('p', { plugins })).toThrow('picomark: ' + error);
 });
 
 test('inserted nodes are visited in the next pass, and plugins run in order with before and after hooks', () => {

@@ -4,15 +4,14 @@ import {
 	CIRCUMFLEX_ACCENT,
 	COLON,
 	COMMERCIAL_AT,
+	DOLLAR_SIGN,
 	EXCLAMATION_MARK,
 	FULL_STOP,
 	GRAVE_ACCENT,
-	GREATER_THAN_SIGN,
 	LEFT_SQUARE_BRACKET,
 	LESS_THAN_SIGN,
 	LINE_FEED,
 	LOW_LINE,
-	QUOTATION_MARK,
 	REVERSE_SOLIDUS,
 	RIGHT_SQUARE_BRACKET,
 	SPACE,
@@ -293,27 +292,19 @@ export class Inline {
 	// the first use of one deoptimizes this function and not `collect`.
 	private rare(text: string, i: number, code: number): number {
 		switch (code) {
-			case 0:
-				this.text(i, i + 1, '\ufffd');
-
-				return i + 1;
-			case QUOTATION_MARK:
-			case GREATER_THAN_SIGN:
-				this.text(i, i + 1, text[i]);
-
-				return i + 1;
+			case DOLLAR_SIGN:
+				// The scanner stops here only with math syntax.
+				return parseCodeSpan(this, text, i, INLINE_MATH);
 			case AMPERSAND: {
 				const found = entity(text, i);
 
-				if (!found) {
-					this.text(i, i + 1, '&');
+				if (found) {
+					this.text(i, found.end, found.value);
 
-					return i + 1;
+					return found.end;
 				}
 
-				this.text(i, found.end, found.value);
-
-				return found.end;
+				break;
 			}
 			case LESS_THAN_SIGN: {
 				let end = parseAutolink(this, text, i);
@@ -326,9 +317,7 @@ export class Inline {
 					return end;
 				}
 
-				this.text(i, i + 1, '<');
-
-				return i + 1;
+				break;
 			}
 			case REVERSE_SOLIDUS: {
 				const next = text.charCodeAt(i + 1);
@@ -351,13 +340,13 @@ export class Inline {
 			}
 		}
 
-		// A `$`, which the scanner stops at only with math syntax.
-		return parseCodeSpan(this, text, i, INLINE_MATH);
+		// `"`, `>`, or an `&` or `<` that starts nothing.
+		this.text(i, i + 1, text[i]);
+
+		return i + 1;
 	}
 
-	pushLiteral(url: string, value: string, from: number): number {
-		const stop = this.scan.literalStop;
-
+	pushLiteral(url: string, value: string, from: number, stop: number): number {
 		if (this.bracketCount !== 0) {
 			this.bracketLiterals.push(this.slots);
 		}

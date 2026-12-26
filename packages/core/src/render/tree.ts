@@ -8,7 +8,7 @@ import { listAttributes } from '../syntax/list-item.ts';
 import { htmlText, renderHtmlNode } from '../syntax/raw-html.ts';
 import { escapeHtml, spaces } from '../syntax/shared.ts';
 import { enterCell, enterRow, enterTable, exitCell, exitRow, exitTable } from '../syntax/table.ts';
-import { TASK_ITEM_CLASS, rendered, taskInput, taskCheckbox } from '../syntax/task-list.ts';
+import { TASK_ITEM_CLASS, rendered, taskInput } from '../syntax/task-list.ts';
 import {
 	QUOTE,
 	LIST,
@@ -44,6 +44,7 @@ import {
 	CLEAN,
 	NO_ALT,
 	TYPES,
+	looseList,
 } from '../tree/arena.ts';
 import { renderPending } from '../tree/build.ts';
 import { indexDefinitions } from '../tree/mdast.ts';
@@ -54,6 +55,8 @@ import type { LiteOptions } from '../lite.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 
+// Each attribute that a syntax plugin writes (see `NodeSyntax`).
+const ATTRIBUTE = / ([^=]+)="[^"]*"/g;
 // For `data.hName` on breaks, rules and images.
 const VOID_ELEMENTS = new Set([
 	'area',
@@ -95,6 +98,8 @@ export class HtmlRenderer {
 	readonly dangerous: boolean;
 	html = '';
 	column = 0;
+	// The checkbox of a task item, until its first paragraph takes it.
+	#checkbox = '';
 	readonly notes: FootnoteRefs;
 	readonly #inline: InlineRenderer | undefined;
 	// Normalized reference labels, as documents often reference the same label many times.
@@ -112,6 +117,7 @@ export class HtmlRenderer {
 		// Edited definitions: pending content must resolve its references against the tree.
 		if (document.stale) {
 			document.lazy?.build(document.root);
+			indexDefinitions(document);
 		}
 
 		const lazy = document.lazy;
@@ -120,19 +126,13 @@ export class HtmlRenderer {
 			this.#inline = new InlineRenderer(lazy.inline.direct(), document.tree.budget, options);
 		}
 
-		this.notes = this.#inline?.notes ?? new FootnoteRefs(() => this.document.footnotes.keys());
+		this.notes = this.#inline?.notes ?? new FootnoteRefs(document.footnotes);
 	}
 
 	render(): string {
-		if (this.document.stale) {
-			indexDefinitions(this.document);
-		}
-
 		this.children(this.document.root);
 
-		const body = this.html;
-
-		return body + renderFootnoteSectionNode(this);
+		return this.html + renderFootnoteSectionNode(this);
 	}
 
 	children(root: number): void {
@@ -182,7 +182,14 @@ export class HtmlRenderer {
 		const extra = this.tree.attributes?.get(n);
 
 		// `content` starts with the `>` of the tag.
-		this.html += this.open(n, '<' + tag + '>', extra === undefined ? attributes : without(attributes, extra));
+		this.html += this.open(
+			n,
+			'<' + tag + '>',
+			// Without the attributes that another plugin set.
+			extra === undefined
+				? attributes
+				: attributes.replace(ATTRIBUTE, (attribute, name: string) => (extra.has(name) ? '' : attribute)),
+		);
 		this.html += content.slice(1);
 		this.children(n);
 		this.html += this.close(n, end);
@@ -230,7 +237,7 @@ export class HtmlRenderer {
 
 				return false;
 			case PARAGRAPH:
-				this.html += (this.#tight(n) ? '' : this.open(n, '<p>')) + taskCheckbox(this, n);
+				this.html += this.#paragraphStart(n);
 				this.html = renderPending(this.html, this.document, this.#inline, n);
 
 				return true;
@@ -285,7 +292,7 @@ export class HtmlRenderer {
 				}
 
 				throw new Error(
-					`picomark: internal error, markdownToHtml can't handle a ${describe(TYPES[tree.kind(n)] ?? tree.kind(n))} node here.`,
+					`picomark: internal error, markdownToHtml can't handle a ${describe(TYPES[tree.kind(n)])} node here.`,
 				);
 			}
 		}
@@ -320,12 +327,17 @@ export class HtmlRenderer {
 			task = (tree.flags(item) & (UNCHECKED | CHECKED)) !== 0;
 		}
 
+		// For its items and their paragraphs.
+		if (looseList(tree, n)) {
+			tree.setFlags(n, tree.flags(n) | LOOSE);
+		}
+
 		const ordered = (tree.flags(n) & ORDERED) !== 0;
 
 		return this.open(
 			n,
 			ordered ? '<ol>\n' : '<ul>\n',
-			listAttributes(ordered && !this.sets(n, 'start'), tree.number(n), task && !this.sets(n, 'class')),
+			listAttributes(this.sets(n, 'start') ? undefined : tree.starts.get(n), task && !this.sets(n, 'class')),
 		);
 	}
 
@@ -347,7 +359,21 @@ export class HtmlRenderer {
 			return start + (child ? input + '\n' : input);
 		}
 
+		if (state) {
+			const input = taskInput(state);
+
+			this.#checkbox = tree.first(child) || tree.pending(child) ? input : input.trimEnd();
+		}
+
 		return child && (loose || !this.paragraph(child)) ? start + '\n' : start;
+	}
+
+	#paragraphStart(n: number): string {
+		const checkbox = this.#checkbox;
+
+		this.#checkbox = '';
+
+		return (this.#tight(n) ? '' : this.open(n, '<p>')) + checkbox;
 	}
 
 	#exit(n: number): void {
@@ -518,24 +544,6 @@ export class HtmlRenderer {
 
 		return alt;
 	}
-}
-
-// The `attributes` of a syntax plugin that no other plugin set.
-function without(attributes: string, extra: Map<string, AttributeValue>): string {
-	let result = '';
-
-	for (let at = 0; at < attributes.length;) {
-		const equals = attributes.indexOf('="', at);
-		const close = attributes.indexOf('"', equals + 2);
-
-		if (!extra.has(attributes.slice(at + 1, equals))) {
-			result += attributes.slice(at, close + 1);
-		}
-
-		at = close + 1;
-	}
-
-	return result;
 }
 
 function pluginAttributes(extra: Map<string, AttributeValue>): string {

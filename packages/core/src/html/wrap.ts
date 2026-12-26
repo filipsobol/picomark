@@ -5,6 +5,9 @@ import { whitespace } from './text.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Hast } from './hast.ts';
 
+// The null node. In lists of nodes for `wrap`, it ends the run of phrasing content.
+export const EDGE = 0;
+
 export function append(tree: Tree, parent: number, children: number[]): void {
 	for (const child of children) {
 		tree.append(parent, child);
@@ -87,6 +90,9 @@ export function hasFlow(tree: Tree, n: number, known?: Map<number, boolean>): bo
 	let found = known?.get(n);
 
 	if (found === undefined) {
+		// Nested media search the same nodes at every level.
+		tree.budget.spend(1);
+
 		const kind = tree.kind(n);
 
 		found = !phrasingKind(kind);
@@ -144,6 +150,10 @@ function addPart(tree: Tree, node: number, queue: number[], result: number[], pa
 		queue.length = 0;
 	}
 
+	if (node === EDGE) {
+		return;
+	}
+
 	if (!parent || !hasChildren(tree.kind(node))) {
 		result.push(node);
 
@@ -181,7 +191,9 @@ function phrasingRun(tree: Tree, queue: number[], result: number[], parent: numb
 function shallowCopy(tree: Tree, n: number): number {
 	const copy = tree.make(tree.kind(n), tree.flags(n), tree.value(n), tree.extra(n), null, tree.start(n), tree.end(n));
 
-	tree.setNumber(copy, tree.number(n));
+	if (tree.starts.has(n)) {
+		tree.starts.set(copy, tree.starts.get(n)!);
+	}
 
 	return copy;
 }

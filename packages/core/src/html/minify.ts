@@ -33,7 +33,7 @@ export function minifyWhitespace(hast: Hast): void {
 	// Recurses over elements, which `Hast` nests at most 512 deep.
 	function visit(n: number, pre: boolean): void {
 		if (hast.kind(n) === TEXT) {
-			const value = pre ? hast.value(n) : collapseWhitespace(hast.value(n), false);
+			const value = pre ? hast.value(n) : collapseWhitespace(hast.value(n));
 			const start = !pre && strip && value.charCodeAt(0) === SPACE ? 1 : 0;
 
 			set(n, value.slice(start));

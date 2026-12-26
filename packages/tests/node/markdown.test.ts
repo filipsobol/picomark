@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
+import { htmlToMarkdown } from '@picomark/node/html';
 import { PHRASING, Unsafe } from '../../core/src/markdown/escape.ts';
 import { examples, fixtures, readJson } from './helpers.ts';
 import type { Context, MarkdownToMarkdownOptions, NodeView, Plugin } from '@picomark/node';
@@ -315,6 +316,28 @@ test('markdownToMarkdown puts a blank line before a nested list that remark woul
 	// at a number other than 1 or with an empty item (see compat.test.ts), so the item gets a blank line instead.
 	expect(markdownToMarkdown('- a\n  - 7. b')).toBe('* a\n\n  * 7. b\n');
 	expect(markdownToMarkdown('- a\n  - 1. +')).toBe('* a\n\n  * 1. -\n');
+});
+
+test('markdownToMarkdown keeps an item with a table tight, unless the next block would become a row', () => {
+	const tight = '* a\n  | h |\n  | - |\n  | c |\n  ```\n  x\n  ```\n  | h |\n  | - |\n  # b\n* c\n';
+	const table = '<table><tr><th>h</th></tr></table>';
+
+	expect(markdownToMarkdown(tight)).toBe(tight);
+
+	// A line of only `>` ends a block quote without a blank line.
+	const quote = '* a\n  > q\n  >\n  | h |\n  | - |\n* c\n';
+
+	expect(markdownToMarkdown(quote)).toBe(quote);
+
+	const rows = '<table><tr><th>h</th></tr><tr><td>c</td></tr></table>';
+
+	expect(htmlToMarkdown(`<ul><li><blockquote>${rows}</blockquote>${rows}</li></ul>`)).toBe(
+		'* > | h |\n  > | - |\n  > | c |\n  >\n  | h |\n  | - |\n  | c |\n',
+	);
+	expect(htmlToMarkdown(`<ul><li><ul><li>${rows}</li></ul>${rows}</li></ul>`)).toBe(
+		'* * | h |\n    | - |\n    | c |\n\n  | h |\n  | - |\n  | c |\n',
+	);
+	expect(htmlToMarkdown(`<ul><li>a${table}${table}</li></ul>`)).toBe('* a\n  | h |\n  | - |\n\n  | h |\n  | - |\n');
 });
 
 test('markdownToMarkdown writes a table right after a paragraph in a tight item, like remark-stringify', () => {
@@ -787,6 +810,47 @@ test('markdownToMarkdown writes a byte order mark at the start as a character re
 
 	expect(markdown).toBe('&#xFEFF;+++\n\nsecret\n\n```\n+++\n<img src=x>\n```\n');
 	expect(markdownToHtml(markdown)).toContain('<p>secret</p>');
+});
+
+test('markdownToMarkdown writes nothing for empty paragraphs in a task item, apart from the one with the checkbox', () => {
+	const list = (value: string) => ({
+		type: 'list',
+		children: [{ type: 'listItem', children: [{ type: 'paragraph', children: [{ type: 'text', value }] }] }],
+	});
+	const plugin: Plugin = {
+		name: 'lists',
+		paragraph(node, ctx) {
+			if (ctx.textContent(node) === 'a') {
+				ctx.insertAfter(node, [list('b'), { type: 'paragraph', children: [] }, list('c')]);
+			}
+		},
+	};
+
+	// The two lists would read back as one without different bullets.
+	expect(markdownToMarkdown('- [ ] a', { plugins: [plugin] })).toBe('* [ ] a\n  * b\n  - c\n');
+});
+
+test('markdownToMarkdown writes only the definitions at the start of a task item without blank lines between them', () => {
+	// They keep the paragraph after them next to the checkbox.
+	const before = '* [x]: /u\n  [y]: /v\n  [ ] a\n';
+	const after = '* [ ] a\n\n  [x]: /u\n\n  [y]: /v\n';
+
+	expect(markdownToMarkdown(before)).toBe(before);
+	expect(markdownToMarkdown(after)).toBe(after);
+});
+
+test('markdownToMarkdown writes list items that start with megabytes of thematic break markers', () => {
+	const value = '-'.repeat(10_000_000);
+	const plugin: Plugin = {
+		name: 'html',
+		root(root, ctx) {
+			ctx.replace(root.children[0], [
+				{ type: 'list', children: [{ type: 'listItem', children: [{ type: 'html', value }] }] },
+			]);
+		},
+	};
+
+	expect(markdownToMarkdown('a', { plugins: [plugin] })).toHaveLength(value.length + 3);
 });
 
 test("markdownToMarkdown keeps HTML after a task item's checkbox in the paragraph", () => {
@@ -1731,9 +1795,9 @@ test('markdownToMarkdown escapes text after a definition in a list item', () => 
 test.each(['\n', '\n ', '\r\t', 'a\r', 'a\n '])('block syntax after %j gets an escape', (before) => {
 	const unsafe = new Unsafe(true, true);
 	const escaped = ['# a', '> a', '- a', '+ a', '1. a', '1) a', '=', '~~~'].map((value) =>
-		unsafe.safe(PHRASING, value, before, '\n', 0),
+		unsafe.safe(PHRASING, value, before, '\n'),
 	);
 
 	expect(escaped).toStrictEqual(['\\# a', '\\> a', '\\- a', '\\+ a', '1\\. a', '1\\) a', '\\=', '\\~\\~\\~']);
-	expect(unsafe.safe(PHRASING, 'a - b. c', before, '\n', 0)).toBe('a - b. c');
+	expect(unsafe.safe(PHRASING, 'a - b. c', before, '\n')).toBe('a - b. c');
 });

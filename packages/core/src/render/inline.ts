@@ -45,7 +45,7 @@ export class InlineRenderer {
 		this.tagFilter = options?.tagFilter ?? false;
 		this.dangerous = options?.allowDangerousHtml === true;
 		this.budget = budget;
-		this.notes = new FootnoteRefs(() => inline.footnotes.keys());
+		this.notes = new FootnoteRefs(inline.footnotes);
 	}
 
 	// Appends `text`, trimmed by `trimInline`, to `before` as HTML, the same as `renderTree` renders its nodes.

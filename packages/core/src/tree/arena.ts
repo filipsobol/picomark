@@ -17,11 +17,10 @@ const NEXT = 5;
 const PREV = 6;
 const START = 7;
 const END = 8;
-const A = 9;
 // Paragraphs, headings and tables of `markdownToHtml`: the block whose content isn't built yet, or 0.
-const PENDING = 10;
-const PASS = 11;
-const STRIDE = 12;
+const PENDING = 9;
+const PASS = 10;
+const STRIDE = 11;
 const INITIAL_NODES = 256;
 // The most nodes whose storage `release` keeps for the next tree, so one huge document isn't retained.
 const SPARE_NODES = 16384;
@@ -57,8 +56,8 @@ export class Tree {
 	// Inserted references and definitions: their `label` as given, as `labels` holds their identifier.
 	insertedLabels: Map<number, string | null> | undefined;
 	hNames: Map<number, string> | undefined;
-	// List starts that don't fit the Int32 field, as doubles.
-	private wideNumbers: Map<number, number> | undefined;
+	// The starts of ordered lists that have one.
+	readonly starts: Map<number, number> = new Map();
 	size = 1;
 	// The current visitor pass; nodes remember the pass that created them.
 	pass = 0;
@@ -119,7 +118,7 @@ export class Tree {
 		data[at + PARENT] = data[at + FIRST] = data[at + LAST] = data[at + NEXT] = data[at + PREV] = 0;
 		data[at + START] = start;
 		data[at + END] = end;
-		data[at + A] = data[at + PENDING] = 0;
+		data[at + PENDING] = 0;
 		data[at + PASS] = this.pass;
 		this.values[n] = value;
 		this.extras[n] = extra;
@@ -159,9 +158,6 @@ export class Tree {
 	end(n: number): number {
 		return this.data[n * STRIDE + END];
 	}
-	number(n: number): number {
-		return this.wideNumbers?.get(n) ?? this.data[n * STRIDE + A];
-	}
 	pending(n: number): Block | 0 {
 		return this.data[n * STRIDE + PENDING] as Block | 0;
 	}
@@ -184,15 +180,6 @@ export class Tree {
 
 	setFlags(n: number, flags: number): void {
 		this.data[n * STRIDE + FLAGS] = flags;
-	}
-	setNumber(n: number, value: number): void {
-		this.data[n * STRIDE + A] = value;
-
-		if (value === this.data[n * STRIDE + A]) {
-			this.wideNumbers?.delete(n);
-		} else {
-			(this.wideNumbers ??= new Map()).set(n, value);
-		}
 	}
 	setPending(n: number, pending: Block | 0): void {
 		this.data[n * STRIDE + PENDING] = pending;
@@ -320,9 +307,7 @@ export function unwrap(tree: Tree, n: number): void {
 		child = following;
 	}
 
-	if (!data[at + FIRST]) {
-		tree.join(parent, prev, next);
-	}
+	tree.join(parent, prev, next);
 
 	data[at + FIRST] = data[at + LAST] = 0;
 	data[at + PASS] = REMOVED;
@@ -392,7 +377,7 @@ export function positionOf(tree: Tree, n: number): Position | undefined {
 	return start < 0 ? undefined : { start: point(tree, start), end: point(tree, tree.end(n)) };
 }
 
-// Whether a list or one of its items is spread, which `LOOSE` holds once plugins are done.
+// Like in remark-rehype, a list is loose when it or one of its items is spread.
 export function looseList(tree: Tree, list: number): boolean {
 	let loose = (tree.flags(list) & SPREAD) !== 0;
 

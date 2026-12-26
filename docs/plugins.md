@@ -2,6 +2,8 @@
 
 This page lists the ready-made plugins for picomark. They work with both `@picomark/node` and `@picomark/browser`. To write your own, see [writing plugins](writing-plugins.md). To find the plugin that covers one you use now, see the [migration guide](migrating.md#plugins).
 
+Plugins must have the same version as your other `@picomark` packages, so update them together.
+
 ## Built-in features
 
 You don't need a plugin for these features, although other libraries often do:

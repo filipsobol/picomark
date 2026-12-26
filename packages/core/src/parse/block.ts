@@ -19,7 +19,6 @@ import {
 	CODE,
 	DIRECTIVE,
 	FENCE,
-	FOOTNOTE,
 	HTML,
 	ITEM,
 	LIST,
@@ -42,19 +41,18 @@ import { tableStart } from '../syntax/table.ts';
 import { taskMarker } from '../syntax/task-list.ts';
 import { thematicBreakStart } from '../syntax/thematic-break.ts';
 import { continueContainers, skipLines, skipQuoteMarker } from './block-continue.ts';
-import { BLANK, BlockData, ROOT_BLOCK } from './block-data.ts';
+import { BlockData, ROOT_BLOCK } from './block-data.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
 import type { SyntaxOptions } from '../lite.ts';
 import type { Reference } from '../syntax/link.ts';
 import type { Block } from './block-data.ts';
 import type { BlockTree } from './block-tree.ts';
 
-// How `openBlocks` goes on after `leafStart` found a block: the line is done, the line belongs to the new HTML block, it
-// continues in the new container, or a setext underline found only definitions in the paragraph above.
+// How `openBlocks` goes on after `leafStart` found a block: the line is done, it continues in the new block, or a setext
+// underline found only definitions in the paragraph above.
 const LINE_DONE = 1;
-const LINE_LEAF = 2;
-const LINE_CONTAINER = 3;
-const LINE_DEFINITIONS = 4;
+const LINE_STARTED = 2;
+const LINE_DEFINITIONS = 3;
 
 function acceptsStarts(kind: number): boolean {
 	return kind === PARAGRAPH || kind === ROOT || kind === TABLE || containerKind(kind);
@@ -81,20 +79,18 @@ export class Blocks {
 	partial = false;
 	first = 0;
 	firstCol = 0;
-	stableBlank = false;
-	// Per line: where the last run of `-`, `*` or `_` that didn't make a thematic break ended.
+	// Where the last run of `-`, `*` or `_` that didn't make a thematic break ended.
 	failedRuleEnd = 0;
-	// Per line: the last list item it opened has no content yet, so a blank rest of the line doesn't mark it as blank.
+	// Per line: the last list item it opened has no content yet, so the blank rest of the line doesn't count as a blank
+	// line.
 	emptyItem = false;
 	readonly quotes: number[] = [];
 	// The positions of the open directives on the stack.
 	readonly directives: number[] = [];
-	// The tip after the last blank line: the only block on the stack that can have `BLANK` set. The root, whose flags
-	// nothing reads, if none has.
-	blankTip: Block = ROOT_BLOCK;
+	// After a blank line, the position on the stack of the innermost quote or directive, which keeps the blank line from
+	// spreading the lists around it, or 1, as the root isn't a list. `Infinity` after any other line.
+	blankDepth: number = Infinity;
 	lineSpace = false;
-	lineStart = 0;
-	lineBlank = false;
 	lineBlocks: Block = ROOT_BLOCK;
 
 	constructor(source: string, options: SyntaxOptions | undefined, tree?: BlockTree) {
@@ -115,24 +111,16 @@ export class Blocks {
 	}
 
 	push(kind: number, start: number): Block {
-		const block = this.data.add(kind, start, this.tip);
+		const parent = this.tip;
+		const block = this.data.add(kind, start, parent);
 
-		this.tree?.open(this.stack.length);
+		if (this.stack.length > this.blankDepth && this.data.prev(block) !== 0) {
+			this.data.spread(parent, this.stack[this.stack.length - 2]);
+		}
+
 		this.stack.push(block);
 
 		return block;
-	}
-
-	clearBlank(): void {
-		if (this.blankTip === ROOT_BLOCK) {
-			return;
-		}
-
-		if (this.data.end(this.blankTip) === 0) {
-			this.data.setFlag(this.blankTip, BLANK, false);
-		}
-
-		this.blankTip = ROOT_BLOCK;
 	}
 
 	close(depth: number): void {
@@ -142,7 +130,7 @@ export class Blocks {
 			const block = this.stack.pop()!;
 
 			data.close(block);
-			this.tree?.close(this, block, this.stack.length);
+			this.tree?.close(this, block);
 
 			switch (data.kind(block)) {
 				case QUOTE:
@@ -156,15 +144,6 @@ export class Blocks {
 					break;
 				case CODE:
 					data.cutText(block, 0, data.count(block));
-					break;
-				case LIST:
-					data.spread(block);
-					// A list can carry a blank through its final item to an outer list.
-					data.carryBlank(block);
-					break;
-				case ITEM:
-				case FOOTNOTE:
-					data.carryBlank(block);
 					break;
 			}
 		}
@@ -186,16 +165,12 @@ export class Blocks {
 			return;
 		}
 
-		// Only definitions: the block stays for `spread`, as in remark, and for the place of its definitions in trees.
+		// Only definitions: the block stays for loose lists, as in remark, and for the place of its definitions in trees.
 		data.setDefinitions(block);
 	}
 
+	// Only after consuming more than the last indentation: `first` stays right until then.
 	scanIndent(): void {
-		// Consuming part of a tab changes the cursor column, not the end of the run.
-		if (this.pos <= this.first) {
-			return;
-		}
-
 		let pos = this.pos;
 		let col = this.col;
 
@@ -224,10 +199,6 @@ export class Blocks {
 	}
 
 	advance(columns: number): void {
-		if (!columns) {
-			return;
-		}
-
 		for (let left = columns; left > 0;) {
 			const code = this.source.charCodeAt(this.pos);
 			const width = code === TAB ? TAB_WIDTH - (this.col % TAB_WIDTH) : 1;
@@ -241,11 +212,13 @@ export class Blocks {
 
 			this.pos++;
 			this.col += width;
+			this.partial = false;
 			left -= width;
 		}
-
-		this.partial = false;
 	}
+
+	/** @deprecated TODO(0.6.0): remove. It does nothing, but `@picomark/plugin-directives` 0.5.0 calls it. */
+	clearBlank(): void {}
 
 	paragraphLine(block: Block): void {
 		this.data.appendParagraphLine(block, this.first, this.end);
@@ -270,26 +243,12 @@ export class Blocks {
 	}
 
 	line(start: number, end: number): void {
-		this.lineStart = start;
 		this.lineBlocks = this.data.size;
 		this.pos = start;
 		this.end = end;
 		this.col = 0;
 		this.partial = false;
-		this.first = -1;
 		this.scanIndent();
-
-		const lineBlank = this.first === end;
-
-		this.lineBlank = lineBlank;
-
-		if (this.stableBlank) {
-			if (lineBlank) {
-				return;
-			}
-
-			this.stableBlank = false;
-		}
 
 		let depth = continueContainers(this);
 
@@ -305,6 +264,12 @@ export class Blocks {
 		if (depth !== 0) {
 			this.addLine(depth);
 		}
+
+		// A blank line in a fence is content, and an empty item starts with one that separates nothing.
+		this.blankDepth =
+			this.first === end && !this.emptyItem && this.tipKind !== FENCE
+				? Math.max(this.quotes.at(-1) ?? 1, this.directives.at(-1) ?? 1)
+				: Infinity;
 	}
 
 	// Returns the new depth, or 0 if the line is done.
@@ -317,7 +282,6 @@ export class Blocks {
 		let afterDefinitions = false;
 
 		this.emptyItem = false;
-		this.failedRuleEnd = this.lineStart;
 
 		while (this.first !== end && acceptsStarts(kind)) {
 			const first = this.first;
@@ -328,7 +292,7 @@ export class Blocks {
 			const parentDepth = interrupt || kind === LIST || kind === TABLE ? depth - 1 : depth;
 
 			if (indent >= TAB_WIDTH) {
-				return this.indentedCodeStart(depth, parentDepth, interrupt);
+				return this.indentedCodeStart(depth, parentDepth);
 			}
 
 			if (code === GREATER_THAN_SIGN) {
@@ -350,10 +314,6 @@ export class Blocks {
 			if (started !== 0) {
 				kind = this.tipKind;
 				depth = this.stack.length;
-
-				if (started === LINE_LEAF) {
-					break;
-				}
 
 				if (started === LINE_DEFINITIONS) {
 					afterDefinitions = true;
@@ -380,8 +340,8 @@ export class Blocks {
 	}
 
 	// Indented code can't interrupt a paragraph, also not one this line would continue lazily.
-	indentedCodeStart(depth: number, parentDepth: number, interrupt: boolean): number {
-		if (interrupt || (depth < this.stack.length && this.tipKind === PARAGRAPH)) {
+	indentedCodeStart(depth: number, parentDepth: number): number {
+		if (this.tipKind === PARAGRAPH) {
 			return depth;
 		}
 
@@ -391,7 +351,6 @@ export class Blocks {
 		const start = this.partial ? this.pos + 1 : this.pos;
 
 		this.advance(TAB_WIDTH);
-		this.scanIndent();
 		this.push(CODE, start);
 
 		return this.stack.length;
@@ -412,12 +371,9 @@ export class Blocks {
 			case TILDE:
 			case DOLLAR_SIGN:
 				return fenceStart(this, parentDepth, first, end, code) ? LINE_DONE : 0;
-			case LESS_THAN_SIGN: {
+			case LESS_THAN_SIGN:
 				// A type 7 start can't interrupt a paragraph, also not one this line would continue lazily (spec, laziness).
-				const lazy = depth < this.stack.length && this.tipKind === PARAGRAPH;
-
-				return htmlBlockStart(this, parentDepth, first, end, interrupt || lazy) ? LINE_LEAF : 0;
-			}
+				return htmlBlockStart(this, parentDepth, first, end, this.tipKind === PARAGRAPH) ? LINE_STARTED : 0;
 			case COLON:
 				return this.syntax?.[DIRECTIVE]?.start(this, parentDepth, unescapeMarkdown) ? LINE_DONE : 0;
 			case EQUALS_SIGN:
@@ -431,7 +387,7 @@ export class Blocks {
 			case LOW_LINE:
 				return thematicBreakStart(this, parentDepth, first, end, code) ? LINE_DONE : 0;
 			case LEFT_SQUARE_BRACKET:
-				return this.gfm && footnoteStart(this, parentDepth, first, end) ? LINE_CONTAINER : 0;
+				return this.gfm && footnoteStart(this, parentDepth, first, end) ? LINE_STARTED : 0;
 			default:
 				return 0;
 		}
@@ -441,22 +397,17 @@ export class Blocks {
 		const end = this.end;
 		const blank = this.first === end;
 
-		if (!blank && depth < this.stack.length && this.tipKind === PARAGRAPH) {
+		if (!blank && this.tipKind === PARAGRAPH) {
 			this.paragraphLine(this.tip);
 
 			return;
 		}
 
 		this.close(depth);
-		this.clearBlank();
 
 		const data = this.data;
 		const block = this.tip;
 		const kind = data.kind(block);
-
-		if (blank) {
-			this.markBlank(block, kind);
-		}
 
 		switch (kind) {
 			case CODE:
@@ -479,9 +430,6 @@ export class Blocks {
 				}
 
 				break;
-			case PARAGRAPH:
-				this.paragraphLine(block);
-				break;
 			case TABLE:
 				this.tree?.tableLine(this, block);
 				data.appendLine(block, this.first, end);
@@ -491,25 +439,6 @@ export class Blocks {
 					this.paragraphLine(this.push(PARAGRAPH, this.first));
 				}
 		}
-	}
-
-	markBlank(block: Block, kind: number): void {
-		const data = this.data;
-		const last = data.last(block);
-
-		if (last !== 0) {
-			data.setFlag(last, BLANK);
-		}
-
-		if (kind !== QUOTE && kind !== FENCE && kind !== DIRECTIVE && !this.emptyItem) {
-			data.setFlag(block, BLANK);
-			this.blankTip = block;
-		}
-
-		// A whitespace-only line removes unmatched quotes. The surviving lists and footnotes need no further blank-line
-		// bookkeeping unless their last item is empty.
-		this.stableBlank =
-			this.lineBlank && (kind === ROOT || kind === LIST || kind === FOOTNOTE || (kind === ITEM && last !== 0));
 	}
 
 	parse(from: number): void {

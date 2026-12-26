@@ -6,7 +6,7 @@ import type { Block } from '../parse/block-data.ts';
 import type { Blocks } from '../parse/block.ts';
 import type { Reference } from './link.ts';
 
-type DefinitionFields = {
+export type DefinitionFields = {
 	label: string;
 	key: string;
 	url: string;
@@ -40,7 +40,7 @@ function definition(text: string, start: number, refs: Map<string, Reference>): 
 	}
 
 	const lineEnd = skipSpace(text, dest);
-	const destEndsLine = lineEnd === text.length || text.charCodeAt(lineEnd) === LINE_FEED;
+	const destEndsLine = text.charCodeAt(lineEnd) === LINE_FEED;
 	let end = lineEnd;
 	let title: string | null = null;
 	const titleStart = skipLineSpace(text, dest);
@@ -51,7 +51,7 @@ function definition(text: string, start: number, refs: Map<string, Reference>): 
 		if (close !== -1) {
 			const titleLineEnd = skipSpace(text, close);
 
-			if (titleLineEnd === text.length || text.charCodeAt(titleLineEnd) === LINE_FEED) {
+			if (text.charCodeAt(titleLineEnd) === LINE_FEED) {
 				title = unescapeMarkdown(text.slice(titleStart + 1, close - 1));
 				end = titleLineEnd;
 			}
@@ -88,7 +88,7 @@ export function stripDefinitions(blocks: Blocks, block: Block): void {
 		}
 
 		blocks.tree?.define(blocks, { block, start, ...found });
-		start = Math.min(found.end + 1, text.length);
+		start = found.end + 1;
 	}
 
 	if (!start) {

@@ -47,6 +47,7 @@ Other HTML gives you cleaner Markdown:
 | A list inside a list item | Blank lines between the items | No blank lines |
 | `one<br>two` in a table cell | `one two` | `one<br>two` |
 | `<a href="/x" aria-label="GitHub"><svg></svg></a>` | `[](/x)` | `[GitHub](/x)` |
+| `<p>a <menuitem>b</menuitem></p>`, and other obsolete elements whose text browsers show | `a` | `a b` |
 | Task lists from rich-text editors | `* \[x]`, with the text below it | `* [x] Done` |
 
 You can't add handlers for HTML elements, as you can in `rehype-remark`. Change the result with a [plugin](writing-plugins.md), or the HTML before you convert it.

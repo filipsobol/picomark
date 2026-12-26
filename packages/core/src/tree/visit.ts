@@ -2,21 +2,16 @@ import { attributeName } from '../common/attributes.ts';
 import { describe } from '../common/describe.ts';
 import { normalizeLabel } from '../syntax/link.ts';
 import {
-	LIST,
-	ITEM,
 	ROW,
 	CELL,
 	HTML,
 	DEFINITION,
-	IMAGE,
 	IMAGE_REF,
 	LINK_REF,
 	phrasingKind,
 	containerKind,
 	definitionKind,
 	hasChildren,
-	LOOSE,
-	looseList,
 	positionOf,
 } from './arena.ts';
 import { fromMdast, setAttribute } from './mdast-insert.ts';
@@ -128,10 +123,10 @@ class View {
 			return known;
 		}
 
-		const kind = tree.kind(n);
 		const children: NodeView[] = [];
 
-		if (kind === IMAGE || kind === IMAGE_REF) {
+		// Image descriptions are the `alt` field.
+		if (!hasChildren(tree.kind(n))) {
 			return Object.freeze(children);
 		}
 
@@ -186,7 +181,6 @@ class View {
 				get(this: View) {
 					return this.field(name);
 				},
-				configurable: true,
 			});
 		}
 	}
@@ -235,8 +229,6 @@ class Walk {
 	readonly #handlers: ({ plugin: Plugin; visit: Visitor }[] | undefined)[] = [];
 	// Roots of subtrees inserted during the current pass, visited in the next.
 	#inserted: number[] = [];
-	// Lists whose items or their children plugins changed, whose looseness is worked out again at the end.
-	readonly #editedLists = new Set<number>();
 	#plugin = '';
 	#inserter = '';
 	#done = false;
@@ -266,9 +258,8 @@ class Walk {
 			textContent: (node) => textContent(this.tree, this.expand(this.check(node))),
 			replace: (node, content) => {
 				const n = this.#target(node, 'replace');
-				const tree = this.tree;
 
-				this.#place(tree.parent(n), tree.prev(n), n, content);
+				this.#place(this.tree.parent(n), n, content);
 				this.#unlink(n);
 			},
 			remove: (node) => {
@@ -276,25 +267,21 @@ class Walk {
 			},
 			insertBefore: (node, content) => {
 				const n = this.#target(node, 'insert before');
-				const tree = this.tree;
 
-				this.#place(tree.parent(n), tree.prev(n), n, content);
+				this.#place(this.tree.parent(n), n, content);
 			},
 			insertAfter: (node, content) => {
 				const n = this.#target(node, 'insert after');
-				const tree = this.tree;
 
-				this.#place(tree.parent(n), n, tree.next(n), content);
+				this.#place(this.tree.parent(n), this.tree.next(n), content);
 			},
 			prepend: (node, content) => {
 				const n = this.#container(node);
 
-				this.#place(n, 0, this.tree.first(n), content);
+				this.#place(n, this.tree.first(n), content);
 			},
 			append: (node, content) => {
-				const n = this.#container(node);
-
-				this.#place(n, this.tree.last(n), 0, content);
+				this.#place(this.#container(node), 0, content);
 			},
 			set: (node, field, value) => {
 				const n = this.check(node);
@@ -356,10 +343,6 @@ class Walk {
 
 			this.#hooks(plugins, 'after');
 
-			for (const list of this.#editedLists) {
-				this.#relist(list);
-			}
-
 			// What plugins add to the tree counts as input, so the budget grows by it.
 			const added = Math.max(0, this.#added);
 
@@ -399,12 +382,8 @@ class Walk {
 				);
 			}
 
-			const handler = { plugin, visit: visit as Visitor };
-			const kind = i - HOOKS;
-
-			// An array literal, as pushing to an empty array makes room for 17.
-			if (kind >= 0 && !this.#handlers[kind]?.push(handler)) {
-				this.#handlers[kind] = [handler];
+			if (i >= HOOKS) {
+				(this.#handlers[i - HOOKS] ??= []).push({ plugin, visit: visit as Visitor });
 			}
 		}
 	}
@@ -481,8 +460,7 @@ class Walk {
 				this.#call(list[i].plugin, list[i].visit, n);
 			}
 
-			// Image descriptions are the `alt` field.
-			enter = tree.born(n) !== pass && !tree.removed(n) && kind !== IMAGE && kind !== IMAGE_REF;
+			enter = tree.born(n) !== pass && !tree.removed(n) && hasChildren(kind);
 		}
 	}
 
@@ -556,7 +534,7 @@ class Walk {
 
 		const found: number[] = [];
 		// Also the root's.
-		const next = (n: number) => tree.following(n, root, tree.kind(n) !== IMAGE && tree.kind(n) !== IMAGE_REF);
+		const next = (n: number) => tree.following(n, root, hasChildren(tree.kind(n)));
 
 		for (let n = next(root); n; n = next(n)) {
 			this.read(1);
@@ -627,43 +605,18 @@ class Walk {
 		});
 	}
 
-	#place(parent: number, prev: number, next: number, content: Content | readonly Content[]): void {
+	// `next` is the sibling to insert before, or 0 to insert last.
+	#place(parent: number, next: number, content: Content | readonly Content[]): void {
 		const tree = this.tree;
-		const roots = this.#build(content, tree.kind(parent));
 
-		let before = prev;
-
-		for (const root of roots) {
-			tree.link(parent, before, next, root);
+		for (const root of this.#build(content, tree.kind(parent))) {
+			tree.link(parent, next ? tree.prev(next) : tree.last(parent), next, root);
 			this.#added += weight(this.#document, root);
-			before = root;
 			this.#inserted.push(root);
-		}
-
-		if (roots.length) {
 			this.#inserter = this.#plugin;
 		}
 
-		this.#edited(parent);
-	}
-
-	#edited(parent: number): void {
 		this.children?.delete(parent);
-
-		const tree = this.tree;
-		const list = tree.kind(parent) === ITEM ? tree.parent(parent) : parent;
-
-		if (tree.kind(list) === LIST) {
-			this.#editedLists.add(list);
-		}
-	}
-
-	// Like remark-rehype, an edited list is loose when it or one of its items is spread.
-	#relist(list: number): void {
-		const tree = this.tree;
-		const flags = tree.flags(list);
-
-		tree.setFlags(list, looseList(tree, list) ? flags | LOOSE : flags & ~LOOSE);
 	}
 
 	#unlink(n: number): void {
@@ -676,7 +629,7 @@ class Walk {
 		}
 
 		this.#added -= weight(this.#document, n);
-		this.#edited(tree.parent(n));
+		this.children?.delete(tree.parent(n));
 		tree.unlink(n);
 	}
 }

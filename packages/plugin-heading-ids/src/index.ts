@@ -153,16 +153,12 @@ export function headingText(heading: NodeView): string {
 				break;
 			default:
 				// The HTML of a badge or an icon from a plugin stays out, as `raw` nodes have no children.
-				pushReversed(stack, node.children);
+				// Not push(...children), which runs out of call stack for many children.
+				for (const child of node.children.toReversed()) {
+					stack.push(child);
+				}
 		}
 	}
 
 	return text;
-}
-
-// A loop rather than `push(...children)`, which runs out of call stack for many children.
-function pushReversed(stack: NodeView[], children: readonly NodeView[]): void {
-	for (let i = children.length - 1; i >= 0; i--) {
-		stack.push(children[i]);
-	}
 }

@@ -12,7 +12,6 @@ import {
 	INLINE_MATH,
 	MATH,
 	DIRECTIVE,
-	PARAGRAPH,
 	LABEL,
 	HTML,
 	TABLE,
@@ -28,7 +27,6 @@ import {
 	YAML,
 	TOML,
 	ORDERED,
-	NO_START,
 	SPREAD,
 	UNCHECKED,
 	CHECKED,
@@ -140,14 +138,11 @@ export function fields(tree: Tree, n: number, node: MdastNode): void {
 		case HEADING:
 			node.depth = flags;
 			break;
-		case LIST: {
-			const ordered = (flags & ORDERED) !== 0;
-
-			node.ordered = ordered;
-			node.start = ordered && tree.number(n) !== NO_START ? tree.number(n) : null;
+		case LIST:
+			node.ordered = (flags & ORDERED) !== 0;
+			node.start = tree.starts.get(n) ?? null;
 			node.spread = (flags & SPREAD) !== 0;
 			break;
-		}
 		case ITEM:
 			node.spread = (flags & SPREAD) !== 0;
 			node.checked = flags & (CHECKED | UNCHECKED) ? (flags & CHECKED) !== 0 : null;
@@ -206,7 +201,7 @@ export function fields(tree: Tree, n: number, node: MdastNode): void {
 export function nodeData(tree: Tree, n: number): MdastNode['data'] {
 	const hName = tree.hNames?.get(n);
 	const attributes = tree.attributes?.get(n);
-	const label = tree.kind(n) === PARAGRAPH && tree.flags(n) === LABEL;
+	const label = tree.flags(n) === LABEL;
 
 	if (hName === undefined && !attributes && !label) {
 		return undefined;

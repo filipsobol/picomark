@@ -1,8 +1,8 @@
 import { CIRCUMFLEX_ACCENT, COLON } from '../common/chars.ts';
 import { FOOTNOTE, FOOTNOTE_REF, definitionKind } from '../common/kinds.ts';
 import { RUN } from '../parse/inline-scan.ts';
-import { MAX_LABEL, foldCase, urlHtml } from './link.ts';
-import { matchEnd } from './shared.ts';
+import { MAX_LABEL, foldCase, normalizeUri } from './link.ts';
+import { escapeHtml, matchEnd } from './shared.ts';
 import type { Budget } from '../common/budget.ts';
 import type { Blocks } from '../parse/block.ts';
 import type { Inline } from '../parse/inline.ts';
@@ -10,7 +10,7 @@ import type { HtmlRenderer } from '../render/tree.ts';
 
 // Footnote labels fold like reference labels, so ids and matches equal remark's except for dotless `ı`.
 export function footnoteKey(label: string): string {
-	return foldCase(label.replaceAll('\0', '\uFFFD'));
+	return foldCase(label);
 }
 
 // A label: GFM allows no whitespace in it, and brackets only after a backslash.
@@ -121,87 +121,80 @@ export class FootnoteIds {
 	readonly ids: string[] = [];
 	readonly references: number[][] = [];
 	private readonly numbers = new Map<string, number>();
-	private taken: Set<string> | undefined;
-	private readonly keys: () => Iterable<string>;
-	private readonly url: (value: string) => string;
-	private readonly notes = new Set<string>();
-	private readonly referenceIds = new Set<string>();
+	// The ids of all footnotes, and those with a number that are given out.
+	private readonly taken: Set<string>;
+	// The next number to try for each id that a footnote has. Searches resume there, so many labels with one id take
+	// linear time.
 	private readonly next = new Map<string, number>();
 
-	constructor(keys: () => Iterable<string>, url: (value: string) => string) {
-		this.keys = keys;
-		this.url = url;
+	// `defined` has the key of every footnote.
+	constructor(defined: ReadonlyMap<string, unknown>) {
+		this.taken = new Set(Array.from(defined.keys(), footnoteId));
 	}
 
 	add(key: string): { number: number; id: string; count: number } {
-		this.taken ??= new Set([...this.keys()].map((defined) => this.url(defined.toLowerCase())));
-
 		let number = this.numbers.get(key);
+		let count = 1;
 
 		if (number === undefined) {
+			const id = footnoteId(key);
+
 			number = this.order.push(key);
 			this.numbers.set(key, number);
-			this.ids.push(this.note(this.url(key.toLowerCase())));
-			this.references.push([]);
+
+			if (this.next.has(id)) {
+				this.ids.push(id + '-' + this.suffix(id));
+			} else {
+				this.ids.push(id);
+				this.next.set(id, 2);
+			}
+
+			this.references.push([1]);
+		} else {
+			count = this.suffix(this.ids[number - 1]);
+			this.references[number - 1].push(count);
 		}
 
-		const id = this.ids[number - 1];
-		const numbers = this.references[number - 1];
-		const count = this.reference(id, numbers[numbers.length - 1] ?? 0);
-
-		numbers.push(count);
-
-		return { number, id, count };
+		return { number, id: this.ids[number - 1], count };
 	}
 
-	private note(id: string): string {
-		// Searches resume where the last one for `id` ended, so many labels with one id take linear time.
-		let number = this.next.get(id) ?? 1;
-		let unique = number === 1 ? id : id + '-' + number;
+	private suffix(id: string): number {
+		let number = this.next.get(id) ?? 2;
 
-		while (this.notes.has(unique) || this.referenceIds.has(unique) || (unique !== id && this.taken!.has(unique))) {
-			unique = id + '-' + ++number;
-		}
-
-		this.next.set(id, number + 1);
-		this.notes.add(unique);
-
-		return unique;
-	}
-
-	// The number of the next reference to the footnote `id`, after the one numbered `last`: 1 (no suffix), 2, 3…
-	private reference(id: string, last: number): number {
-		let number = last + 1;
-
-		while (number > 1 && (this.taken!.has(id + '-' + number) || this.referenceIds.has(id + '-' + number))) {
+		while (this.taken.has(id + '-' + number)) {
 			number++;
 		}
 
-		this.referenceIds.add(number > 1 ? id + '-' + number : id);
+		this.taken.add(id + '-' + number);
+		this.next.set(id, number + 1);
 
 		return number;
 	}
+}
+
+function footnoteId(key: string): string {
+	return normalizeUri(key.toLowerCase());
 }
 
 const FOOTNOTES_START =
 	'<section data-footnotes class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes</h2>\n<ol>\n';
 
 export class FootnoteRefs {
-	private readonly keys: () => Iterable<string>;
+	private readonly defined: ReadonlyMap<string, unknown>;
 	private notes: FootnoteIds | undefined;
 
-	constructor(keys: () => Iterable<string>) {
-		this.keys = keys;
+	constructor(defined: ReadonlyMap<string, unknown>) {
+		this.defined = defined;
 	}
 
 	link(key: string): string {
-		this.notes ??= new FootnoteIds(this.keys, urlHtml);
+		this.notes ??= new FootnoteIds(this.defined);
 
 		const { number, id, count } = this.notes.add(key);
-
+		const safeId = escapeHtml(id);
 		const suffix = count > 1 ? '-' + count : '';
 
-		return `<a href="#user-content-fn-${id}" id="user-content-fnref-${id}${suffix}" data-footnote-ref aria-describedby="footnote-label">${number}</a>`;
+		return `<a href="#user-content-fn-${safeId}" id="user-content-fnref-${safeId}${suffix}" data-footnote-ref aria-describedby="footnote-label">${number}</a>`;
 	}
 
 	// Matches the footnote section of remark-gfm with remark-rehype and rehype-stringify, or is empty without references.
@@ -226,7 +219,7 @@ export class FootnoteRefs {
 		let html = FOOTNOTES_START;
 
 		for (let i = 0; i < order.length; i++) {
-			html += footnoteItem(ids[i], i, references[i], contents[i], inParagraph(order[i]));
+			html += footnoteItem(escapeHtml(ids[i]), i, references[i], contents[i], inParagraph(order[i]));
 		}
 
 		return html + '</ol>\n</section>\n';

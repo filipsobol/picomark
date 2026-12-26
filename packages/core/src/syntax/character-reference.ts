@@ -11,9 +11,8 @@ const REFERENCE = /&(?:#x([\da-f]{1,6})|#(\d{1,7})|[\da-z]{1,31});/iy;
 // Like micromark, C0 and C1 controls other than whitespace, DEL, surrogates and noncharacters become U+FFFD.
 // oxlint-disable-next-line no-control-regex -- see above.
 const DISALLOWED = /[\0-\x08\x0b\x0e-\x1f\x7f-\x9f\p{Surrogate}\p{Noncharacter_Code_Point}]/u;
-const ESCAPE = /\0|\\([!-/:-@[-`{-~])|&[#\da-z]{1,31};/gi;
-// oxlint-disable-next-line no-control-regex -- see above.
-const MAYBE_ESCAPE = /[\0&\\]/;
+const ESCAPE = /\\([!-/:-@[-`{-~])|&[#\da-z]{1,31};/gi;
+const MAYBE_ESCAPE = /[&\\]/;
 
 // Set by each public function from the decoder of the package that calls it (@picomark/node or @picomark/browser). A
 // plugin that calls the other package changes it without restoring it, which is harmless only because both decoders
@@ -54,7 +53,8 @@ export function unescapeMarkdown(text: string): string {
 		return text;
 	}
 
-	return text.replace(ESCAPE, (match: string, escaped: string | undefined, at: number) =>
-		match === '\0' ? '\uFFFD' : (escaped ?? entity(text, at)?.value ?? match),
+	return text.replace(
+		ESCAPE,
+		(match: string, escaped: string | undefined, at: number) => escaped ?? entity(text, at)?.value ?? match,
 	);
 }

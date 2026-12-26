@@ -51,7 +51,7 @@ For how the code works and where to make a change, see [Architecture](architectu
 
 If a package imports only types from another package, still list that package in `dependencies`, not in `devDependencies`. The published `.d.ts` files import it, so users need it installed too.
 
-Plugins depend on `@picomark/core` with `workspace:^`, so that they can share one copy of it with `@picomark/node` or `@picomark/browser`.
+Packages depend on each other with `workspace:*`, which publishes the exact version. Internal code can change in any release, so all packages must have the same version, and then they also share one copy of `@picomark/core`. Dependencies from outside this repository can use `^`.
 
 Package READMEs use absolute URLs, as npm can't show relative links or images.
 

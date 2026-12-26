@@ -1,53 +1,31 @@
 import { FENCE, HTML } from '../common/kinds.ts';
 import { HTML_BLOCK_TAG } from '../syntax/raw-html.ts';
 import { skipSpace, sourceOffset } from '../syntax/shared.ts';
+import type { DefinitionFields } from '../syntax/definition.ts';
 import type { Anchors } from '../syntax/shared.ts';
 import type { Block } from './block-data.ts';
 import type { Blocks } from './block.ts';
 
-export type Definition = {
-	block: Block;
-	label: string;
-	key: string;
-	url: string;
-	title: string | null;
-	start: number;
-	end: number;
-};
+export type Definition = DefinitionFields & { block: Block; start: number };
 
 // What only trees need from the block parser: source positions and definitions. `/lite` parses without it, so its bundles
 // leave it out: the parser and the syntax modules may import only its type.
 export class BlockTree {
 	readonly definitions: Definition[] = [];
-	// By stack position, the end of the last line that `stamp` extended the block there to.
-	private readonly stamps: number[] = [0];
 
-	open(depth: number): void {
-		this.stamps[depth] = 0;
-	}
-
-	// `depth` is where `block` was on the stack.
-	close(blocks: Blocks, block: Block, depth: number): void {
-		// A line that extended a block also extended its parent.
-		const stamped = this.stamps[depth];
-
-		if (blocks.data.stop(block) < stamped) {
-			blocks.data.setStop(block, stamped);
-		}
-
-		if (this.stamps[depth - 1] < stamped) {
-			this.stamps[depth - 1] = stamped;
-		}
+	// A line that extended a block also extended its parent.
+	close({ data, tip }: Blocks, block: Block): void {
+		data.setStop(tip, Math.max(data.stop(tip), data.stop(block)));
 	}
 
 	paragraphLine(blocks: Blocks, block: Block): void {
 		const data = blocks.data;
 		const anchor = data.base(block) + data.count(block);
-		const { anchors } = data.anchors(block);
+		const anchors = data.anchors(block);
 
-		if (anchors === null) {
+		if (anchors.length === 0) {
 			// Array literals for the first line: an empty array would grow to 17 slots for these two.
-			data.setAnchors(block, { anchors: [anchor, blocks.first] });
+			data.setAnchors(block, [anchor, blocks.first]);
 
 			return;
 		}
@@ -56,19 +34,12 @@ export class BlockTree {
 	}
 
 	tableLine({ data, first }: Blocks, table: Block): void {
-		data.anchors(table).anchors!.push(data.base(table) + data.textLength(table), first);
+		data.anchors(table).push(data.base(table) + data.textLength(table), first);
 	}
 
 	// The last line of the open `paragraph`, from `header` in its inline text, becomes the header of a table.
 	splitTable(blocks: Blocks, paragraph: Block, anchors: Anchors, header: number): void {
-		const top = blocks.stack.length - 1;
-
-		// The stamp goes to the parent, so that the paragraph's `stop` can move back.
-		if (this.stamps[top - 1] < this.stamps[top]) {
-			this.stamps[top - 1] = this.stamps[top];
-		}
-
-		this.stamps[top] = 0;
+		// No need to extend the parent first: this line extends the table, which does it.
 		blocks.data.setStop(paragraph, sourceOffset(anchors, header - 1));
 	}
 
@@ -102,7 +73,7 @@ export class BlockTree {
 		const depth = content ? blocks.stack.length - 1 : blocks.quotes.at(-1);
 
 		if (depth !== undefined) {
-			this.stamps[depth] = end;
+			blocks.data.setStop(blocks.stack[depth], end);
 		}
 	}
 

@@ -27,6 +27,7 @@ import {
 	INLINE_MATH,
 	MATH,
 	DIRECTIVE,
+	DEFINITION,
 	LABEL,
 	IMAGE,
 	IMAGE_REF,
@@ -117,15 +118,30 @@ function dropEmpty(tree: Tree, contexts: number[], gfm: boolean): void {
 		}
 
 		const parent = tree.parent(n);
-		// A task item keeps its paragraph for the checkbox, which only GFM writes.
-		const task = gfm && tree.flags(parent) & (CHECKED | UNCHECKED) && tree.kind(parent) === ITEM;
 		// Empty brackets also make a label, which only the first child can be.
 		const label = tree.flags(n) === LABEL && tree.kind(parent) === DIRECTIVE && tree.first(parent) === n;
 
-		if (attentionKind(kind) || (kind === PARAGRAPH && !task && !label)) {
+		if (attentionKind(kind) || (kind === PARAGRAPH && !label && !(gfm && taskParagraph(tree, n)))) {
 			tree.unlink(n);
 		}
 	}
+}
+
+// Whether paragraph `n` gets the checkbox of a task item: only definitions come before it.
+export function taskParagraph(tree: Tree, n: number): boolean {
+	const item = tree.parent(n);
+
+	if (tree.kind(item) !== ITEM || !(tree.flags(item) & (CHECKED | UNCHECKED))) {
+		return false;
+	}
+
+	let prev = tree.prev(n);
+
+	while (tree.kind(prev) === DEFINITION) {
+		prev = tree.prev(prev);
+	}
+
+	return !prev;
 }
 
 // Unlike remark-stringify, hard breaks and white space at the start or end of a span go before or after it, as in
@@ -276,7 +292,7 @@ function wrapRuns(tree: Tree, parent: number, test: (child: number, run: boolean
 // Unlike remark-stringify, HTML in phrasing that reads back as an autolink is left out, as `<!--@b.co>` would, which
 // turns the rest of the comment into live markup. In a table cell, `\|` reads back as `|`, so `<!--\|@b.co>` would too.
 function readsAsAutolink(value: string): boolean {
-	return value.startsWith('<') && autolink(spaces(value).replaceAll('\\|', '|'), 0) !== 0;
+	return value.startsWith('<') && autolink(spaces(value).replaceAll('\\|', '|'), 0) !== -1;
 }
 
 // Kept where phrasing goes: `handle` writes them as they are, or as inline code and math.
@@ -318,7 +334,8 @@ function flatten(tree: Tree, n: number): void {
 		}
 
 		if (!inside) {
-			addSeparators(tree, n, child, breaks, separators);
+			tree.link(n, tree.prev(child), child, separator(tree, breaks, separators));
+			tree.link(n, child, next, separator(tree, breaks, separators));
 		}
 
 		const resume = tree.first(child) || next;
@@ -335,19 +352,6 @@ function flatten(tree: Tree, n: number): void {
 		if (!prev || !next || separated(tree, prev, breaks, false) || separated(tree, next, breaks, true)) {
 			tree.unlink(node);
 		}
-	}
-}
-
-function addSeparators(tree: Tree, parent: number, n: number, breaks: boolean, separators: number[]): void {
-	const prev = tree.prev(n);
-	const next = tree.next(n);
-
-	if (prev && !separated(tree, prev, breaks, false)) {
-		tree.link(parent, prev, n, separator(tree, breaks, separators));
-	}
-
-	if (next && !separated(tree, next, breaks, true)) {
-		tree.link(parent, n, next, separator(tree, breaks, separators));
 	}
 }
 
@@ -372,10 +376,6 @@ function separated(tree: Tree, n: number, breaks: boolean, atStart: boolean): bo
 // so that's at most four spans and links.
 function nested(tree: Tree, n: number, kind: number): boolean {
 	const link = kind === LINK || kind === LINK_REF;
-
-	if (!link && !attentionKind(kind)) {
-		return false;
-	}
 
 	for (let outer = n; phrasingKind(tree.kind(outer)); outer = tree.parent(outer)) {
 		const outerKind = tree.kind(outer);

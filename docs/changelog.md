@@ -6,9 +6,26 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 ## Unreleased
 
-- The new [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-cjk#readme) makes bold, italic and strikethrough work next to punctuation in Chinese, Japanese and Korean text, as in `**この文は重要です。**次`.
+### New `@picomark/plugin-cjk` package
+
+The new [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-cjk#readme) makes bold, italic and strikethrough work next to punctuation in Chinese, Japanese and Korean text, as in `**この文は重要です。**次`.
+
+### Performance
+
 - `markdownToHtml` without document plugins is about 5% faster in long-running processes, such as servers.
 - `@picomark/plugin-toc` is faster for documents without a `<!-- toc -->` comment, unless you set `heading` or `onEntries`.
+
+### Fixes
+
+- `markdownToMarkdown` and `htmlToMarkdown` no longer add blank lines around a table in a list item where Markdown doesn't need them, such as before a code block. They made the list loose.
+- `markdownToMarkdown` no longer merges two lists that a plugin adds to a task item with an empty paragraph between them.
+- `htmlToMarkdown` and `htmlToMdast` keep the text in some obsolete elements, such as `<menuitem>`, as browsers show it.
+- Plugins now get `�` instead of NUL characters in `ctx.source`, as the CommonMark spec requires. The HTML already had `�`.
+
+### Other changes
+
+- `@picomark` packages now depend on the exact version of each other, so update all of them together.
+- `markdownToMarkdown` and `htmlToMarkdown` stop aligning tables a little earlier, as their size limit now counts the whole table instead of only the added padding. This only affects documents with more than 1 million characters of aligned tables.
 
 ## 0.5.0
 

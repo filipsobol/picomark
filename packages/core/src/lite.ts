@@ -6,7 +6,7 @@ import { Inline } from './parse/inline.ts';
 import { renderBlocks, renderFootnotes } from './render/blocks.ts';
 import { InlineRenderer } from './render/inline.ts';
 import { setEntityDecoder } from './syntax/character-reference.ts';
-import { withoutBom } from './syntax/shared.ts';
+import { cleanSource } from './syntax/shared.ts';
 import type { Syntax } from './common/syntax.ts';
 import type { EntityDecoder } from './syntax/character-reference.ts';
 
@@ -56,7 +56,7 @@ export function markdownToHtml(markdown: string, options: LiteOptions | undefine
 	setEntityDecoder(decode);
 
 	// Without carriage returns, the parser takes its fast paths.
-	const source = withoutBom(markdown.includes('\r') ? markdown.replaceAll(/\r\n?/g, '\n') : markdown);
+	const source = cleanSource(markdown.includes('\r') ? markdown.replaceAll(/\r\n?/g, '\n') : markdown);
 	const budget = new Budget(markdown.length);
 	const blocks = new Blocks(source, options);
 

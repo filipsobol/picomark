@@ -99,7 +99,7 @@ To prevent amplification attacks (where small inputs produce a huge output, simi
 
 - **Trees and parsed HTML elements** (`markdownToMdast`, `markdownToHast`, `htmlToMdast` and `htmlToMarkdown`): at most **1 million + 20 × input length** characters, counting 10 characters per node plus its strings.
 - **String outputs** (`markdownToHtml`, `markdownToMarkdown`, `htmlToMarkdown`): at most **1 million + 128 × input length** characters and never more than **500 million**, which is just below the longest string that Node.js and Chrome allow. picomark measures the output while writing it, so it stops early. Content added by plugins allows 8 instead of 128 times its size.
-- **Table alignment padding** in `markdownToMarkdown` / `htmlToMarkdown`: its own allowance of **1 million + 20 × input length** characters. A table that exceeds it falls back to unaligned output (as with `tablePipeAlign: false`) instead of throwing.
+- **Aligned tables** in `markdownToMarkdown` / `htmlToMarkdown`: their own allowance of **1 million + 20 × input length** characters, counting the full width of every column in each row. A table that exceeds it falls back to unaligned output (as with `tablePipeAlign: false`) instead of throwing.
 - **HTML nesting depth**: elements nested more than **512 levels deep** (counting `html` and `body`) throw a `RangeError`.
 - **Plugin reads and inserts:** plugins that read far more of the document than its size (through `textContent`, `toJSON()`, copied nodes, long `children` or attributes in `data` that changed since the last read, or `ctx.definition` after each of many added or removed definitions) throw a `RangeError`. Plugins that keep inserting nodes pass after pass throw a plain `Error`.
 

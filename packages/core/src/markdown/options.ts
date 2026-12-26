@@ -49,8 +49,7 @@ export type MarkdownStyle = {
 	stringLength?: (value: string) => number;
 };
 
-// Unset `tableCellPadding` differs from `true`: cells are then escaped as if between pipes.
-export type Settings = Required<Omit<MarkdownStyle, 'tableCellPadding'>> & Pick<MarkdownStyle, 'tableCellPadding'>;
+export type Settings = Required<MarkdownStyle>;
 
 // Validates the options like remark-stringify, where a falsy value means the default.
 export function markdownSettings(style: MarkdownStyle): Settings {
@@ -77,7 +76,7 @@ export function markdownSettings(style: MarkdownStyle): Settings {
 		strong: check('strong', style.strong || '*', ['*', '_']),
 		tightDefinitions: Boolean(style.tightDefinitions),
 		firstLineBlank: Boolean(style.firstLineBlank),
-		tableCellPadding: style.tableCellPadding,
+		tableCellPadding: style.tableCellPadding !== false,
 		tablePipeAlign: style.tablePipeAlign !== false,
 		stringLength: style.stringLength || ((value) => value.length),
 	};

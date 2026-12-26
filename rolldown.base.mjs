@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { defineConfig } from 'rolldown';
 import { isolatedDeclarationPlugin } from 'rolldown/experimental';
 
-// The build of the package in `dir`: `input` maps entry names to source files, and the package's own `dependencies`
-// stay external.
-export function packageConfig(dir, input) {
+// The build of the package in `dir`: its `exports` are the entries, and its `dependencies` stay external.
+export function packageConfig(dir) {
 	const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+	const input = Object.fromEntries(
+		Object.values(pkg.exports).map((entry) => [basename(entry.import, '.js'), entry['@picomark/source']]),
+	);
 	const dependencies = Object.keys(pkg.dependencies ?? {});
 
 	return defineConfig({
@@ -25,3 +27,5 @@ export function packageConfig(dir, input) {
 		},
 	});
 }
+
+export default () => packageConfig(process.cwd());

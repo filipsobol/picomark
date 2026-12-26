@@ -1,5 +1,5 @@
 import { ASTERISK, DIGIT_ZERO, FULL_STOP, HYPHEN_MINUS, PLUS_SIGN, RIGHT_PARENTHESIS } from '../common/chars.ts';
-import { ITEM, LIST, NO_START } from '../common/kinds.ts';
+import { ITEM, LIST } from '../common/kinds.ts';
 import { MAX_ORDERED_DIGITS, TAB_WIDTH, digit, isSpace, skipSpace } from './shared.ts';
 import type { Blocks } from '../parse/block.ts';
 
@@ -7,9 +7,9 @@ export function isOrdered(marker: number): boolean {
 	return marker === FULL_STOP || marker === RIGHT_PARENTHESIS;
 }
 
-export function listAttributes(ordered: boolean, start: number, task: boolean): string {
+export function listAttributes(start: number | undefined, task: boolean): string {
 	return (
-		(ordered && start !== 1 && start !== NO_START ? ' start="' + start + '"' : '') +
+		(start !== undefined && start !== 1 ? ' start="' + start + '"' : '') +
 		(task ? ' class="contains-task-list"' : '')
 	);
 }
@@ -70,7 +70,7 @@ function openItem(blocks: Blocks, first: number, after: number, indent: number):
 
 	blocks.emptyItem = empty;
 
-	if (!padding || padding > TAB_WIDTH || empty) {
+	if (padding > TAB_WIDTH || empty) {
 		padding = 1;
 
 		if (blocks.pos < end) {
@@ -81,5 +81,4 @@ function openItem(blocks: Blocks, first: number, after: number, indent: number):
 	}
 
 	blocks.data.setIndent(blocks.push(ITEM, first), indent + after - first + padding);
-	blocks.scanIndent();
 }

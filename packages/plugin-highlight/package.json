@@ -37,11 +37,11 @@
 		"access": "public"
 	},
 	"scripts": {
-		"build": "rolldown -c",
+		"build": "rolldown -c ../../rolldown.base.mjs",
 		"prepack": "pnpm run build"
 	},
 	"dependencies": {
-		"@picomark/core": "workspace:^"
+		"@picomark/core": "workspace:*"
 	},
 	"devDependencies": {
 		"@picomark/browser": "workspace:*",

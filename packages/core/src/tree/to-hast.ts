@@ -1,10 +1,10 @@
 // Derived from mdast-util-to-hast (MIT, © Titus Wormer); see LICENSE.
-import { ELEMENT_COST, weigh } from '../common/budget.ts';
+import { ELEMENT_COST } from '../common/budget.ts';
 import { describe } from '../common/describe.ts';
 import { FootnoteIds, footnoteKey } from '../syntax/footnote.ts';
 import { normalizeLabel, normalizeUri, unsafeUrl } from '../syntax/link.ts';
 import { BR, htmlText } from '../syntax/raw-html.ts';
-import { trimLines } from '../syntax/shared.ts';
+import { spaces, trimLines } from '../syntax/shared.ts';
 import {
 	ROOT,
 	QUOTE,
@@ -37,7 +37,6 @@ import {
 	YAML,
 	TOML,
 	ORDERED,
-	NO_START,
 	UNCHECKED,
 	CHECKED,
 	NO_ALIGN,
@@ -77,8 +76,6 @@ type Frame = { n: number; child: number; results: HastNode[]; loose: boolean };
 
 type HtmlOptions = Pick<LiteOptions, 'allowDangerousHtml'>;
 
-const LINE_ENDING = /\r?\n|\r/g;
-
 /** Like mdast-util-to-hast, but unsafe URLs are left out, and without `allowDangerousHtml`, raw HTML becomes text. */
 export function toHast(document: Document, positions: boolean, options: HtmlOptions | undefined): HastRoot {
 	if (document.stale) {
@@ -100,12 +97,13 @@ class HastBuilder {
 	readonly #dangerous: boolean;
 	// Paragraphs that show raw HTML.
 	readonly #blocks = new Set<HastNode>();
-	readonly #notes = new FootnoteIds(() => this.#document.footnotes.keys(), normalizeUri);
+	readonly #notes: FootnoteIds;
 
 	constructor(document: Document, positions: boolean, options: HtmlOptions | undefined) {
 		this.#document = document;
 		this.#tree = document.tree;
 		this.#budget = document.tree.budget;
+		this.#notes = new FootnoteIds(document.footnotes);
 		this.#positions = positions;
 		this.#dangerous = options?.allowDangerousHtml === true;
 	}
@@ -212,7 +210,23 @@ class HastBuilder {
 		return to;
 	}
 
+	// An element that the tree has no node for, which spends as one.
+	#extra(tagName: string, properties: Record<string, unknown>, children: HastNode[]): HastNode {
+		this.#budget.spend(ELEMENT_COST);
+		this.#spendProperties(properties);
+
+		return element(tagName, properties, children);
+	}
+
+	#spendProperties(properties: Record<string, unknown>): void {
+		for (const key in properties) {
+			this.#budget.spend(String(properties[key]).length);
+		}
+	}
+
 	#element(n: number, tagName: string, properties: Record<string, unknown>, children: HastNode[]): HastNode {
+		this.#spendProperties(properties);
+
 		const position = this.#positions ? positionOf(this.#tree, n) : undefined;
 
 		return applyData(mdastData(this.#tree, n), element(tagName, properties, children, position));
@@ -253,13 +267,9 @@ class HastBuilder {
 			case LINK_REF:
 				return this.#resource(n, kind, results);
 			case INLINE_CODE: {
-				const value = own(tree.value(n)).replace(LINE_ENDING, ' ');
-				const text = this.#patch(n, { type: 'text', value });
+				const text = this.#text(own(spaces(tree.value(n))));
 
-				// The element stands for the node.
-				this.#budget.spend(ELEMENT_COST);
-
-				return this.#element(n, 'code', {}, [text]);
+				return this.#element(n, 'code', {}, [this.#patch(n, text)]);
 			}
 			case LIST:
 				return this.#list(n, results);
@@ -283,7 +293,8 @@ class HastBuilder {
 			case MATH: {
 				const content = (mdastData(tree, n)!.hChildren ?? []) as HastNode[];
 
-				this.#budget.spend(content.reduce((cost, child) => cost + weigh(child), 0));
+				// The `code` element and text in it.
+				this.#budget.spend(2 * ELEMENT_COST + tree.value(n).length);
 
 				// `applyData` adds the name and properties.
 				return this.#element(n, 'div', {}, content);
@@ -292,7 +303,7 @@ class HastBuilder {
 				return this.#element(n, 'div', {}, this.#wrap(results, true));
 			default:
 				throw new Error(
-					`picomark: internal error, markdownToHast can't handle a ${describe(TYPES[kind] ?? kind)} node here.`,
+					`picomark: internal error, markdownToHast can't handle a ${describe(TYPES[kind])} node here.`,
 				);
 		}
 	}
@@ -309,14 +320,14 @@ class HastBuilder {
 		const text = htmlText(value);
 		const nodes = (block ? text.trim() : text)
 			.split(BR)
-			.map((part, i) => (i % 2 ? element('br', {}, []) : this.#text(own(part))))
+			.map((part, i) => (i % 2 ? this.#extra('br', {}, []) : this.#text(own(part))))
 			.filter((node) => node.value !== '');
 
 		const name = mdastData(tree, n)?.hName;
 		let result = nodes;
 
 		if (block && nodes.length > 0) {
-			result = [element('p', {}, nodes)];
+			result = [this.#extra('p', {}, nodes)];
 			this.#blocks.add(result[0]);
 		}
 
@@ -346,14 +357,11 @@ class HastBuilder {
 			properties.className = ['language-' + own(lang).split(/\s+/)[0]];
 		}
 
-		const code = element('code', properties, [{ type: 'text', value }]);
+		const code = this.#extra('code', properties, [this.#text(value)]);
 
 		if (meta) {
 			code.data = { meta: own(meta) };
 		}
-
-		// The `pre` stands for the node.
-		this.#budget.spend(weigh(code));
 
 		return this.#patch(n, element('pre', {}, [this.#finish(n, code)]));
 	}
@@ -394,14 +402,6 @@ class HastBuilder {
 			title = 'title' in replaced ? '' : own(title);
 		}
 
-		// A reference writes the destination and title of its definition again; a link or image only what encoding
-		// adds to its own.
-		if (definition !== n) {
-			this.#budget.spend(url.length + (title?.length ?? 0));
-		} else {
-			this.#budget.spend(Math.max(0, url.length - source.length));
-		}
-
 		// Literal keys keep the object's shape constant, which a computed key doesn't.
 		const properties: Record<string, unknown> = image ? { src: url } : { href: url };
 
@@ -418,17 +418,15 @@ class HastBuilder {
 
 	#list(n: number, results: HastNode[]): HastNode {
 		const ordered = (this.#tree.flags(n) & ORDERED) !== 0;
-		const start = this.#tree.number(n);
+		const start = this.#tree.starts.get(n);
 		const properties: Record<string, unknown> = {};
 
-		if (ordered && start !== 1 && start !== NO_START) {
+		if (start !== undefined && start !== 1) {
 			properties.start = start;
-			this.#budget.spend(String(start).length);
 		}
 
 		if (results.some(taskItem)) {
 			properties.className = [TASK_LIST_CLASS];
-			this.#budget.spend(TASK_LIST_CLASS.length);
 		}
 
 		return this.#element(n, ordered ? 'ol' : 'ul', properties, this.#wrap(results, true));
@@ -449,10 +447,7 @@ class HastBuilder {
 			dataFootnoteRef: true,
 			ariaDescribedBy: ['footnote-label'],
 		};
-		const link = this.#patch(n, element('a', properties, [{ type: 'text', value: String(counter) }]));
-
-		// Inside the `sup` for the node.
-		this.#budget.spend(weigh(link));
+		const link = this.#patch(n, this.#extra('a', properties, [this.#text(String(counter))]));
 
 		return this.#element(n, 'sup', {}, [link]);
 	}
@@ -464,8 +459,7 @@ class HastBuilder {
 
 		if (state) {
 			if (!this.#paragraph(results[0])) {
-				results.unshift(element('p', {}, []));
-				this.#budget.spend(ELEMENT_COST);
+				results.unshift(this.#extra('p', {}, []));
 			}
 
 			const content = results[0].children!;
@@ -474,11 +468,10 @@ class HastBuilder {
 				content.unshift(this.#text(' '));
 			}
 
-			const input = element('input', { type: 'checkbox', checked: state === CHECKED, disabled: true }, []);
+			const input = this.#extra('input', { type: 'checkbox', checked: state === CHECKED, disabled: true }, []);
 
 			content.unshift(input);
 			properties.className = [TASK_CLASS];
-			this.#budget.spend(weigh(input) + TASK_CLASS.length);
 		}
 
 		for (let i = 0; i < results.length; i++) {
@@ -512,15 +505,12 @@ class HastBuilder {
 		const first = rows.shift();
 		const content: HastNode[] = [];
 
-		// The `thead` and `tbody`.
-		this.#budget.spend(2 * ELEMENT_COST);
-
 		if (first) {
-			content.push(this.#patch(head, element('thead', {}, this.#wrap([first], true))));
+			content.push(this.#patch(head, this.#extra('thead', {}, this.#wrap([first], true))));
 		}
 
 		if (rows.length > 0) {
-			const body = element('tbody', {}, this.#wrap(rows, true));
+			const body = this.#extra('tbody', {}, this.#wrap(rows, true));
 			const start = this.#positions && positionOf(tree, tree.next(head));
 			const end = this.#positions && positionOf(tree, tree.last(n));
 
@@ -548,7 +538,6 @@ class HastBuilder {
 
 			if (alignValue) {
 				properties.align = alignValue;
-				this.#budget.spend(alignValue.length);
 			}
 
 			if (cell) {
@@ -556,8 +545,7 @@ class HastBuilder {
 				cell = tree.next(cell);
 			} else {
 				// Short rows are padded to the delimiter row.
-				this.#budget.spend(ELEMENT_COST);
-				out.push(element(tagName, properties, []));
+				out.push(this.#extra(tagName, properties, []));
 			}
 		}
 
@@ -580,17 +568,11 @@ class HastBuilder {
 
 		// Only now are all references known, which the items link back to.
 		const items = found.map(({ definition, content, i }) => this.#footnote(definition, content, i));
-		const title: HastNode = { type: 'text', value: 'Footnotes' };
-		const heading = element('h2', { className: ['sr-only'], id: 'footnote-label' }, [title]);
-		const list = element('ol', {}, []);
+		const heading = this.#extra('h2', { className: ['sr-only'], id: 'footnote-label' }, [this.#text('Footnotes')]);
+		const list = this.#extra('ol', {}, this.#wrap(items, true));
 		const properties = { dataFootnotes: true, className: ['footnotes'] };
-		const section = element('section', properties, [heading, this.#text('\n'), list, this.#text('\n')]);
 
-		// Weighed before the items go in, which spent for themselves.
-		this.#budget.spend(weigh({ ...section, children: [] }) + weigh(heading) + weigh(list));
-		list.children = this.#wrap(items, true);
-
-		return section;
+		return this.#extra('section', properties, [heading, this.#text('\n'), list, this.#text('\n')]);
 	}
 
 	#footnote(definition: number, content: HastNode[], i: number): HastNode {
@@ -616,9 +598,7 @@ class HastBuilder {
 
 		const id = 'user-content-fn-' + this.#notes.ids[i];
 
-		this.#budget.spend(id.length);
-
-		return this.#patch(definition, element('li', { id }, this.#wrap(content, true)));
+		return this.#patch(definition, this.#extra('li', { id }, this.#wrap(content, true)));
 	}
 
 	#backReferences(i: number): HastNode[] {
@@ -631,10 +611,10 @@ class HastBuilder {
 				backReferences.push(this.#text(' '));
 			}
 
-			const children: HastNode[] = [{ type: 'text', value: '↩' }];
+			const children = [this.#text('↩')];
 
 			if (count > 1) {
-				children.push(element('sup', {}, [{ type: 'text', value: String(count) }]));
+				children.push(this.#extra('sup', {}, [this.#text(String(count))]));
 			}
 
 			const properties = {
@@ -643,10 +623,8 @@ class HastBuilder {
 				ariaLabel: 'Back to reference ' + (i + 1) + (count > 1 ? '-' + count : ''),
 				className: ['data-footnote-backref'],
 			};
-			const backReference = element('a', properties, children);
 
-			this.#budget.spend(weigh(backReference));
-			backReferences.push(backReference);
+			backReferences.push(this.#extra('a', properties, children));
 		}
 
 		return backReferences;

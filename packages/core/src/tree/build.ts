@@ -9,7 +9,7 @@ import { Inline } from '../parse/inline.ts';
 import { firstWord, fenceMeta } from '../syntax/code.ts';
 import { footnoteKey } from '../syntax/footnote.ts';
 import { isOrdered } from '../syntax/list-item.ts';
-import { skipSpace, withoutBom, sourceOffset } from '../syntax/shared.ts';
+import { cleanSource } from '../syntax/shared.ts';
 import { buildTable, renderTable } from '../syntax/table.ts';
 import {
 	Tree,
@@ -30,7 +30,6 @@ import {
 	DEFINITION,
 	ORDERED,
 	SPREAD,
-	LOOSE,
 	NEWLINE,
 	FENCE,
 	TEXT,
@@ -67,7 +66,7 @@ type Lazy = {
 // `lazy` leaves the content of paragraphs, headings and tables unbuilt until something needs it (see `buildPending`). It's
 // only for `renderTree`, as nothing else can render unbuilt content.
 export function parse(markdown: string, options: SyntaxOptions | undefined, lazy = false): Document {
-	const source = withoutBom(markdown);
+	const source = cleanSource(markdown);
 	const matter = (options?.frontmatter ?? true) ? scanFrontmatter(source) : null;
 	const budget = new Budget(markdown.length);
 	const blockTree = new BlockTree();
@@ -191,8 +190,8 @@ function inlineContent(tree: Tree, inline: InlineBuilder, n: number, data: Block
 	inline.build(text, n, anchors, data.base(block));
 
 	// remark-gfm moves a task paragraph's start past the marker only when its content starts with text.
-	if (data.marker(block) && tree.kind(tree.first(n)) !== TEXT) {
-		tree.setStart(n, data.start(block));
+	if (data.marker(block) && tree.kind(tree.first(n)) === TEXT) {
+		tree.setStart(n, tree.start(tree.first(n)));
 	}
 }
 
@@ -258,11 +257,11 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 			return tree.makeNode(QUOTE, 0, start, stop);
 		case LIST: {
 			const ordered = isOrdered(data.marker(block));
-			const flags = (ordered ? ORDERED : 0) | (data.flags(block) & (SPREAD | LOOSE));
+			const flags = (ordered ? ORDERED : 0) | (data.flags(block) & SPREAD);
 			const n = tree.makeNode(LIST, flags, start, stop);
 
 			if (ordered) {
-				tree.setNumber(n, data.count(block));
+				tree.starts.set(n, data.count(block));
 			}
 
 			return n;
@@ -275,16 +274,8 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 		}
 		case FOOTNOTE:
 			return tree.make(FOOTNOTE, 0, '', null, data.text(block), start, stop);
-		case PARAGRAPH: {
-			// With its brackets.
-			if (data.hasFlag(block, LABEL)) {
-				return tree.makeNode(PARAGRAPH, LABEL, start, stop);
-			}
-
-			const text = data.base(block) + skipSpace(data.text(block), 0);
-
-			return tree.makeNode(PARAGRAPH, 0, sourceOffset(data.anchors(block), text), stop);
-		}
+		case PARAGRAPH:
+			return tree.makeNode(PARAGRAPH, data.flags(block) & LABEL, start, stop);
 		case HEADING:
 			return tree.makeNode(HEADING, data.count(block), start, stop);
 		case DIRECTIVE:
@@ -293,7 +284,7 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 			return tree.makeNode(RULE, 0, start, stop);
 		case FENCE:
 		case CODE: {
-			const text = data.text(block).replaceAll('\0', '\uFFFD');
+			const text = data.text(block);
 			const newline = text.endsWith('\n');
 			const info = data.info(block);
 			const math = data.marker(block) === DOLLAR_SIGN;
@@ -315,7 +306,7 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 			// Raw HTML that runs to the end keeps the final line ending, like remark.
 			const last = tree.source.charCodeAt(tree.source.length - 1);
 			const whole = stop === tree.source.length && (last === LINE_FEED || last === CARRIAGE_RETURN);
-			const value = (whole ? text : text.slice(0, -1)).replaceAll('\0', '\uFFFD');
+			const value = whole ? text : text.slice(0, -1);
 
 			return tree.make(HTML, whole ? 0 : NEWLINE, value, null, null, start, stop);
 		}

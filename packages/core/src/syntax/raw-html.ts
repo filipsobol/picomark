@@ -182,7 +182,7 @@ export function parseRawHtml(inline: Inline, text: string, i: number): number {
 
 	if (end !== -1) {
 		end = inline.syntax?.rawHtml?.inlineEnd(text, i, end) ?? end;
-		inline.leaf(HTML, i, end, text.slice(i, end).replaceAll('\0', '\uFFFD'));
+		inline.leaf(HTML, i, end, text.slice(i, end));
 	}
 
 	return end;

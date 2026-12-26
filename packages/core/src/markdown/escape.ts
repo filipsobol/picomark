@@ -1,7 +1,7 @@
 // Derived from mdast-util-to-markdown and mdast-util-gfm-table (MIT, © Titus Wormer); see LICENSE.
 // Escaping for Markdown output: mdast-util-to-markdown's `unsafe` patterns and `safe`, plus the patterns of
 // mdast-util-gfm and mdast-util-frontmatter. Patterns are data that each scope compiles into regexes.
-import { ASTERISK, LAST_BMP_CODE_POINT, LOW_LINE, REVERSE_SOLIDUS, TILDE } from '../common/chars.ts';
+import { ASTERISK, GRAVE_ACCENT, LAST_BMP_CODE_POINT, LOW_LINE, REVERSE_SOLIDUS, TILDE } from '../common/chars.ts';
 import { DIRECTIVE, INLINE_MATH } from '../common/kinds.ts';
 import { codePointBefore, punctuation } from '../parse/inline-scan.ts';
 import { isLineEnding, isPunctuation, whitespace } from '../syntax/shared.ts';
@@ -20,10 +20,8 @@ export const META_GRAVE = 128;
 export const META_TILDE = 256;
 export const HEADING_ATX = 512;
 export const LABEL = 1024;
-// The destination and title of a link or image.
-export const RESOURCE = 2048;
-export const TABLE_CELL = 4096;
-export const DIRECTIVE_LABEL = 8192;
+export const TABLE_CELL = 2048;
+export const DIRECTIVE_LABEL = 4096;
 
 // `characters` are unsafe where `before` (after a line ending and white space, if `atBreak`) and `after`, as regex
 // sources, match around them, inside any construct of the mask `inside` (-1 for everywhere) and none of `outside`.
@@ -31,8 +29,10 @@ type Pattern = { characters: string; atBreak: boolean; before: string; after: st
 
 const EOL = '[\\r\\n]';
 const LF = '\\n';
+const EMAIL_LOCAL = "[\\w.!#$%&'*+/=?^`{|}~-]";
 const TITLE = TITLE_QUOTE | TITLE_APOSTROPHE;
-const FULL_PHRASING_SPANS = DESTINATION_LITERAL | DESTINATION_RAW | TITLE;
+// The destination and title of a link or image.
+const RESOURCE = DESTINATION_LITERAL | DESTINATION_RAW | TITLE;
 const CODE_LANG = LANG_GRAVE | LANG_TILDE;
 const CODE_INFO = CODE_LANG | META_GRAVE | META_TILDE;
 
@@ -48,8 +48,10 @@ const BASE = [
 	pattern('\r\n', { inside: CODE_INFO | DESTINATION_LITERAL | HEADING_ATX }),
 	pattern('\r', { inside: PHRASING | TITLE }),
 	pattern('\n', { before: LF, inside: PHRASING }),
-	pattern('\n', { after: EOL, inside: PHRASING }),
-	pattern('!', { after: '\\[', inside: PHRASING, outside: FULL_PHRASING_SPANS }),
+	pattern('\n', { after: EOL, inside: PHRASING | TITLE }),
+	// Keeps a CRLF whole, as its CR is always encoded.
+	pattern('\n', { before: '\\r', inside: TITLE }),
+	pattern('!', { after: '\\[', inside: PHRASING, outside: RESOURCE }),
 	pattern('"', { inside: TITLE_QUOTE }),
 	pattern('#=>[_`~', { atBreak: true }),
 	pattern('#', { inside: HEADING_ATX, after: '(?:[\\r\\n]|$)' }),
@@ -59,15 +61,19 @@ const BASE = [
 	}),
 	pattern("'", { inside: TITLE_APOSTROPHE }),
 	pattern('()', { inside: DESTINATION_RAW }),
-	pattern('(', { before: '\\]', inside: PHRASING, outside: FULL_PHRASING_SPANS }),
+	pattern('(', { before: '\\]', inside: PHRASING, outside: RESOURCE }),
 	pattern(')', { atBreak: true, before: '\\d+' }),
 	pattern('*', { atBreak: true, after: '[ \\t\\r\\n*]' }),
-	pattern('*[_`', { inside: PHRASING, outside: FULL_PHRASING_SPANS }),
+	pattern('*[_`', { inside: PHRASING, outside: RESOURCE }),
 	pattern('+', { atBreak: true, after: '[ \\t\\r\\n]' }),
 	pattern('-', { atBreak: true, after: '[ \\t\\r\\n-]' }),
 	pattern('.', { atBreak: true, before: '\\d+', after: '(?:[ \\t\\r\\n]|$)' }),
-	pattern('<', { atBreak: true, after: '[!/?A-Za-z]' }),
-	pattern('<', { after: '[!/?A-Za-z]', inside: PHRASING, outside: FULL_PHRASING_SPANS }),
+	// A tag or, unlike in remark-stringify, an email autolink (`<$@b.c>`), whose address may go on after the text.
+	pattern('<', {
+		after: `(?:[!/?A-Za-z]|${EMAIL_LOCAL}+(?:@|$))`,
+		inside: PHRASING,
+		outside: RESOURCE,
+	}),
 	pattern('<>', { inside: DESTINATION_LITERAL }),
 	// Unlike in remark-stringify, as other parsers may not see the link.
 	pattern('<', { after: '[!/?A-Za-z]', inside: TITLE }),
@@ -83,14 +89,14 @@ const GFM = [
 	pattern('.', { before: '[Ww]{3}', inside: PHRASING, outside: AUTOLINK_LITERAL_OUTSIDE }),
 	pattern(':', { before: '[PSps]', after: '/', inside: PHRASING, outside: AUTOLINK_LITERAL_OUTSIDE }),
 	pattern('[', { inside: LABEL | PHRASING }),
-	pattern('~', { inside: PHRASING, outside: FULL_PHRASING_SPANS }),
-	pattern('\r\n|', { inside: TABLE_CELL }),
+	pattern('~', { inside: PHRASING, outside: RESOURCE }),
+	pattern('\n|', { inside: TABLE_CELL }),
 	pattern('|', { atBreak: true, after: '[\\t :-]' }),
 	pattern(':', { atBreak: true, after: '-' }),
 	pattern('-', { atBreak: true, after: '[:|-]' }),
 ];
 const DIRECTIVES = [pattern(':', { atBreak: true, after: '::' }), pattern(']', { inside: DIRECTIVE_LABEL })];
-const FRONTMATTER = [pattern('-', { atBreak: true, after: '-' }), pattern('+', { atBreak: true, after: '\\+' })];
+const FRONTMATTER = [pattern('+', { atBreak: true, after: '\\+' })];
 
 // The patterns in scope for one mask of active constructs: a regex that finds the next match of any of them, and two that
 // together match any text that `any` could match in, and few others. `start` is for text right after a line ending.
@@ -106,7 +112,7 @@ export class Unsafe {
 			...BASE,
 			...(gfm ? GFM : []),
 			...(frontmatter ? FRONTMATTER : []),
-			...(syntax?.[INLINE_MATH] ? [pattern('$', { inside: PHRASING, outside: FULL_PHRASING_SPANS })] : []),
+			...(syntax?.[INLINE_MATH] ? [pattern('$', { inside: PHRASING, outside: RESOURCE })] : []),
 			...(syntax?.[DIRECTIVE] ? DIRECTIVES : []),
 		];
 	}
@@ -138,10 +144,10 @@ export class Unsafe {
 
 	/**
 	 * Escapes `input` for its context: `active` is the mask of constructs it's in, and `before` and `after` are the output
-	 * around it. `encode` is a character code that gets a character reference instead of a backslash, or 0. Unlike
-	 * mdast-util-to-markdown's `safe`, every unsafe character gets an escape, also next to another one that has it.
+	 * around it. Unlike mdast-util-to-markdown's `safe`, every unsafe character gets an escape, also next to another one
+	 * that has it.
 	 */
-	safe(active: number, input: string, before: string, after: string, encode: number): string {
+	safe(active: number, input: string, before: string, after: string): string {
 		const scope = this.scope(active);
 
 		if (
@@ -178,7 +184,9 @@ export class Unsafe {
 
 			result += escapeBackslashes(value.slice(start, position), REVERSE_SOLIDUS);
 			result +=
-				isPunctuation(code) && code !== encode ? '\\' + value.charAt(position) : encodeCharacterReference(code);
+				isPunctuation(code) && !(code === GRAVE_ACCENT && active & CODE_INFO)
+					? '\\' + value.charAt(position)
+					: encodeCharacterReference(code);
 			start = position + 1;
 		}
 

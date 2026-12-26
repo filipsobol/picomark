@@ -27,9 +27,7 @@ import {
 	TOML,
 	TYPES,
 	ORDERED,
-	NO_START,
 	SPREAD,
-	LOOSE,
 	UNCHECKED,
 	CHECKED,
 	NEWLINE,
@@ -41,7 +39,6 @@ import {
 	definitionKind,
 	hasChildren,
 	holdsBlocks,
-	looseList,
 	syntaxKind,
 	addAttribute,
 } from './arena.ts';
@@ -50,11 +47,6 @@ import { attributeWeight } from './weight.ts';
 import type { Tree } from './arena.ts';
 import type { Document } from './build.ts';
 import type { Content, MdastNode } from './mdast.ts';
-
-const KINDS = /* @__PURE__ */ new Map<string, number>(/* @__PURE__ */ TYPES.map((type, kind) => [type, kind]));
-const ALIGN_CODES = /* @__PURE__ */ new Map<string | null, string>(
-	/* @__PURE__ */ Object.entries(ALIGN).map(([code, align]) => [align, code]),
-);
 
 // Content waiting to be built, with the node it goes into (0 for a root) and that node's kind.
 type Pending = { node: Content; parent: number; kind: number };
@@ -143,9 +135,9 @@ function kindOf(node: MdastNode, tree: Tree): number {
 	}
 
 	// Like in hast, `raw` is HTML to write as it is. `html` may come from the document.
-	const kind = node.type === 'raw' ? HTML : KINDS.get(node.type);
+	const kind = node.type === 'raw' ? HTML : (TYPES as readonly string[]).indexOf(node.type);
 
-	if (kind === undefined || kind === ROOT || (syntaxKind(kind) && !tree.syntax?.[kind])) {
+	if (kind <= ROOT || (syntaxKind(kind) && !tree.syntax?.[kind])) {
 		throw new TypeError(
 			`picomark: \`type\` must be an mdast node type other than "root", such as "paragraph" or "text", got ${describe(node.type)}`,
 		);
@@ -154,7 +146,7 @@ function kindOf(node: MdastNode, tree: Tree): number {
 	return kind;
 }
 
-// Fields are checked before the node is made; `data` is checked after.
+// Fields are checked before the node is made; `data` and the `start` of a list are checked after.
 function makeKind(tree: Tree, node: MdastNode, kind: number, parentKind: number): number {
 	switch (kind) {
 		case TEXT:
@@ -225,11 +217,15 @@ export function checkDepth(depth: unknown): number {
 	return depth as number;
 }
 
-export function checkStart(start: unknown): number | null {
+export function setStart(tree: Tree, n: number, start: unknown): void {
 	// Like mdast and HTML, negative starts are allowed. Markdown can't write them, so it starts at 1.
 	checkField(start === null || Number.isInteger(start), 'list', 'start', start, 'an integer or null');
 
-	return start as number | null;
+	if (start === null) {
+		tree.starts.delete(n);
+	} else {
+		tree.starts.set(n, start as number);
+	}
 }
 
 function required(node: MdastNode, field: string): string {
@@ -248,20 +244,14 @@ function optional(node: MdastNode, field: string): string | null {
 
 function makeList(tree: Tree, node: MdastNode): number {
 	const ordered = node.ordered === true;
-	const items = Array.isArray(node.children) ? node.children : [];
-	const loose =
-		node.spread === true || items.some((item) => item && typeof item === 'object' && itemLoose(item as MdastNode));
-	const flags = (ordered ? ORDERED : 0) | (node.spread === true ? SPREAD : 0) | (loose ? LOOSE : 0);
+	const flags = (ordered ? ORDERED : 0) | (node.spread === true ? SPREAD : 0);
 
-	if (!ordered) {
-		return tree.makeNode(LIST, flags);
-	}
-
-	// A missing start renders as 1 and reads back as null like remark's trees.
-	const start = checkStart(node.start ?? null);
 	const n = tree.makeNode(LIST, flags);
 
-	tree.setNumber(n, start ?? NO_START);
+	if (ordered) {
+		// A missing start renders as 1 and reads back as null like remark's trees.
+		setStart(tree, n, node.start ?? null);
+	}
 
 	return n;
 }
@@ -272,7 +262,10 @@ function makeTable(tree: Tree, node: MdastNode): number {
 		return tree.makeNode(TABLE, NO_ALIGN);
 	}
 
-	const letters = Array.from(node.align, (align) => ALIGN_CODES.get(align) ?? 'n').join('');
+	const letters = Array.from(
+		node.align,
+		(align) => Object.keys(ALIGN).find((code) => ALIGN[code] === align) ?? 'n',
+	).join('');
 
 	return tree.make(TABLE, 0, letters, null, null, -1, -1);
 }
@@ -413,11 +406,8 @@ function clone(document: Document, n: number): number {
 		tree.end(n),
 	);
 
-	tree.setNumber(c, tree.number(n));
-
-	// The flag of an edited list is out of date until plugins are done, which only updates the original.
-	if (kind === LIST) {
-		tree.setFlags(c, looseList(tree, n) ? tree.flags(c) | LOOSE : tree.flags(c) & ~LOOSE);
+	if (tree.starts.has(n)) {
+		tree.starts.set(c, tree.starts.get(n)!);
 	}
 
 	const hName = tree.hNames?.get(n);

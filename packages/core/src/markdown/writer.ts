@@ -5,13 +5,10 @@
 // oxlint-disable max-lines -- MarkdownWriter's handlers share its state, so they stay in one class.
 
 import {
-	ASTERISK,
 	CIRCUMFLEX_ACCENT,
 	GRAVE_ACCENT,
-	HYPHEN_MINUS,
 	LEFT_SQUARE_BRACKET,
 	LESS_THAN_SIGN,
-	LOW_LINE,
 	SPACE,
 	TILDE,
 	ZERO_WIDTH_NO_BREAK_SPACE,
@@ -33,7 +30,6 @@ import {
 } from '../syntax/shared.ts';
 import { delimiterRow } from '../syntax/table.ts';
 import {
-	ROOT,
 	QUOTE,
 	LIST,
 	ITEM,
@@ -75,17 +71,15 @@ import { association, indexDefinitions, textContent } from '../tree/mdast.ts';
 import { encodeFirst, encodeLast, firstCharacter, lastCharacter, writeSpan } from './attention.ts';
 import * as C from './escape.ts';
 import { Unsafe, encodeCharacterReference } from './escape.ts';
-import { normalize } from './normalize.ts';
+import { normalize, taskParagraph } from './normalize.ts';
 import { markdownTable } from './table.ts';
 import {
 	FOOTNOTE_INDENT,
 	AUTOLINK_URL,
-	encodeBlankLines,
 	encodeLeadingSpace,
 	guardLines,
 	endsAtBlankLine,
 	singleHtmlBlock,
-	escapeEmailAutolinks,
 	escapeFootnoteLike,
 	escapePipes,
 	freeRun,
@@ -111,6 +105,10 @@ const MAX_SETEXT_DEPTH = 2;
 const LINE_ENDING = /(\r\n?|\n)/;
 // Line endings, one at a time from `lastIndex`: a native scan, faster than a loop over the characters.
 const NEXT_LINE_ENDING = /\r\n?|\n/g;
+// A first line of only the characters that thematic breaks are made of.
+const RULE_LINE = /^[-*_ \t]*(?![^\r\n])/;
+// Not a marker, so no line that contains it can be a rule.
+const NO_RULE = 'x';
 const GFM_KINDS = new Set([TABLE, FOOTNOTE, DELETE, FOOTNOTE_REF]);
 
 // A flow container being written: the child to write next and the output so far, without what its first line starts
@@ -124,13 +122,10 @@ type FlowFrame = {
 	// What the lines after its first start with, with and without content, the containers around it included.
 	prefix: string;
 	blankPrefix: string;
-	// Whether `result` ends with a line ending whose line has no prefixes yet.
-	pending: boolean;
-	// Its first line, once started: the thematic break check over it, and whether it's empty.
-	rule: RuleCheck | undefined;
-	empty: boolean;
+	// What its first line has of a thematic break (see `ruleMarkers`).
+	rule: string;
 	// What its first line starts with: a list item's bullet and the spaces after it, or a footnote definition's
-	// `[^label]:`. For a list, the bullet of the list around it.
+	// `[^label]:`. For a list, its bullet.
 	marker: string;
 	// How many `colonLines` were before it.
 	colonLines: number;
@@ -145,9 +140,6 @@ type PhrasingRun = {
 	before: string;
 	encodeFirst: string;
 };
-
-// A thematic break check over a line: its marker so far, or -1 when it can't be one, and how many there are.
-type RuleCheck = { marker: number; count: number };
 
 // By options, built on first use.
 const UNSAFE: Unsafe[] = [];
@@ -171,8 +163,6 @@ class MarkdownWriter {
 	readonly #settings: Settings;
 	readonly #unsafe: Unsafe;
 	#active = 0;
-	readonly #taskParagraphs = new Map<number, [paragraph: number, index: number]>();
-	#bulletCurrent = '';
 	#bulletLastUsed = '';
 	readonly #budget: Budget;
 	// The lines that could end a directive around them.
@@ -203,7 +193,7 @@ class MarkdownWriter {
 	write(): string {
 		normalize(this.#tree, this.#root, this.#gfm);
 
-		let result = this.#handle(this.#root, '\n', '\n');
+		let result = this.#flow(this.#root);
 
 		// Parsers drop a byte order mark, which would put what follows at the start of a line, unescaped for it.
 		if (result.charCodeAt(0) === ZERO_WIDTH_NO_BREAK_SPACE) {
@@ -213,12 +203,8 @@ class MarkdownWriter {
 		return result && !isLineEnding(result.charCodeAt(result.length - 1)) ? result + '\n' : result;
 	}
 
-	#safe(value: string, before: string, after: string, active = this.#active, encode = 0): string {
-		return this.#unsafe.safe(active, value, before, after, encode);
-	}
-
-	#text(value: string, before: string, after: string): string {
-		return escapeEmailAutolinks(this.#safe(value, before, after), after);
+	#safe(value: string, before: string, after: string, active = this.#active): string {
+		return this.#unsafe.safe(active, value, before, after);
 	}
 
 	#oneLine(): boolean {
@@ -244,13 +230,6 @@ class MarkdownWriter {
 		const kind = tree.kind(n);
 
 		switch (kind) {
-			case ROOT:
-			case QUOTE:
-			case LIST:
-			case ITEM:
-			case FOOTNOTE:
-			case DIRECTIVE:
-				return this.#flow(n);
 			case PARAGRAPH:
 				return this.#paragraph(n, before, after);
 			case HEADING:
@@ -268,7 +247,7 @@ class MarkdownWriter {
 			case DEFINITION:
 				return this.#definition(n);
 			case TEXT:
-				return this.#text(tree.value(n), before, after);
+				return this.#safe(tree.value(n), before, after);
 			case INLINE_CODE:
 				return this.#inlineCode(tree.value(n));
 			case INLINE_MATH:
@@ -290,7 +269,7 @@ class MarkdownWriter {
 			default:
 				// Emphasis, strong and delete are written by `phrasing`, which `normalize` puts all of them in.
 				throw new Error(
-					`picomark: internal error, the Markdown writer can't handle a ${describe(TYPES[kind] ?? kind)} node here.`,
+					`picomark: internal error, the Markdown writer can't handle a ${describe(TYPES[kind])} node here.`,
 				);
 		}
 	}
@@ -325,7 +304,7 @@ class MarkdownWriter {
 
 			// Blank HTML, which only plugins can make, could end the paragraph with a blank line, so it's escaped as text.
 			if (/^[ \t]*$/.test(lines)) {
-				return this.#text(lines, before, after);
+				return this.#safe(lines, before, after);
 			}
 
 			return this.#active & C.TABLE_CELL ? escapePipes(lines) : lines;
@@ -346,7 +325,7 @@ class MarkdownWriter {
 
 		// Without a definition, the reference comes back as text, so it's escaped as text: remark-stringify writes
 		// `[^<b>]` as is, which comes back as HTML.
-		return label ? '[^' + label + ']' : this.#text('[^' + association(this.#tree, n) + ']', before, after);
+		return label ? '[^' + label + ']' : this.#safe('[^' + association(this.#tree, n) + ']', before, after);
 	}
 
 	#hardBreak(before: string): string {
@@ -385,15 +364,8 @@ class MarkdownWriter {
 				return '[';
 			case TEXT: {
 				// Whether `safe` escapes the first character depends on the next one at most, so a prefix saves
-				// escaping the whole text twice. A `<` may still get a backslash from `escapeEmailAutolinks`, which
-				// looks further.
-				const head = this.#safe(this.#tree.value(n).slice(0, PEEK_LENGTH), '', '');
-
-				if (head.charCodeAt(0) !== LESS_THAN_SIGN) {
-					return firstInCell(head);
-				}
-
-				return firstCharacter(this.#handle(n, '', ''));
+				// escaping the whole text twice. Only for a `<` it can depend on more, but `<` and `\\` do the same here.
+				return firstInCell(this.#safe(this.#tree.value(n).slice(0, PEEK_LENGTH), '', ''));
 			}
 			default:
 				return firstCharacter(this.#handle(n, '', ''));
@@ -425,12 +397,10 @@ class MarkdownWriter {
 
 				const value = this.#handle(child, '\n', '\n');
 
-				// `normalize` drops empty leaves and strips blank HTML lines at the edges, so only containers without
-				// children start with an empty first line.
-				if (!frame.rule) {
-					frame.rule = { marker: 0, count: 0 };
-					frame.empty = !value || isLineEnding(value.charCodeAt(0));
-					addRule(frame.rule, value);
+				// `normalize` drops empty leaves and strips blank HTML lines at the edges, so no value is empty, or starts
+				// or ends with a line ending.
+				if (!frame.result) {
+					frame.rule = ruleMarkers('', RULE_LINE.exec(value)?.[0]);
 				}
 
 				this.#append(frame, frame.separator + value);
@@ -456,7 +426,7 @@ class MarkdownWriter {
 
 			const next = tree.next(written);
 
-			outer.separator = next ? this.#between(written, next, outer.node, outer.index - 1) : '';
+			outer.separator = next ? this.#between(written, next, outer.node) : '';
 			outer.child = next;
 		}
 	}
@@ -472,9 +442,7 @@ class MarkdownWriter {
 			separator: '',
 			prefix,
 			blankPrefix: outer ? outer.blankPrefix : '',
-			pending: false,
-			rule: undefined,
-			empty: true,
+			rule: '',
 			marker: '',
 			colonLines: this.#colonLines.length,
 		};
@@ -485,11 +453,10 @@ class MarkdownWriter {
 				frame.blankPrefix = prefix + '>';
 				break;
 			case LIST:
-				frame.marker = this.#bulletCurrent;
-				this.#bulletCurrent = this.#listBullet(n);
+				frame.marker = this.#listBullet(n);
 				break;
 			case ITEM:
-				frame.marker = this.#itemMarker(n, outer ? outer.index - 1 : 0);
+				frame.marker = this.#itemMarker(n, outer!);
 				frame.prefix = prefix + ' '.repeat(frame.marker.length);
 				break;
 			case FOOTNOTE:
@@ -506,7 +473,7 @@ class MarkdownWriter {
 				const label = frame.child;
 				let content: string | null = null;
 
-				if (tree.kind(label) === PARAGRAPH && tree.flags(label) === LABEL) {
+				if (tree.flags(label) === LABEL) {
 					content = this.#phrasingIn(C.HEADING_ATX | C.DIRECTIVE_LABEL, label, '[', '\n');
 					frame.child = tree.next(label);
 				}
@@ -519,46 +486,46 @@ class MarkdownWriter {
 		return frame;
 	}
 
-	// Finishes writing flow container `frame.node`: its output, with what its first line starts with. Its first line
-	// state becomes the one of that output.
+	// Finishes writing flow container `frame.node`: its output, with what its first line starts with. Its `rule`
+	// becomes the one of that output.
 	#closeFlow(frame: FlowFrame): string {
 		const tree = this.#tree;
 		const n = frame.node;
-		const rule = (frame.rule ??= { marker: 0, count: 0 });
 		let head = '';
 
 		switch (tree.kind(n)) {
 			case QUOTE:
-				head = frame.empty ? '>' : '> ';
-				rule.marker = -1;
-				this.#resolve(frame, true);
+				head = frame.result ? '> ' : '>';
+				frame.rule = NO_RULE;
 				// They start with `>`, so they can't end a container around it.
 				this.#colonLines.length = frame.colonLines;
 				break;
 			case LIST:
-				this.#bulletLastUsed = this.#bulletCurrent;
-				this.#bulletCurrent = frame.marker;
+				this.#bulletLastUsed = frame.marker;
 				break;
-			case ITEM:
-				head = itemHead(frame.marker, frame.empty, rule);
+			case ITEM: {
+				const bullet = frame.marker.trimEnd();
 
-				// The content of an item that starts it on the next line has its prefix there.
-				if (head.endsWith('\n')) {
-					head += frame.prefix;
+				head = frame.result ? frame.marker : bullet;
+				frame.rule = ruleMarkers(bullet, frame.rule);
+
+				// Unlike remark-stringify, an item whose first line, bullet included, would read as a thematic break
+				// (`- ---`, or `- - -` from nested lists) starts its content on the next line.
+				if (frame.rule.length === MIN_RULE_MARKERS) {
+					head = bullet + '\n' + frame.prefix;
+					frame.rule = bullet;
 				}
 
 				break;
+			}
 			case FOOTNOTE:
-				if (!tree.first(n)) {
-					head = frame.marker;
-				} else if (this.#settings.firstLineBlank) {
-					// An empty first line comes only from a container without children (see `flow`).
-					head = frame.marker + '\n' + (frame.empty ? frame.blankPrefix : frame.prefix);
-				} else {
-					head = frame.marker + ' ';
+				head = frame.marker;
+
+				if (frame.result) {
+					head += this.#settings.firstLineBlank ? '\n' + frame.prefix : ' ';
 				}
 
-				rule.marker = -1;
+				frame.rule = NO_RULE;
 				break;
 			case DIRECTIVE: {
 				const column = frame.prefix.length;
@@ -569,39 +536,27 @@ class MarkdownWriter {
 
 				head = fence + frame.marker + '\n' + frame.prefix;
 				this.#append(frame, (frame.result && '\n') + fence);
-				rule.marker = -1;
+				frame.rule = NO_RULE;
 				break;
 			}
 		}
-
-		frame.empty &&= !head;
 
 		return head + frame.result;
 	}
 
 	#appendFlow(outer: FlowFrame, frame: FlowFrame, value: string): void {
 		// Its first line continues the line of `outer`, which takes it as it is.
-		if (!outer.rule) {
+		if (!outer.result) {
 			outer.rule = frame.rule;
-			outer.empty = frame.empty;
 		}
 
 		this.#append(outer, outer.separator);
-		this.#resolve(outer, false);
 		outer.result += value;
 		this.#budget.fit(outer.result.length);
-		// The blank prefix of every container but a quote is the one of the container around it, and `closeFlow`
-		// writes a quote's itself.
-		outer.pending = frame.pending;
 	}
 
-	// Adds `text` to the output of `frame`, with the prefixes of the lines it starts. A started line gets them when its
-	// first character comes, or the ones for a blank line when it ends empty.
+	// Adds `text` to the output of `frame`, with the prefixes of the lines it starts.
 	#append(frame: FlowFrame, text: string): void {
-		if (!text) {
-			return;
-		}
-
 		if (!frame.prefix) {
 			frame.result += text;
 
@@ -612,27 +567,16 @@ class MarkdownWriter {
 
 		NEXT_LINE_ENDING.lastIndex = 0;
 
-		for (let match = NEXT_LINE_ENDING.exec(text); match; match = NEXT_LINE_ENDING.exec(text)) {
+		while (NEXT_LINE_ENDING.test(text)) {
 			const next = NEXT_LINE_ENDING.lastIndex;
+			const blank = isLineEnding(text.charCodeAt(next));
 
-			this.#resolve(frame, match.index === start);
-			frame.result += text.slice(start, next);
-			frame.pending = true;
+			frame.result += text.slice(start, next) + (blank ? frame.blankPrefix : frame.prefix);
+			this.#budget.fit(frame.result.length);
 			start = next;
 		}
 
-		if (start < text.length) {
-			this.#resolve(frame, false);
-			frame.result += text.slice(start);
-		}
-	}
-
-	#resolve(frame: FlowFrame, blank: boolean): void {
-		if (frame.pending) {
-			frame.result += blank ? frame.blankPrefix : frame.prefix;
-			frame.pending = false;
-			this.#budget.fit(frame.result.length);
-		}
+		frame.result += text.slice(start);
 	}
 
 	// HTML in phrasing as it's written. Unlike remark-stringify, a line ending in it becomes a space when the line after
@@ -667,30 +611,34 @@ class MarkdownWriter {
 	}
 
 	// The line endings between flow siblings `left` and `right`: the join rules of mdast-util-to-markdown and its GFM
-	// extensions, with picomark's own. `index` is the index of `left` in `parent`.
-	#between(left: number, right: number, parent: number, index: number): string {
+	// extensions, with picomark's own.
+	#between(left: number, right: number, parent: number): string {
 		const tree = this.#tree;
 		const leftKind = tree.kind(left);
 		const rightKind = tree.kind(right);
 
-		// Unlike remark-stringify, a table neither continues a block on the next line nor is continued by one: a table
-		// after a list or block quote would continue its last paragraph and move into that container. A table can
-		// interrupt a paragraph, so a tight item stays tight, unless its header row would read as a delimiter row, which
-		// would make the paragraph's last line the header.
-		if (leftKind === TABLE || (rightKind === TABLE && (leftKind !== PARAGRAPH || this.#delimiterHeader(right)))) {
+		// A table can interrupt a paragraph, unless its header row would read as a delimiter row, which would make the
+		// paragraph's last line the header. GitHub reads a definition right before a table as text.
+		if (
+			rightKind === TABLE &&
+			(leftKind === DEFINITION || (leftKind === PARAGRAPH && this.#delimiterHeader(right)))
+		) {
 			return '\n\n';
 		}
 
-		// `tightDefinitions`: no blank line between definitions. Definitions before a task item's paragraph stay tight,
-		// so the paragraph keeps its checkbox.
+		const parentKind = tree.kind(parent);
+		const task = this.#gfm && parentKind === ITEM && tree.flags(parent) & (CHECKED | UNCHECKED);
+
+		// `tightDefinitions`: no blank line between definitions. In a task item that starts with definitions, they stay
+		// tight up to its paragraph, which keeps its checkbox only then.
 		if (
 			leftKind === DEFINITION &&
-			((this.#settings.tightDefinitions && rightKind === DEFINITION) || this.#beforeTaskParagraph(parent, index))
+			(rightKind === DEFINITION
+				? this.#settings.tightDefinitions || (task && tree.kind(tree.first(parent)) === DEFINITION)
+				: rightKind === PARAGRAPH && task && taskParagraph(tree, right))
 		) {
 			return '\n';
 		}
-
-		const parentKind = tree.kind(parent);
 
 		if ((parentKind !== LIST && parentKind !== ITEM) || tree.flags(parent) & SPREAD) {
 			return '\n\n';
@@ -720,17 +668,13 @@ class MarkdownWriter {
 		return cells.length >= (tree.value(table).length || widest) && delimiterRow(header, 0, header.length) !== '';
 	}
 
-	#beforeTaskParagraph(parent: number, index: number): boolean {
-		return this.#gfm && this.#tree.kind(parent) === ITEM && index < this.#taskParagraph(parent)[1];
-	}
-
 	// The line endings between blocks in a tight list or list item: one, unless the blocks would then merge.
 	#tightBetween(left: number, right: number): string {
 		const tree = this.#tree;
 		const leftKind = tree.kind(left);
 		const rightKind = tree.kind(right);
 
-		if ((leftKind === DEFINITION || leftKind === PARAGRAPH) && !canInterrupt(tree, right)) {
+		if ((leftKind === DEFINITION || leftKind === PARAGRAPH || leftKind === TABLE) && !canInterrupt(tree, right)) {
 			// A block quote's first line of only `>` ends the paragraph without making the item loose.
 			return rightKind === QUOTE ? '\n>\n' : '\n\n';
 		}
@@ -745,12 +689,13 @@ class MarkdownWriter {
 		const tail = lastBlock(tree, left);
 		const tailKind = tree.kind(tail);
 
-		// A table without rows reads back as a paragraph.
+		// A table reads some blocks after it as rows, and one without rows reads back as a paragraph. Some parsers move a
+		// table into the list or block quote before it if that ends in a table.
 		if (
 			tailKind !== DEFINITION &&
 			tailKind !== PARAGRAPH &&
 			tailKind !== HTML &&
-			(tailKind !== TABLE || tree.first(tail))
+			(tailKind !== TABLE || (![leftKind, rightKind].includes(TABLE) && tree.first(tail)))
 		) {
 			return '\n';
 		}
@@ -790,6 +735,8 @@ class MarkdownWriter {
 			leftKind !== DEFINITION &&
 			(rightKind === PARAGRAPH ||
 				rightKind === DEFINITION ||
+				// It would continue the last paragraph of a list or block quote, and move into that container.
+				(rightKind === TABLE && leftKind !== PARAGRAPH) ||
 				(rightKind === HEADING && this.#headingAsSetext(right)))
 		);
 	}
@@ -807,37 +754,6 @@ class MarkdownWriter {
 			!attentionKind(tree.kind(first)) &&
 			/^["'(]/.test(this.#peek(first))
 		);
-	}
-
-	// The paragraph of a task item that gets the checkbox and its index: its first, after definitions only. Cached,
-	// as every join between those definitions asks.
-	#taskParagraph(item: number): [paragraph: number, index: number] {
-		const tree = this.#tree;
-		let result = this.#taskParagraphs.get(item);
-
-		if (result) {
-			return result;
-		}
-
-		result = [0, -1];
-
-		if (tree.flags(item) & (CHECKED | UNCHECKED)) {
-			let index = 0;
-
-			for (let child = tree.first(item); child; child = tree.next(child), index++) {
-				if (tree.kind(child) === PARAGRAPH) {
-					result = [child, index];
-				}
-
-				if (tree.kind(child) !== DEFINITION) {
-					break;
-				}
-			}
-		}
-
-		this.#taskParagraphs.set(item, result);
-
-		return result;
 	}
 
 	#phrasingIn(construct: number, n: number, before: string, after: string): string {
@@ -943,23 +859,19 @@ class MarkdownWriter {
 	}
 
 	#paragraph(n: number, before: string, after: string): string {
-		const tree = this.#tree;
-		const parent = tree.parent(n);
-		let checkbox = '';
-
-		if (this.#gfm && tree.kind(parent) === ITEM && this.#taskParagraph(parent)[0] === n) {
-			checkbox = tree.flags(parent) & CHECKED ? '[x] ' : '[ ] ';
-		}
-
-		// An empty task paragraph serializes as a paragraph of one space.
-		if (checkbox && !tree.first(n)) {
-			return checkbox + this.#safe(' ', before, after, this.#active | C.PHRASING);
-		}
+		const content = this.#phrasingIn(C.PHRASING, n, before, after);
 
 		// Unlike remark-stringify, no line can start another block, which would turn text into HTML, and whitespace at the
 		// start of HTML from plugins is encoded: it would widen a list item's content, so the blocks after it would leave
 		// the item, or make indented code.
-		return guardLines(checkbox + this.#phrasingIn(C.PHRASING, n, before, after), this.#gfm);
+		if (!this.#gfm || !taskParagraph(this.#tree, n)) {
+			return guardLines(content, this.#gfm);
+		}
+
+		const checkbox = this.#tree.flags(this.#tree.parent(n)) & CHECKED ? '[x] ' : '[ ] ';
+
+		// A checkbox needs content after it to be read.
+		return guardLines(checkbox + (content || encodeCharacterReference(SPACE)), true);
 	}
 
 	#heading(n: number): string {
@@ -1045,7 +957,7 @@ class MarkdownWriter {
 		let info = '';
 
 		if (lang) {
-			info = this.#safe(lang, marker, ' ', this.#active | (grave ? C.LANG_GRAVE : C.LANG_TILDE), GRAVE_ACCENT);
+			info = this.#safe(lang, marker, ' ', this.#active | (grave ? C.LANG_GRAVE : C.LANG_TILDE));
 
 			// Unlike remark-stringify, a leading `~` of the info string after a tilde fence is encoded, as it would
 			// lengthen the fence.
@@ -1057,7 +969,7 @@ class MarkdownWriter {
 		if (lang && meta) {
 			const active = this.#active | (grave ? C.META_GRAVE : C.META_TILDE);
 
-			info += ' ' + this.#safe(meta, ' ', '\n', active, GRAVE_ACCENT);
+			info += ' ' + this.#safe(meta, ' ', '\n', active);
 		}
 
 		return sequence + info + '\n' + (raw && raw + '\n') + sequence;
@@ -1086,11 +998,6 @@ class MarkdownWriter {
 	#bulletReadsAsRule(n: number, bullet: string): boolean {
 		const tree = this.#tree;
 		const first = tree.first(n);
-
-		if (!first) {
-			return false;
-		}
-
 		const parentItem = tree.parent(n);
 		const list = tree.parent(parentItem);
 
@@ -1101,7 +1008,6 @@ class MarkdownWriter {
 			!tree.prev(n) &&
 			tree.kind(parentItem) === ITEM &&
 			!tree.prev(parentItem) &&
-			tree.kind(list) === LIST &&
 			!tree.prev(list) &&
 			tree.kind(tree.parent(list)) === ITEM
 		) {
@@ -1121,16 +1027,16 @@ class MarkdownWriter {
 		return false;
 	}
 
-	// The bullet of list item `n`, the child of its list at `index`, and the spaces after it, up to its content.
-	#itemMarker(n: number, index: number): string {
+	// The bullet of list item `n`, the last opened in `list`, and the spaces after it, up to its content.
+	#itemMarker(n: number, list: FlowFrame): string {
 		const tree = this.#tree;
-		const parent = tree.parent(n);
+		const flags = tree.flags(list.node);
 		const settings = this.#settings;
-		let bullet = this.#bulletCurrent || settings.bullet;
+		let bullet = list.marker;
 
-		if (tree.kind(parent) === LIST && tree.flags(parent) & ORDERED) {
-			const start = tree.number(parent);
-			const offset = settings.incrementListMarker ? index : 0;
+		if (flags & ORDERED) {
+			const start = tree.starts.get(list.node) ?? 1;
+			const offset = settings.incrementListMarker ? list.index - 1 : 0;
 
 			// Past the largest number, items repeat it, which keeps them in the list. remark-stringify writes a number
 			// that turns the item into text.
@@ -1141,8 +1047,7 @@ class MarkdownWriter {
 
 		if (
 			settings.listItemIndent === 'tab' ||
-			(settings.listItemIndent === 'mixed' &&
-				((tree.kind(parent) === LIST && tree.flags(parent) & SPREAD) || tree.flags(n) & SPREAD))
+			(settings.listItemIndent === 'mixed' && (flags | tree.flags(n)) & SPREAD)
 		) {
 			size = Math.ceil(size / TAB_WIDTH) * TAB_WIDTH;
 		}
@@ -1188,14 +1093,7 @@ class MarkdownWriter {
 		const url = tree.value(n);
 		const child = tree.first(n);
 
-		if (
-			this.#settings.resourceLink ||
-			!url ||
-			tree.extra(n) ||
-			!child ||
-			tree.next(child) ||
-			tree.kind(child) !== TEXT
-		) {
+		if (this.#settings.resourceLink || tree.extra(n) || tree.next(child) || tree.kind(child) !== TEXT) {
 			return false;
 		}
 
@@ -1208,7 +1106,7 @@ class MarkdownWriter {
 		const raw = textContent(tree, n);
 		// Unlike remark-stringify, `mailto:` is dropped only when the rest parses back as an email autolink, so
 		// `[script](mailto:script)` doesn't turn into `<script>`.
-		const email = 'mailto:' + raw === url && autolink('<' + raw + '>', 0) === -(raw.length + 2);
+		const email = 'mailto:' + raw === url && !raw.includes(':') && autolink('<' + raw + '>', 0) === raw.length + 2;
 
 		return (raw === url || email) && AUTOLINK_URL.test(url);
 	}
@@ -1224,19 +1122,20 @@ class MarkdownWriter {
 
 		const value = (image ? '![' : '[') + this.#labelText(n, image) + '](';
 
-		return value + this.#resource(tree.value(n), tree.extra(n) || undefined, ')', this.#active | C.RESOURCE) + ')';
+		return value + this.#resource(tree.value(n), tree.extra(n) || undefined, ')') + ')';
 	}
 
 	#labelText(n: number, image: boolean): string {
 		return escapeFootnoteLike(
 			image
-				? escapeEmailAutolinks(this.#safe(textContent(this.#tree, n), '[', ']', this.#active | C.LABEL), ']')
+				? this.#safe(textContent(this.#tree, n), '[', ']', this.#active | C.LABEL)
 				: this.#phrasingIn(C.LABEL, n, '[', ']'),
 		);
 	}
 
 	// A destination, then a title unless it's undefined, before `end`: a `)`, or the line ending after a definition.
-	#resource(url: string, title: string | undefined, end: string, active: number): string {
+	#resource(url: string, title: string | undefined, end: string): string {
+		const active = this.#active;
 		const enclose = url ? needsEnclosing(url) : title !== undefined || end === '\n';
 		const destination = enclose
 			? '<' + this.#safe(url, '<', '>', active | C.DESTINATION_LITERAL) + '>'
@@ -1249,16 +1148,10 @@ class MarkdownWriter {
 		const quote = this.#settings.quote;
 
 		// Unlike remark-stringify, a title can't hold a blank line, which would leave the link or definition as text and
-		// its title as Markdown: the line ending before it is written as a character reference. A CRLF whose CR is encoded
-		// is encoded whole.
-		const escaped = this.#safe(
-			title,
-			quote,
-			quote,
-			active | (quote === '"' ? C.TITLE_QUOTE : C.TITLE_APOSTROPHE),
-		).replaceAll('&#xD;\n', '&#xD;&#xA;');
+		// its title as Markdown.
+		const escaped = this.#safe(title, quote, quote, active | (quote === '"' ? C.TITLE_QUOTE : C.TITLE_APOSTROPHE));
 
-		return destination + ' ' + quote + encodeBlankLines(escaped) + quote;
+		return destination + ' ' + quote + escaped + quote;
 	}
 
 	// Unlike remark-stringify, the label of reference or definition `n` as it was read, on one line, so it pairs as it did,
@@ -1306,12 +1199,12 @@ class MarkdownWriter {
 			// In the text of a link, a `]` would end it.
 			const close = this.#active & C.LABEL ? '\\]' : ']';
 			const text = image
-				? this.#text(textContent(tree, n), open, close)
+				? this.#safe(textContent(tree, n), open, close)
 				: this.#phrasingIn(C.PHRASING, n, open, close);
 			let label = '';
 
 			if (type === 'full' || !text) {
-				label = '\\[' + this.#text(association(tree, n), '\\[', close) + close;
+				label = '\\[' + this.#safe(association(tree, n), '\\[', close) + close;
 			} else if (type === 'collapsed') {
 				label = '\\[' + close;
 			}
@@ -1322,7 +1215,7 @@ class MarkdownWriter {
 		const text = this.#labelText(n, image);
 		const value = (image ? '![' : '[') + text + '][';
 
-		if (type === 'full' || !text || spaces(text) !== reference) {
+		if (type === 'full' || spaces(text) !== reference) {
 			return value + reference + ']';
 		}
 
@@ -1339,7 +1232,7 @@ class MarkdownWriter {
 			return '<!---->';
 		}
 
-		return '[' + label + ']: ' + this.#resource(tree.value(n), tree.extra(n) || undefined, '\n', this.#active);
+		return '[' + label + ']: ' + this.#resource(tree.value(n), tree.extra(n) || undefined, '\n');
 	}
 
 	#table(n: number): string {
@@ -1366,12 +1259,10 @@ class MarkdownWriter {
 	}
 
 	#tableCell(n: number): string {
-		const around = this.#settings.tableCellPadding ? ' ' : '|';
-
-		const value = encodeLeadingSpace(this.#phrasingIn(C.TABLE_CELL, n, around, around));
+		const value = encodeLeadingSpace(this.#phrasingIn(C.TABLE_CELL, n, '|', '|'));
 
 		// Without padding, a backslash at the end, which only raw HTML can have, would escape the `|` after the cell.
-		if (this.#settings.tableCellPadding === false && backslashesBefore(value, value.length) % 2) {
+		if (!this.#settings.tableCellPadding && backslashesBefore(value, value.length) % 2) {
 			return value + ' ';
 		}
 
@@ -1381,38 +1272,16 @@ class MarkdownWriter {
 	}
 }
 
-// The head of a list item with `marker`, before a first line that's `empty` or holds what `rule` has checked.
-function itemHead(marker: string, empty: boolean, rule: RuleCheck): string {
-	const bullet = marker.trimEnd();
-
-	addRule(rule, bullet);
-
-	// Unlike remark-stringify, an item whose first line, bullet included, would read as a thematic break
-	// (`- ---`, or `- - -` from nested lists) starts its content on the next line.
-	if (rule.marker !== -1 && rule.count >= MIN_RULE_MARKERS) {
-		rule.marker = 0;
-		rule.count = 0;
-		addRule(rule, bullet);
-
-		return bullet + '\n';
-	}
-
-	return empty ? bullet : marker;
-}
-
 // Whether the lists that block `n` starts with can interrupt a paragraph: only ones with a first item that isn't empty
 // can, and if they're ordered, only from 1. remark and Sätteri apply that to lists in other blocks too, as in `> 7. a`,
 // and read them as text, where escaped text and code would turn into HTML. A block quote then starts with a line of only
 // `>`, and other blocks after a blank line, which makes a tight item loose.
 function canInterrupt(tree: Tree, n: number): boolean {
 	for (let node = n; openEnded(tree.kind(node)); node = tree.first(node)) {
-		const start = tree.number(node);
+		const start = tree.starts.get(node) ?? 1;
 		const first = tree.first(node);
 
-		if (
-			tree.kind(node) === LIST &&
-			((tree.flags(node) & ORDERED && start > -1 && start !== 1) || (first && !tree.first(first)))
-		) {
+		if (tree.kind(node) === LIST && ((start > -1 && start !== 1) || (first && !tree.first(first)))) {
 			return false;
 		}
 	}
@@ -1443,30 +1312,15 @@ function frontmatterBlock(kind: number, value: string): string {
 	return fence + (value ? '\n' + value.replaceAll(/\r\n?/g, '\n') : '') + '\n' + fence;
 }
 
-function addRule(rule: RuleCheck, value: string): void {
-	for (let i = 0; i < value.length && rule.marker !== -1; i++) {
-		const code = value.charCodeAt(i);
-
-		if (isLineEnding(code)) {
-			return;
-		}
-
-		if (isSpace(code)) {
-			continue;
-		}
-
-		if (
-			(code !== ASTERISK && code !== HYPHEN_MINUS && code !== LOW_LINE) ||
-			(rule.marker && code !== rule.marker)
-		) {
-			rule.marker = -1;
-
-			return;
-		}
-
-		rule.marker = code;
-		rule.count++;
+// The first markers of the thematic break that a line with `bullet` before `rest` could be, or `NO_RULE`.
+function ruleMarkers(bullet: string, rest = NO_RULE): string {
+	if (rest === NO_RULE) {
+		return NO_RULE;
 	}
+
+	const markers = bullet + rest.replaceAll(/[ \t]/g, '');
+
+	return /^(?:-*|\**|_*)$/.test(markers) ? markers.slice(0, MIN_RULE_MARKERS) : NO_RULE;
 }
 
 // The first character of what `peek` looks at. A table cell reads `\|` as `|`, which can go on an email autolink from the

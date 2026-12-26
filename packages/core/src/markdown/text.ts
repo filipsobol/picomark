@@ -2,16 +2,12 @@ import { COLON, LEFT_SQUARE_BRACKET, LESS_THAN_SIGN, SPACE } from '../common/cha
 import { footnoteLabel } from '../syntax/footnote.ts';
 import { linkLabel } from '../syntax/link.ts';
 import { HTML_BLOCK_TAG, HTML_TAG, endsHtml, htmlType, inlineHtml } from '../syntax/raw-html.ts';
-import { backslashesBefore, isLineEnding, isSpace, matchEnd, skipSpace } from '../syntax/shared.ts';
+import { backslashesBefore, isLineEnding, isSpace, skipSpace } from '../syntax/shared.ts';
 import { encodeCharacterReference } from './escape.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
 
 export const FOOTNOTE_INDENT = '    ';
 
-const EMAIL_LOCAL = /[\w.!#$%&'*+/=?^`{|}~-]*/y;
-const EMAIL_REST = /(?:(@)[a-zA-Z\d.-]*)?(>)?/y;
-const EMAIL_LOCAL_NEXT = /^[\w.!#$%&'*+/=?^`{|}~@-]/;
-const EMAIL_DOMAIN_NEXT = /^[a-zA-Z\d.>-]/;
 // What starts a block quote, a fence, or an ATX heading or list item, which need a space, a tab or the end of the
 // line after their marker. Of the ordered items, only number 1 can interrupt a paragraph.
 const PARAGRAPH_INTERRUPT = /(?:>|```|~~~|(?:#{1,6}|[*+-]|0{0,8}1[.)])(?:[ \t]|$))/y;
@@ -20,8 +16,6 @@ const PARAGRAPH_INTERRUPT = /(?:>|```|~~~|(?:#{1,6}|[*+-]|0{0,8}1[.)])(?:[ \t]|$
 const RULE_OR_DELIMITER_ROW = /^[-*_=|: \t]*$/;
 const RULE_OR_SETEXT = /^[-*_= \t]*$/;
 const LINE_ENDING = /[\r\n]/;
-// A line ending before a blank line, keeping a CRLF together: a raw CR before an encoded LF would read back as an LF.
-const BEFORE_BLANK_LINE = /(?:\r\n|\r(?!\n)|\n)(?=[ \t]*[\r\n])/g;
 
 export function hasLineEnding(value: string): boolean {
 	return value.includes('\n') || value.includes('\r');
@@ -93,49 +87,6 @@ export function interruptsParagraph(line: string, gfm: boolean, syntax: SyntaxHo
 		(line.charCodeAt(i) === LESS_THAN_SIGN && htmlType(line, i, line.length, true) !== 0) ||
 		// Also true for a blank line. `|` and `:` only matter for remark-gfm's table delimiter rows.
 		(gfm ? RULE_OR_DELIMITER_ROW : RULE_OR_SETEXT).test(line)
-	);
-}
-
-// Unlike remark-stringify, a `<` that could start an email autolink, which the escapes for tags miss when the address
-// starts with a character other than a letter (`<$@b.c>`), gets a backslash. The address may go on past the text in
-// what `after` starts (`<$*x*@b.c>`), and a table cell reads `\|` as `|`, so the scan allows for both.
-export function escapeEmailAutolinks(value: string, after: string): string {
-	return value.replaceAll('<', (angle, i: number) =>
-		backslashesBefore(value, i) % 2 === 0 && emailAutolinkStart(value, i + 1, after) ? '\\<' : angle,
-	);
-}
-
-function emailAutolinkStart(value: string, start: number, after: string): boolean {
-	let end = matchEnd(EMAIL_LOCAL, value, start);
-
-	// A loop, as a regex that repeats a group overflows the stack on megabytes of text.
-	while (value.startsWith('\\|', end)) {
-		end = matchEnd(EMAIL_LOCAL, value, end + 2);
-	}
-
-	EMAIL_REST.lastIndex = end;
-
-	const [rest, at, close] = EMAIL_REST.exec(value)!;
-
-	// The local part can't be empty.
-	if (at && end === start) {
-		return false;
-	}
-
-	if (close) {
-		return at !== undefined;
-	}
-
-	return end + rest.length === value.length && (at ? EMAIL_DOMAIN_NEXT : EMAIL_LOCAL_NEXT).test(after);
-}
-
-// Encodes the line endings before blank lines. A lone backslash before one would then escape the `&`, so it's doubled.
-export function encodeBlankLines(value: string): string {
-	return value.replaceAll(BEFORE_BLANK_LINE, (end, i: number) =>
-		[...end].reduce(
-			(result, character) => result + encodeCharacterReference(character.charCodeAt(0)),
-			backslashesBefore(value, i) % 2 ? '\\' : '',
-		),
 	);
 }
 

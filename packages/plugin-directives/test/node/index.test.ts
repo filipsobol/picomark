@@ -260,3 +260,9 @@ test.each([
 
 	expect(time(NESTED + content) / single).toBeLessThan(10);
 });
+
+test('a blank line in a directive keeps the list around it tight', () => {
+	expect(markdownToHtml('- \n  :::n\n\n-\n\n', { syntax })).toBe(
+		'<ul>\n<li>\n<div>\n</div>\n</li>\n<li></li>\n</ul>\n',
+	);
+});

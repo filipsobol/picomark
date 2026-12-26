@@ -144,6 +144,27 @@ test('htmlToMarkdown reads the content of a noscript in the page like the same H
 	expect(div.querySelector('noscript')!.firstChild!.nodeType).toBe(Node.TEXT_NODE);
 	expect(htmlToMarkdown(div)).toBe('a![x](x.png)b\n');
 	expect(htmlToMarkdown(div)).toBe(htmlToMarkdown(html));
+
+	// Scripts can add elements to it.
+	div.querySelector('noscript')!.replaceChildren(Object.assign(new Image(), { alt: 'y' }));
+	expect(htmlToMarkdown(div)).toBe('a![y]()b\n');
+});
+
+test('htmlToMarkdown leaves out what scripts add to elements without content in HTML', () => {
+	const names = 'area basefont bgsound col colgroup embed frame frameset keygen link meta param source track'.split(
+		' ',
+	);
+	const div = document.createElement('div');
+
+	for (const name of names) {
+		const element = document.createElement(name);
+
+		element.append(name);
+		div.append(element);
+	}
+
+	div.append('shown');
+	expect(htmlToMarkdown(div)).toBe('shown\n');
 });
 
 test('htmlToMarkdown lowercases tag names in documents other than HTML, as hast-util-from-dom does', () => {
@@ -331,6 +352,16 @@ test.each<[string, () => Node]>([
 
 	expect(() => htmlToMdast(table())).toThrow(new RangeError('picomark: the output would be too large'));
 	expect(htmlToMdast(withExtra).children[0].type).toBe('table');
+});
+
+test('htmlToMdast from @picomark/browser/html puts the content of a table row without its table in a cell', () => {
+	const row = document.createElement('tr');
+
+	row.append('a');
+
+	expect(htmlToMdast(row).children).toMatchObject([
+		{ type: 'tableRow', children: [{ type: 'tableCell', children: [{ type: 'text', value: 'a' }] }] },
+	]);
 });
 
 test('htmlToMarkdown from @picomark/browser/html counts each DOM node it reads as input, even an empty one', () => {

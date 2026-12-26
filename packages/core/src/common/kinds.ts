@@ -112,14 +112,13 @@ export function attentionKind(kind: number): boolean {
 export const CLEAN = 512;
 // Paragraphs, also in the block parser: the label of a directive.
 export const LABEL = 64;
-// Lists and items: `spread` in mdast; LOOSE is CommonMark looseness, which decides paragraph wrapping.
+// Lists and items: `spread` in mdast. LOOSE, only on lists, is CommonMark looseness, which decides paragraph wrapping:
+// the parser sets it, and in trees, the HTML renderer.
 export const ORDERED = 1;
 export const SPREAD = 2;
 export const LOOSE = 4;
 export const UNCHECKED = 8;
 export const CHECKED = 16;
-// Ordered lists: the start of one without a start. Not an integer, unlike any start from mdast or HTML.
-export const NO_START: number = -Infinity;
 // Code and block HTML: the block ended with a line ending.
 export const NEWLINE = 1;
 // HTML that a plugin inserted as a `raw` node.

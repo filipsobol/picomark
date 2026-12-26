@@ -19,7 +19,7 @@ The file paths on the architecture pages are relative to `packages/core/src/`, u
 
 `markdownToHtml` in `lite.ts` works in four steps:
 
-1. It removes a byte order mark (BOM), and turns every line ending into `\n`. Then it finds where the [frontmatter](options.md) ends.
+1. It removes a byte order mark (BOM), turns every line ending into `\n`, and every NUL character into U+FFFD. Then it finds where the [frontmatter](options.md) ends.
 2. `Blocks.parse` (`parse/block.ts`) goes through the document line by line and finds its blocks, such as paragraphs, lists and code. It doesn't parse the text inside the blocks yet. On the way, it collects link definitions and footnotes.
 3. `renderBlocks` (`render/blocks.ts`) goes through the blocks and writes their HTML. For the text in each block, `Inline.collect` (`parse/inline.ts`) finds the links, emphasis and code, and `InlineRenderer` (`render/inline.ts`) writes them. Plain text and code spans at the start of a block skip `Inline.collect`.
 4. `renderFootnotes` adds the footnotes at the end, in the order of their first reference.
@@ -95,7 +95,7 @@ A few kilobytes of hostile input could produce gigabytes of output. To prevent t
 | Markdown output that parses back into a different tree | `markdown/escape.ts` if a character needs escaping. `markdown/normalize.ts` if Markdown can't express the shape of the tree. `#between` in `markdown/writer.ts` if two blocks merge. |
 | HTML element that's converted wrongly | `HANDLER_GROUPS` in `html/converter.ts`. For a new attribute, also `ATTRIBUTES` in `html/hast.ts`. |
 | New limit | `common/budget.ts` for the size of the output, `tree/visit.ts` for plugins, or `html/hast.ts` for HTML |
-| New entry point | `package.json` and `rolldown.config.mjs` of the package, and `packages/tests/node/entries.test.ts` |
+| New entry point | `exports` in the `package.json` of the package, and `packages/tests/node/entries.test.ts` |
 | Ready-made plugin | A new package. The [Adding a package](development.md#adding-a-package) section of the development guide explains how. |
 
 Document each new option on the [Options](options.md) page, each new limit on the [Security and limits](security.md) page, and each new `ctx` method on the [Plugin API](plugin-api.md) page.

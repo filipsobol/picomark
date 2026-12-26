@@ -99,8 +99,8 @@ export type Plugin = {
  */
 export type Context = {
 	/**
-	 * The text that `position` offsets point into: the Markdown without a byte order mark, or the HTML for
-	 * `htmlToMarkdown`. It's empty in `@picomark/browser/html`.
+	 * The text that `position` offsets point into: the Markdown without a byte order mark and with U+FFFD instead of NUL,
+	 * or the HTML for `htmlToMarkdown`. It's empty in `@picomark/browser/html`.
 	 */
 	readonly source: string;
 	/** Returns the parent of `node`, or `null` for the root. */

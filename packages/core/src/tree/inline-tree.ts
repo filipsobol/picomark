@@ -25,7 +25,7 @@ export class InlineBuilder {
 	readonly #inline: Inline;
 	readonly #tree: Tree;
 
-	#block: Anchors = { anchors: null };
+	#block: Anchors = [];
 	#base = 0;
 	#textFrom = -1;
 	#textTo = 0;
@@ -66,7 +66,7 @@ export class InlineBuilder {
 		return at + (source.charCodeAt(at) === CARRIAGE_RETURN && source.charCodeAt(at + 1) === LINE_FEED ? 2 : 1);
 	}
 
-	#piece(text: string, from: number, to: number, value: string | null, clean: boolean): void {
+	#piece(text: string, from: number, to: number, value?: string): void {
 		if (from === to) {
 			return;
 		}
@@ -77,7 +77,7 @@ export class InlineBuilder {
 
 		this.#textTo = to;
 		this.#value += value ?? text.slice(from, to);
-		this.#clean &&= clean;
+		this.#clean &&= value === undefined;
 	}
 
 	#flush(parent: number): void {
@@ -123,10 +123,10 @@ export class InlineBuilder {
 			switch (slotKind[slot]) {
 				case RUN:
 				case DELIMITER:
-					this.#piece(text, from, to, null, true);
+					this.#piece(text, from, to);
 					break;
 				case VALUE:
-					this.#piece(text, from, to, inline.value[slot], false);
+					this.#piece(text, from, to, inline.value[slot]);
 					break;
 				case LEAF:
 					this.#flush(parent);

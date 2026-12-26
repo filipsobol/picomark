@@ -1,5 +1,5 @@
 import { LINE_FEED } from '../common/chars.ts';
-import { DEFINITION, HEADING, LOOSE, ROOT, SPREAD, TABLE } from '../common/kinds.ts';
+import { DEFINITION, HEADING, ITEM, LIST, LOOSE, ROOT, SPREAD, TABLE } from '../common/kinds.ts';
 import { inlineEnd, trimInline } from '../syntax/shared.ts';
 import type { Anchors } from '../syntax/shared.ts';
 
@@ -34,12 +34,9 @@ const BASE = 14;
 const ANCHORS = 15;
 const STRIDE = 16;
 
-// Flags, with SPREAD and LOOSE (kinds.ts), which lists and items keep in trees.
-export const BLANK = 8;
+// Flags, with SPREAD (kinds.ts), which lists and items keep in trees, and LOOSE.
 export const TASK = 32;
 
-const TRAILING_BLANK = 16;
-const ENDS_BLANK = BLANK | TRAILING_BLANK;
 const BUILT = -1;
 const INITIAL_BLOCKS = 256;
 // The most blocks whose storage `release` keeps for the next call, so one huge document isn't retained.
@@ -60,7 +57,7 @@ export class BlockData {
 	size: Block = ROOT_BLOCK;
 	private fields: Int32Array<ArrayBuffer> = NO_FIELDS;
 	private readonly strings: string[] = [''];
-	private readonly maps: Anchors[] = [{ anchors: null }];
+	private readonly maps: Anchors[] = [[]];
 
 	constructor(source: string) {
 		this.source = source;
@@ -125,42 +122,20 @@ export class BlockData {
 	hasFlag(block: Block, flag: number): boolean {
 		return (this.fields[block + FLAGS] & flag) !== 0;
 	}
-	setFlag(block: Block, flag: number, on = true): void {
-		const flags = this.fields[block + FLAGS];
-
-		this.fields[block + FLAGS] = on ? flags | flag : flags & ~flag;
+	setFlag(block: Block, flag: number): void {
+		this.fields[block + FLAGS] |= flag;
 	}
 
-	carryBlank(container: Block): void {
-		const last = this.last(container);
+	// remark splits CommonMark looseness: blank lines between items spread the list, blank lines between children spread the
+	// item. `list` is what `block` is in, if `block` is an item.
+	spread(block: Block, list: Block): void {
+		const kind = this.kind(block);
 
-		if (last !== 0) {
-			this.setFlag(container, TRAILING_BLANK, (this.fields[last + FLAGS] & ENDS_BLANK) !== 0);
-		}
-	}
-
-	// remark splits CommonMark looseness: blank lines between items spread the list, blank lines between children spread the item.
-	spread(list: Block): void {
-		const fields = this.fields;
-		const listEnd = fields[list + END];
-
-		for (let item = list + STRIDE; item < listEnd; item = fields[item + END]) {
-			const end = fields[item + END];
-			const flags = fields[item + FLAGS];
-			let spread = false;
-
-			for (let child = item + STRIDE; child < end && !spread; child = fields[child + END]) {
-				spread = fields[child + END] < end && (fields[child + FLAGS] & ENDS_BLANK) !== 0;
-			}
-
-			if (end < listEnd && (flags & ENDS_BLANK) !== 0) {
-				fields[list + FLAGS] |= LOOSE | SPREAD;
-			}
-
-			if (spread) {
-				fields[list + FLAGS] |= LOOSE;
-				fields[item + FLAGS] |= SPREAD;
-			}
+		if (kind === LIST) {
+			this.setFlag(block, LOOSE | SPREAD);
+		} else if (kind === ITEM) {
+			this.setFlag(block, SPREAD);
+			this.setFlag(list, LOOSE);
 		}
 	}
 
@@ -243,8 +218,9 @@ export class BlockData {
 	anchors(block: Block): Anchors {
 		return this.maps[this.fields[block + ANCHORS]];
 	}
-	setAnchors(block: Block, anchors: Anchors): void {
-		this.fields[block + ANCHORS] = this.maps.push(anchors) - 1;
+	// TODO(0.6.0): accept only the array. `@picomark/plugin-directives` 0.5.0 passes an object.
+	setAnchors(block: Block, value: Anchors | { anchors: Anchors }): void {
+		this.fields[block + ANCHORS] = this.maps.push('anchors' in value ? value.anchors : value) - 1;
 	}
 
 	text(block: Block): string {

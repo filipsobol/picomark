@@ -35,11 +35,11 @@
 		"access": "public"
 	},
 	"scripts": {
-		"build": "rolldown -c",
+		"build": "rolldown -c ../../rolldown.base.mjs",
 		"prepack": "pnpm run build"
 	},
 	"dependencies": {
-		"@picomark/node": "workspace:^"
+		"@picomark/node": "workspace:*"
 	},
 	"devDependencies": {
 		"vite": "8.4.4"
