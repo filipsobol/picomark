@@ -57,6 +57,7 @@ Most tests are in `packages/tests`, because they cover several packages. Plugins
 | Is HTML converted the same as by `rehype-remark`? | `node/html-markdown.test.ts` |
 | Do syntax plugins work the same as remark's? | `node/syntax.test.ts` |
 | Do both paths to HTML give the same result? | `node/tree.test.ts`, and the `paths` fuzzer |
+| Do HTML and hast stay the same after plugins edit the tree? | The `edits` fuzzer |
 | Does hostile input take linear time and stay within the limits? | `node/pathological.test.ts` |
 | Does each entry point load only what it should? | `node/entries.test.ts` |
 | Does it work in real browsers? | `browser/` |

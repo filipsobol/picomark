@@ -13,6 +13,7 @@ const COUNTS: Record<string, number> = {
 	html: 40_000,
 	trees: 20_000,
 	paths: 100_000,
+	edits: 40_000,
 	escape: 40_000,
 	safePlugins: 20_000,
 	idempotent: 50_000,

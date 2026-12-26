@@ -177,23 +177,35 @@ export function enterTable(renderer: HtmlRenderer, n: number): void {
 }
 
 export function enterRow(renderer: HtmlRenderer, n: number): void {
-	renderer.column = 0;
+	renderer.columns.push(0);
 	renderer.html += renderer.open(n, '<tr>\n');
 }
 
 export function enterCell(renderer: HtmlRenderer, n: number): boolean {
 	const tree = renderer.tree;
-	const table = tree.parent(tree.parent(n));
-	const align = tree.value(table);
+	const row = tree.parent(n);
+
+	// Like remark-rehype, a cell that a plugin put outside a row is a `td`.
+	if (tree.kind(row) !== ROW) {
+		renderer.html += renderer.open(n, TD.n);
+
+		return true;
+	}
+
+	const aligns = rowAligns(tree, row);
 	const tags = cellTags(tree, n);
+	const columns = renderer.columns;
+	const column = columns[columns.length - 1];
 
 	// Like cmark-gfm, cells beyond the delimiter row's are dropped.
-	if (renderer.column >= align.length && !(tree.flags(table) & NO_ALIGN)) {
+	if (aligns !== undefined && column >= aligns.length) {
 		return false;
 	}
 
+	columns[columns.length - 1]++;
+
 	// The `align` attribute, between `<th` or `<td` and `>`.
-	const attribute = tags[align[renderer.column++] ?? 'n'].slice(3, -1);
+	const attribute = tags[aligns?.[column] ?? 'n'].slice(3, -1);
 
 	renderer.html += renderer.open(n, tags.n, renderer.sets(n, 'align') ? '' : attribute);
 
@@ -214,11 +226,11 @@ export function exitTable(renderer: HtmlRenderer, n: number): void {
 
 export function exitRow(renderer: HtmlRenderer, n: number): void {
 	const tree = renderer.tree;
-	const align = tree.value(tree.parent(n));
+	const aligns = rowAligns(tree, n) ?? '';
 	const tags = cellTags(tree, n);
 
-	for (; renderer.column < align.length; renderer.column++) {
-		renderer.html += tags[align[renderer.column]] + tags.end;
+	for (let column = renderer.columns.pop()!; column < aligns.length; column++) {
+		renderer.html += tags[aligns[column]] + tags.end;
 	}
 
 	renderer.html += renderer.close(n, '</tr>\n');
@@ -231,7 +243,15 @@ export function exitCell(renderer: HtmlRenderer, n: number): void {
 function cellTags(tree: Tree, n: number): typeof TH {
 	const row = tree.kind(n) === ROW ? n : tree.parent(n);
 
-	return tree.prev(row) ? TD : TH;
+	return tree.kind(row) !== ROW || tree.prev(row) ? TD : TH;
+}
+
+// One alignment letter per column, or undefined if `row` keeps its own number of cells: its table has no `align`, or a
+// plugin put it outside a table.
+export function rowAligns(tree: Tree, row: number): string | undefined {
+	const table = tree.parent(row);
+
+	return tree.kind(table) === TABLE && !(tree.flags(table) & NO_ALIGN) ? tree.value(table) : undefined;
 }
 
 // GFM unescapes pipes before inline parsing; `anchors` gets the shifted offsets mapped back to the source.

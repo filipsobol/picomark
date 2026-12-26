@@ -8,6 +8,7 @@ import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } f
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { markdownToHtml as liteToHtml } from '@picomark/node/lite';
 import { normalizeLabel, normalizeUri } from '../../core/src/syntax/link.ts';
+import { htmlText } from '../../core/src/syntax/raw-html.ts';
 import { escapeHtml } from '../../core/src/syntax/shared.ts';
 import { alerts } from '../../plugin-alerts/src/index.ts';
 import { cjk } from '../../plugin-cjk/src/index.ts';
@@ -21,7 +22,7 @@ import { checkEscaping, checkSafe } from './escape.ts';
 import { checkPositions } from './positions.ts';
 import { resolver, walk } from './walk.ts';
 import type { Directive } from '../../plugin-directives/src/index.ts';
-import type { MdastNode, MarkdownToMarkdownOptions, Plugin, Syntax } from '@picomark/node';
+import type { Content, Context, MdastNode, MarkdownToMarkdownOptions, NodeView, Plugin, Syntax } from '@picomark/node';
 
 export type Random = () => number;
 /** A failing input: the generated parts (joined, the input), the options, and what went wrong. */
@@ -500,6 +501,26 @@ const withTitle = ({ attributes }: Directive) => ({ hName: 'div', hProperties: {
 const stringifier = unified().use(rehypeStringify, { allowDangerousHtml: true });
 const hastToHtml = (tree: ReturnType<typeof markdownToHast>) => stringifier.stringify(tree as never);
 
+const BLOCK_TAGS = 'blockquote|div|h[1-6]|hr|li|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul';
+const SPACE_NEXT_TO_BLOCKS = new RegExp(String.raw`[ \t\n]*(</?(?:${BLOCK_TAGS})(?: [^<>]*)?>)[ \t\n]*`, 'g');
+
+// HTML without what differs between markdownToHtml and rehype-stringify, but renders the same.
+export const sameSpelling = (output: string): string =>
+	output
+		// Only markdownToHtml escapes `<` in attributes.
+		.replaceAll(/<(?:a|code|img)(?: [\w-]+="[^"]*")+/g, (tag) => tag.replaceAll('&lt;', '<'))
+		.replaceAll('&#x3C;', '&lt;')
+		.replaceAll('&#x26;', '&amp;')
+		.replaceAll('&gt;', '>')
+		.replaceAll('&quot;', '"')
+		.replaceAll(/&#x(\w+);/g, (_, code: string) => String.fromCodePoint(parseInt(code, 16)))
+		.replaceAll('\0', '\uFFFD')
+		// markdownToHast drops spaces around line endings in text, but not in code blocks.
+		.replaceAll(/<pre><code.*?<\/code><\/pre>|[ \t]*([\r\n])[ \t]*/gs, (all, ending) => ending ?? all)
+		.replaceAll(' />', '>')
+		.replaceAll(SPACE_NEXT_TO_BLOCKS, '$1')
+		.trim();
+
 // Math, directives and CJK emphasis, and what they're made of.
 const syntax = [math(), directives(), cjk()];
 const SYNTAX = [
@@ -750,6 +771,43 @@ function addSyntax(random: Random, node: MdastNode): MdastNode {
 	return { type: 'containerDirective', name: 'a', attributes, children };
 }
 
+// Edits of plugins, each to one node that has children.
+const EDITS: Record<string, (node: NodeView, ctx: Context, content: Content) => void> = {
+	// As the plugin docs describe for elements around other nodes.
+	wrap: (node, ctx) => ctx.replace(node, { type: 'blockquote', data: { hName: 'tfoot' }, children: [node] }),
+	link: (node, ctx) =>
+		ctx.replace(node, { type: 'paragraph', children: [{ type: 'link', url: '/u', children: [node] }] }),
+	append: (node, ctx, content) => ctx.append(node, content),
+	insert: (node, ctx, content) => ctx.insertBefore(node, content),
+	remove: (node, ctx) => ctx.remove(node),
+	attribute: (node, ctx) => node.type !== 'footnoteDefinition' && ctx.setAttribute(node, 'id', 'x'),
+};
+
+// What random tokens rarely make.
+const EDIT_TOKENS = ['\n\n| a | b | c |\n| - | :-: | -: |\n| d | e | f |\n| g |\n\n', '\n\n- [x] a\n- b\n\n'];
+
+EDIT_TOKENS.push('![a\\\nb `c\nd`](u)', '\n\n```\n\n```\n\n');
+
+// Where markdownToHtml and markdownToHast differ on purpose, by name. Each plugin changes only the nodes that would show
+// the difference. The edits don't make the other differences: `hName: 'p'`, changed classes of task items, and inline
+// nodes next to blocks.
+const KEPT_DIFFERENCES: Plugin[] = [
+	{
+		name: 'nodes in rows that are not cells, which only markdownToHast makes cells of',
+		tableRow(row, ctx) {
+			for (const node of row.children) {
+				if (node.type !== 'tableCell') {
+					ctx.replace(node, { type: 'tableCell', children: [node] });
+				}
+			}
+		},
+	},
+	{
+		name: 'comments, which only markdownToHtml counts as content',
+		html: (node, ctx) => void (htmlText(node.value).trim() === '' && ctx.remove(node)),
+	},
+];
+
 export const fuzzers: Record<string, Fuzzer> = {
 	/** markdownToMarkdown of Markdown with random style options. */
 	markdown: {
@@ -817,6 +875,39 @@ export const fuzzers: Record<string, Fuzzer> = {
 			}
 
 			return repeatsIds(direct) ? { problem: 'repeated ids', output: direct } : undefined;
+		},
+	},
+	/** markdownToHtml and markdownToHast render the same after plugins edited the tree, apart from KEPT_DIFFERENCES. */
+	edits: {
+		generate: (random) => ({
+			parts: tokens(random, [...MARKDOWN_TOKENS, ...Array.from({ length: 20 }, () => EDIT_TOKENS).flat()], 8),
+			options: {
+				allowDangerousHtml: random() < 0.3,
+				edits: Array.from({ length: Math.floor(random() * 3) }, () => ({
+					action: pick(random, Object.keys(EDITS)),
+					at: random(),
+					content: flow(random, 1),
+				})),
+			},
+		}),
+		check(input, { allowDangerousHtml, edits }) {
+			const edit: Plugin = {
+				name: 'edits',
+				before(root, ctx) {
+					for (const { action, at, content } of edits as { action: string; at: number; content: Content }[]) {
+						const nodes = [...ctx.descendants(root)].filter((node) => node.children.length > 0);
+
+						if (nodes.length > 0) {
+							EDITS[action](nodes[Math.floor(at * nodes.length)], ctx, content);
+						}
+					}
+				},
+			};
+			const options = { allowDangerousHtml: allowDangerousHtml as boolean, plugins: [edit, ...KEPT_DIFFERENCES] };
+			const output = sameSpelling(markdownToHtml(input, options));
+			const hast = sameSpelling(hastToHtml(markdownToHast(input, options)));
+
+			return output === hast ? undefined : { problem: 'hast differs: ' + hast, output };
 		},
 	},
 	/**

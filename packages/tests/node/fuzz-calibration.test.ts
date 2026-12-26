@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { markdownToHtml, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { checkEscaping, checkSafe } from '../fuzz/escape.ts';
-import { gained, repeatsIds } from '../fuzz/fuzz.ts';
+import { gained, repeatsIds, sameSpelling } from '../fuzz/fuzz.ts';
 import { checkPositions } from '../fuzz/positions.ts';
 import type { MdastNode } from '@picomark/node';
 
@@ -66,11 +66,35 @@ test.each<[string, string, string, string]>([
 	expect(checkEscaping(html.replace(from, to), tree, false)).toContain(problem);
 });
 
+test('checkEscaping() keeps the text after raw HTML with an unclosed comment in an image description', () => {
+	const markdown = '![<!X<!--a>b](/u)';
+
+	expect(checkEscaping(markdownToHtml(markdown), markdownToMdast(markdown), false)).toBeUndefined();
+});
+
 test('repeatsIds() reports a repeated footnote id', () => {
 	const html = markdownToHtml('a[^x]\n\n[^x]: n');
 
 	expect(repeatsIds(html)).toBe(false);
 	expect(repeatsIds(html.replace('id="footnote-label"', 'id="user-content-fn-x"'))).toBe(true);
+});
+
+test.each([
+	['<tr>\n<td>a</td>\n<td></td>\n</tr>', '<tr><td>a</td></tr>'],
+	['<td align="left">a</td>', '<td>a</td>'],
+	['<tr><th>a</th></tr>', '<tr></tr>'],
+	['<img src="u" alt="a b" />', '<img src="u" alt="ab">'],
+	['<pre><code>\n</code></pre>', '<pre><code></code></pre>'],
+	['<p>a <em>b</em></p>', '<p>a<em>b</em></p>'],
+	['&amp;lt;', '&lt;'],
+	['&lt;b>', '<b>'],
+	['<pre><code>a\n  b</code></pre>', '<pre><code>a\nb</code></pre>'],
+])('sameSpelling() keeps %j apart from %j', (html, other) => {
+	expect(sameSpelling(html)).not.toBe(sameSpelling(other));
+});
+
+test('sameSpelling() hides how rehype-stringify writes the same HTML', () => {
+	expect(sameSpelling('<p>\n&quot;a&amp;&lt;b&gt;<br />\n</p>\n')).toBe(sameSpelling('<p>"a&#x26;&#x3C;b><br></p>'));
 });
 
 // Points on the first line, so changed offsets keep matching lines and columns.

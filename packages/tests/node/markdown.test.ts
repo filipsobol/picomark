@@ -318,6 +318,18 @@ test('markdownToMarkdown puts a blank line before a nested list that remark woul
 	expect(markdownToMarkdown('- a\n  - 1. +')).toBe('* a\n\n  * 1. -\n');
 });
 
+test('markdownToMarkdown keeps the words around a hard line break in an image description apart', () => {
+	expect(markdownToMarkdown('![a\\\nb](u)')).toBe('![a b](u)\n');
+	expect(markdownToMarkdown('![a\\\nb][c]\n\n[c]: u')).toBe('![a b][c]\n\n[c]: u\n');
+});
+
+test.each(['```\n\n```\n', '* ```\n\n  ```\n', '```\n```\n'])(
+	'markdownToMarkdown keeps %j, code of one or no line',
+	(code) => {
+		expect(markdownToMarkdown(code)).toBe(code);
+	},
+);
+
 test('markdownToMarkdown keeps an item with a table tight, unless the next block would become a row', () => {
 	const tight = '* a\n  | h |\n  | - |\n  | c |\n  ```\n  x\n  ```\n  | h |\n  | - |\n  # b\n* c\n';
 	const table = '<table><tr><th>h</th></tr></table>';

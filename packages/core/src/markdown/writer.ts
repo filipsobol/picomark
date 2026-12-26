@@ -47,6 +47,7 @@ import {
 	INLINE_CODE,
 	INLINE_MATH,
 	MATH,
+	NEWLINE,
 	DIRECTIVE,
 	LABEL,
 	LINK,
@@ -972,7 +973,8 @@ class MarkdownWriter {
 			info += ' ' + this.#safe(meta, ' ', '\n', active);
 		}
 
-		return sequence + info + '\n' + (raw && raw + '\n') + sequence;
+		// Unlike remark-stringify, code of one blank line keeps it.
+		return sequence + info + '\n' + (raw || tree.flags(n) & NEWLINE ? raw + '\n' : '') + sequence;
 	}
 
 	// The bullet of list `n`, inside its `list` construct. A list right after another one takes the other bullet, which
@@ -1128,7 +1130,7 @@ class MarkdownWriter {
 	#labelText(n: number, image: boolean): string {
 		return escapeFootnoteLike(
 			image
-				? this.#safe(textContent(this.#tree, n), '[', ']', this.#active | C.LABEL)
+				? this.#safe(textContent(this.#tree, n, true, ' '), '[', ']', this.#active | C.LABEL)
 				: this.#phrasingIn(C.LABEL, n, '[', ']'),
 		);
 	}
@@ -1199,7 +1201,7 @@ class MarkdownWriter {
 			// In the text of a link, a `]` would end it.
 			const close = this.#active & C.LABEL ? '\\]' : ']';
 			const text = image
-				? this.#safe(textContent(tree, n), open, close)
+				? this.#safe(textContent(tree, n, true, ' '), open, close)
 				: this.#phrasingIn(C.PHRASING, n, open, close);
 			let label = '';
 

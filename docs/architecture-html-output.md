@@ -36,7 +36,7 @@ Footnotes are numbered in the order of their first reference, not in the order o
 
 ## hast
 
-`toHast` (`tree/to-hast.ts`) makes the same tree as `remark-rehype`, except for [raw HTML and unsafe links](security.md#raw-html-and-links). It shares little code with the HTML renderers, because hast has information that HTML text doesn't, such as positions. So a change to the HTML usually needs the same change in `toHast`.
+`toHast` (`tree/to-hast.ts`) makes the same tree as `remark-rehype`, except for [raw HTML and unsafe links](security.md#raw-html-and-links), and a few rare cases. It shares little code with the HTML renderers, because hast has information that HTML text doesn't, such as positions. So a change to the HTML usually needs the same change in `toHast`.
 
 In a few rare cases, HTML and hast differ on purpose: `markdownToHtml` follows GitHub, but `markdownToHast` follows `remark-rehype`.
 

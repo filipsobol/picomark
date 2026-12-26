@@ -23,10 +23,12 @@ const set = (type: Type, field: string, value: unknown) =>
 	edit(type, (node, ctx) => ctx.set(node, field as 'value', value as string));
 
 const AFTER_BREAKS = 'a\\\n[  b](u) a\\\n[*b*](u) a\\\n![  b](u)';
+const IMAGE_BREAKS = '![`a\nb` c\\\nd e[^1]](u)\n\n[^1]: n';
+const BLANK_CODE = '```\n\n```';
 const inputs = [
 	...fixtures,
 	...['spec.json', 'gfm-spec.json', 'footnotes.json'].flatMap(examples),
-	...[AFTER_BREAKS, '![`a\nb` c\\\nd e[^1]](u)\n\n[^1]: n', 'x[^1]\n\n[^1]: a\n\n    [c]: /u\n', '- [ ] a\n- b'].map(
+	...[AFTER_BREAKS, IMAGE_BREAKS, BLANK_CODE, 'x[^1]\n\n[^1]: a\n\n    [c]: /u\n', '- [ ] a\n- b'].map(
 		(markdown) => ({ name: JSON.stringify(markdown), markdown }),
 	),
 ];
@@ -53,6 +55,10 @@ const REMARK_HAST_DIFFERENCES = new Set([
 	// Spaces at the start of a link after a break stay, as in `markdownToHtml`. remark-rehype removes them. Both render
 	// the same.
 	JSON.stringify(AFTER_BREAKS),
+	// Line breaks in image descriptions are spaces, as in `markdownToHtml`. remark-rehype joins the words.
+	JSON.stringify(IMAGE_BREAKS),
+	// Code of one blank line keeps it, as in `markdownToHtml`. remark-rehype leaves the code empty.
+	JSON.stringify(BLANK_CODE),
 ]);
 
 // A tree as JSON, with the keys of references sorted: picomark writes them in the same order as other nodes' keys, remark
@@ -1358,6 +1364,68 @@ test('markdownToHast converts table cells outside rows and other nodes in rows l
 	expect(markdownToHtml('p', { plugins: [insert(texts)] })).toContain(
 		'<thead>\nx</thead>\n<tbody>\ny</tbody>\n</table>',
 	);
+});
+
+test('markdownToHtml keeps the text of rows and cells that plugins put in other nodes', () => {
+	const text = (value: string) => ({ type: 'text', value });
+	const row = (...values: string[]) => ({
+		type: 'tableRow',
+		children: values.map((value) => ({ type: 'tableCell', children: [text(value)] })),
+	});
+	const cell = row('a').children[0];
+	const cases: [string, unknown, string][] = [
+		['cell in the root', cell, '<td>a</td>\n'],
+		['row in the root', row('a', 'b'), '<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n'],
+		[
+			'row in a link',
+			{ type: 'link', url: 'lcr', children: [row('a')] },
+			'<a href="lcr"><tr>\n<th>a</th>\n</tr>\n</a>',
+		],
+		[
+			'cell in a quote in a table with alignment',
+			{ type: 'table', align: ['left'], children: [{ type: 'blockquote', children: [cell] }] },
+			'<table>\n<thead>\n<blockquote>\n<td>a</td>\n</blockquote>\n</thead>\n</table>\n',
+		],
+	];
+
+	for (const [name, content, html] of cases) {
+		expect(markdownToHtml('p', { plugins: [insert(content)] }), name).toBe(html);
+	}
+
+	const table = '| a | b |\n| - | -: |\n| c | d |';
+	const footer = edit('tableRow', (node, ctx) => {
+		if (ctx.textContent(node) === 'cd' && ctx.parent(node)!.type === 'table') {
+			ctx.replace(node, { type: 'blockquote', data: { hName: 'tfoot' }, children: [node] });
+		}
+	});
+
+	expect(markdownToHtml(table, { plugins: [footer] })).toContain(
+		'<tfoot>\n<tr>\n<th>c</th>\n<th>d</th>\n</tr>\n</tfoot>',
+	);
+
+	const nest = edit('tableCell', (node, ctx) => {
+		if (ctx.textContent(node) === 'c') {
+			ctx.append(node, { type: 'table', align: [null, null], children: [row('x', 'y')] } as Content);
+		}
+	});
+
+	expect(markdownToHtml(table, { plugins: [nest] })).toContain(
+		'<th>y</th>\n</tr>\n</thead>\n</table>\n</td>\n<td align="right">d</td>\n</tr>',
+	);
+});
+
+test('markdownToHast keeps line breaks in image descriptions and blank code as markdownToHtml does', () => {
+	for (const [markdown, html] of [
+		['![a\\\nb](u)', '<p><img src="u" alt="a b"></p>'],
+		['![a  \nb][r]\n\n[r]: u', '<p><img src="u" alt="a b"></p>'],
+		['![`a\nb`](u)', '<p><img src="u" alt="a b"></p>'],
+		['![a\\\nb](javascript:x)', '<p>a b</p>'],
+		[BLANK_CODE, '<pre><code>\n</code></pre>'],
+		['```\n```', '<pre><code></code></pre>'],
+	]) {
+		expect(stringify.stringify(markdownToHast(markdown) as never), markdown).toBe(html);
+		expect(renderBoth(markdown).replace(' />', '>').trimEnd(), markdown).toBe(html);
+	}
 });
 
 test('markdownToHast leaves the position out of a table body that a plugin added a row to', () => {

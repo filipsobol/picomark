@@ -3,6 +3,7 @@ import { unescapeMarkdown } from '../syntax/character-reference.ts';
 import { footnoteKey } from '../syntax/footnote.ts';
 import { labelOf, normalizeLabel } from '../syntax/link.ts';
 import { htmlText } from '../syntax/raw-html.ts';
+import { spaces } from '../syntax/shared.ts';
 import {
 	TYPES,
 	LIST,
@@ -10,6 +11,7 @@ import {
 	HEADING,
 	CODE,
 	INLINE_MATH,
+	BREAK,
 	MATH,
 	DIRECTIVE,
 	LABEL,
@@ -95,14 +97,18 @@ export function association(tree: Tree, n: number): string {
 }
 
 // The text content of `n` like mdast-util-to-string: literal values (frontmatter too) and image alts, without breaks.
-// `comments` keeps those in raw HTML.
-export function textContent(tree: Tree, n: number, comments = true): string {
+// `comments` keeps those in raw HTML. `breaks` replaces hard breaks and, unless it's empty, line endings in code spans.
+export function textContent(tree: Tree, n: number, comments = true, breaks = ''): string {
 	let text = '';
 
 	for (let node = n; node; node = tree.following(node, n, true)) {
 		const kind = tree.kind(node);
 
-		if (
+		if (kind === BREAK) {
+			text += breaks;
+		} else if (kind === INLINE_CODE && breaks) {
+			text += spaces(tree.value(node));
+		} else if (
 			kind === TEXT ||
 			kind === INLINE_CODE ||
 			kind === HTML ||

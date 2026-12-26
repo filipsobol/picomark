@@ -13,19 +13,22 @@ The new [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/mai
 ### Performance
 
 - `markdownToHtml` without document plugins is about 5% faster in long-running processes, such as servers.
-- `@picomark/plugin-toc` is faster for documents without a `<!-- toc -->` comment, unless you set `heading` or `onEntries`.
+- `@picomark/plugin-toc` is faster for documents without a `<!-- toc -->` comment, unless you use its `heading` or `onEntries` option.
 
 ### Fixes
 
-- `markdownToMarkdown` and `htmlToMarkdown` no longer add blank lines around a table in a list item where Markdown doesn't need them, such as before a code block. They made the list loose.
-- `markdownToMarkdown` no longer merges two lists that a plugin adds to a task item with an empty paragraph between them.
-- `htmlToMarkdown` and `htmlToMdast` keep the text in some obsolete elements, such as `<menuitem>`, as browsers show it.
-- Plugins now get `�` instead of NUL characters in `ctx.source`, as the CommonMark spec requires. The HTML already had `�`.
+- **Tables in lists:** `markdownToMarkdown` and `htmlToMarkdown` no longer add blank lines around a table in a list item, unless Markdown needs them. When rendered, these blank lines added space between the items of the list.
+- **Line breaks in image descriptions:** `markdownToMarkdown` and `markdownToHast` now replace a hard line break in the description of an image with a space. Before, they joined the words around it, so `one` and `two` on separate lines became `onetwo`. `markdownToHtml` was already correct.
+- **Code blocks with one empty line:** `markdownToMarkdown` and `markdownToHast` now keep the line if it's the only one in the code block. Before, the code block was empty.
+- **Obsolete HTML elements:** `htmlToMarkdown` and `htmlToMdast` now keep the text of obsolete elements that browsers still show, such as `<menuitem>`. Before, they removed it.
+- **Plugins that change tables:** `markdownToHtml` no longer loses the text of table rows that a plugin wraps in another element, such as `<tfoot>`. It also no longer throws an error for rows in a link, or loses cells if a plugin adds a table to a table cell.
+- **Plugins that add lists:** `markdownToMarkdown` no longer merges two lists in a task list item if a plugin puts an empty paragraph between them.
+- **NUL characters in plugins:** `ctx.source` now has `�` instead of NUL characters (`U+0000`), as the CommonMark spec requires. The HTML output already had `�`.
 
 ### Other changes
 
-- `@picomark` packages now depend on the exact version of each other, so update all of them together.
-- `markdownToMarkdown` and `htmlToMarkdown` stop aligning tables a little earlier, as their size limit now counts the whole table instead of only the added padding. This only affects documents with more than 1 million characters of aligned tables.
+- All `@picomark` packages now require exactly the same version of each other, so update them together.
+- `markdownToMarkdown` and `htmlToMarkdown` add spaces to table cells so that the columns line up, but not if the tables are very large. This size limit is now slightly lower. It only matters if the tables in a document have more than 1 million characters in total.
 
 ## 0.5.0
 

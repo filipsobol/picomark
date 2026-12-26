@@ -200,10 +200,11 @@ function expected(nodes: MdastNode[], resolve: ReturnType<typeof resolver>) {
 
 // Alt text compared without whitespace: markdownToHtml writes line endings and hard breaks in it as spaces
 // (docs/compatibility.md, image descriptions), and NUL as U+FFFD. Without `allowDangerousHtml`, it leaves out comments.
+// One that never closes ends with its raw HTML node. The next `>` is close enough, as in `<!X<!--a>`.
 const withoutWhitespace = (value: unknown) =>
 	String(value ?? '')
 		.replaceAll('\0', '\uFFFD')
-		.replace(/<!--(?:-?>|[^]*?(?:-->|$))/g, '')
+		.replace(/<!--(?:-?>|[^]*?-->|[^>]*>?)/g, '')
 		.replace(/\s+/g, '');
 
 // What the first-party plugins add to picomark's own elements.

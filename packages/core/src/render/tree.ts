@@ -97,7 +97,8 @@ export class HtmlRenderer {
 	readonly tagFilter: boolean;
 	readonly dangerous: boolean;
 	html = '';
-	column = 0;
+	// The number of cells written of each open row, as plugins can put a table with its own rows in a cell.
+	readonly columns: number[] = [];
 	// The checkbox of a task item, until its first paragraph takes it.
 	#checkbox = '';
 	readonly notes: FootnoteRefs;

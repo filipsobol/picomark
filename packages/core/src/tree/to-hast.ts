@@ -5,6 +5,7 @@ import { FootnoteIds, footnoteKey } from '../syntax/footnote.ts';
 import { normalizeLabel, normalizeUri, unsafeUrl } from '../syntax/link.ts';
 import { BR, htmlText } from '../syntax/raw-html.ts';
 import { spaces, trimLines } from '../syntax/shared.ts';
+import { rowAligns } from '../syntax/table.ts';
 import {
 	ROOT,
 	QUOTE,
@@ -39,7 +40,7 @@ import {
 	ORDERED,
 	UNCHECKED,
 	CHECKED,
-	NO_ALIGN,
+	NEWLINE,
 	NO_ALT,
 	TRUSTED,
 	TYPES,
@@ -348,7 +349,8 @@ class HastBuilder {
 
 	#code(n: number): HastNode {
 		const tree = this.#tree;
-		const value = tree.value(n) && own(tree.value(n)) + '\n';
+		// Unlike in remark-rehype, code of one blank line keeps it.
+		const value = own(tree.value(n)) + (tree.flags(n) & NEWLINE ? '\n' : '');
 		const lang = tree.extra(n);
 		const meta = tree.label(n);
 		const properties: Record<string, unknown> = {};
@@ -372,7 +374,7 @@ class HastBuilder {
 		const image = kind === IMAGE || kind === IMAGE_REF;
 		const definition =
 			kind === LINK || kind === IMAGE ? n : this.#document.definitions.get(normalizeLabel(tree.label(n)!));
-		const alt = image && !(tree.flags(n) & NO_ALT) ? own(textContent(tree, n, this.#dangerous)) : undefined;
+		const alt = image && !(tree.flags(n) & NO_ALT) ? own(textContent(tree, n, this.#dangerous, ' ')) : undefined;
 
 		if (definition === undefined || unsafeUrl(tree.value(definition))) {
 			return image ? this.#text(alt ?? '') : results;
@@ -526,9 +528,8 @@ class HastBuilder {
 
 	#tableRow(n: number): HastNode {
 		const tree = this.#tree;
-		const parent = tree.parent(n);
 		const tagName = tree.prev(n) ? 'td' : 'th';
-		const align = tree.kind(parent) === TABLE && !(tree.flags(parent) & NO_ALIGN) ? tree.value(parent) : undefined;
+		const align = rowAligns(tree, n);
 		const out: HastNode[] = [];
 		let cell = tree.first(n);
 
