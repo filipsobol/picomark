@@ -1,3 +1,6 @@
+import remarkGfm from 'remark-gfm';
+import remarkParse from 'remark-parse';
+import { unified } from 'unified';
 import { expect, test } from 'vitest';
 import { markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown } from '@picomark/node/html';
@@ -402,6 +405,98 @@ test('markdownToMarkdown writes a table right after a paragraph in a tight item,
 	expect(markdownToMarkdown('- a\n- b', { plugins: [insertPadded] })).toBe(
 		'* a\n  | - |   |\n  | - | - |\n  | 1 | 2 |\n* b\n',
 	);
+});
+
+// Blocks by how they start and end, each with what separates it from every one of these blocks after it in a tight list
+// item, in the same order: `.` is a line ending, `>` a line of only `>`, and `B` a blank line, which makes the item loose.
+// `x` stands for text that differs between two blocks.
+const SEPARATORS = {
+	x: 'B.B....B.BB....>.....BB.',
+	'### x': '........................',
+	'x\\\ny\n===': '........................',
+	'***': '........................',
+	'```\nx\n```': '........................',
+	'<!-- x -->': '........................',
+	'<div>x</div>': 'BBBBBBBBBBBBBBBBBBBBBBBB',
+	'<i>\nx\n</i>': 'BBBBBBBBBBBBBBBBBBBBBBBB',
+	'| x |\n| - |\n| y |': 'B.B....BBBB....>.....BB.',
+	'| \\- |\n| - |': 'B.B....BBBB....>.....BB.',
+	'[x]: /u': '.......BBB.....>.....BB.',
+	'> x': '>.>....>>>>BBBBB........',
+	'> ***': '...........BBBBB........',
+	'> | x |\n> | - |': '........>>.BBBBB........',
+	'> [x]: /u': '>.>....>>>>BBBBB........',
+	'> 7. x': '>.>....>>>>BBBBB........',
+	'- x': 'B.B....BBBB.............',
+	'- ```\n  x\n  ```': '........................',
+	'- | x |\n  | - |': '........BB..............',
+	'- <div>x</div>': '........................',
+	'1. x': 'B.B....BBBB.............',
+	'7. x': 'B.B....BBBB.............',
+	'-\n- x': 'B.B....BBBB.............',
+	'[^x]: x': 'B.B....BBBB.............',
+};
+
+test('markdownToMarkdown keeps any two blocks in a tight item apart for picomark and remark', () => {
+	const remark = unified().use(remarkParse).use(remarkGfm);
+	const block = (markdown: string, name: string) => markdownToMdast(markdown.replaceAll('x', name)).children[0];
+
+	const write = (...children: object[]) => {
+		const item = { type: 'listItem', spread: false, children };
+
+		return markdownToMarkdown('p', { plugins: [replaceWith({ type: 'list', spread: false, children: [item] })] });
+	};
+
+	const content = (tree: object) =>
+		JSON.stringify(tree, (key, value) => (key === 'position' || key === 'spread' ? undefined : value));
+	const blocks = Object.keys(SEPARATORS);
+	const separators = blocks.map((first) =>
+		blocks
+			.map((second) => {
+				const pair = [block(first, 'a'), block(second, 'b')];
+				const markdown = write(...pair);
+
+				for (const tree of [markdownToMdast(markdown), remark.parse(markdown)]) {
+					const [list] = tree.children as { children: { children: object[] }[] }[];
+
+					expect(content(list.children[0].children), markdown).toBe(content(pair));
+				}
+
+				const between = markdown.slice(write(pair[0]).length);
+
+				return { '\n': 'B', '  >\n': '>' }[/^(?: {2}>)?\n/.exec(between)?.[0] ?? ''] ?? '.';
+			})
+			.join(''),
+	);
+
+	expect(separators).toStrictEqual(Object.values(SEPARATORS));
+});
+
+test('markdownToMarkdown ends inline HTML from a plugin with a blank line before the next item or block quote', () => {
+	const item = (...children: object[]) => ({ type: 'listItem', spread: false, children });
+	const list = (...children: object[]) => ({ type: 'list', spread: false, children });
+	const html = item({ type: 'html', value: '<b>x</b>' });
+	const quote = { type: 'blockquote', children: [] };
+
+	expect(markdownToMarkdown('p', { plugins: [replaceWith(list(html, html))] })).toBe('* <b>x</b>\n\n* <b>x</b>\n');
+	expect(markdownToMarkdown('p', { plugins: [replaceWith(list(item(list(html), quote)))] })).toBe(
+		'* * <b>x</b>\n\n  >\n',
+	);
+});
+
+test('markdownToMarkdown keeps an item with a heading after a table tight with `setext`', () => {
+	const heading = '* | h |\n  | - |\n  # b\n';
+
+	expect(markdownToMarkdown(heading, { setext: true })).toBe(heading);
+});
+
+test('markdownToMarkdown keeps a table without rows apart from a paragraph before it', () => {
+	const plugin: Plugin = {
+		name: 'table',
+		paragraph: (node, ctx) => ctx.insertAfter(node, { type: 'table', children: [] }),
+	};
+
+	expect(markdownToMarkdown('- a', { plugins: [plugin] })).toBe('* a\n\n  |  |\n');
 });
 
 test('markdownToMarkdown throws on inserted GFM and frontmatter nodes when they are off, like remark-stringify', () => {

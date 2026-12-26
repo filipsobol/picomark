@@ -17,11 +17,12 @@ The new [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/mai
 
 ### Fixes
 
-- **Tables in lists:** `markdownToMarkdown` and `htmlToMarkdown` no longer add blank lines around a table in a list item, unless Markdown needs them. When rendered, these blank lines added space between the items of the list.
+- **Tables in lists:** `markdownToMarkdown` and `htmlToMarkdown` no longer add blank lines around a table in a list item, unless Markdown needs them. When rendered, these blank lines added space between the items of the list. With `setext: true`, a heading right after such a table now starts with `#`.
 - **Line breaks in image descriptions:** `markdownToMarkdown` and `markdownToHast` now replace a hard line break in the description of an image with a space. Before, they joined the words around it, so `one` and `two` on separate lines became `onetwo`. `markdownToHtml` was already correct.
 - **Code blocks with one empty line:** `markdownToMarkdown` and `markdownToHast` now keep the line if it's the only one in the code block. Before, the code block was empty.
 - **Obsolete HTML elements:** `htmlToMarkdown` and `htmlToMdast` now keep the text of obsolete elements that browsers still show, such as `<menuitem>`. Before, they removed it.
 - **Plugins that change tables:** `markdownToHtml` no longer loses the text of table rows that a plugin wraps in another element, such as `<tfoot>`. It also no longer throws an error for rows in a link, or loses cells if a plugin adds a table to a table cell.
+- **Plugins that add empty tables:** `markdownToMarkdown` now keeps a table without rows separate from a paragraph before it in a list item. Before, the table became a part of the paragraph.
 - **Plugins that add lists:** `markdownToMarkdown` no longer merges two lists in a task list item if a plugin puts an empty paragraph between them.
 - **NUL characters in plugins:** `ctx.source` now has `�` instead of NUL characters (`U+0000`), as the CommonMark spec requires. The HTML output already had `�`.
 

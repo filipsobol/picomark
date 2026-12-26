@@ -110,6 +110,28 @@ const NEXT_LINE_ENDING = /\r\n?|\n/g;
 const RULE_LINE = /^[-*_ \t]*(?![^\r\n])/;
 // Not a marker, so no line that contains it can be a rule.
 const NO_RULE = 'x';
+// How the first line of a block starts. These decide whether a block right before it, without a blank line in between,
+// would take the line in: continue with it, or change because of it.
+// A block such as a fence, which only some HTML takes in.
+const STARTS_BLOCK = 1;
+// A paragraph, setext heading or definition.
+const STARTS_TEXT = 2;
+// HTML that can't interrupt a paragraph.
+const STARTS_TAG = 4;
+// A list that can't interrupt a paragraph, or a container that starts with one (see `canInterrupt`).
+const STARTS_LIST = 8;
+const STARTS_TABLE = 16;
+// A line that turns a paragraph before it into a heading or table: `---`, or a table header like a delimiter row.
+const STARTS_UNDERLINE = 32;
+// The starts that a block takes in, by what is open at its end.
+const PARAGRAPH_TAKES = STARTS_TEXT | STARTS_TAG | STARTS_LIST | STARTS_UNDERLINE;
+// A paragraph or definition at the end of a list or block quote would take in the header row of a table after that.
+const NESTED_PARAGRAPH_TAKES = STARTS_TEXT | STARTS_TAG | STARTS_TABLE;
+// Text can follow a definition on the next line. A table can't, as GitHub would read the definition as text.
+const DEFINITION_TAKES = STARTS_TAG | STARTS_LIST | STARTS_TABLE;
+// markdown-it and marked read tags as rows, and marked also lists that can't interrupt a paragraph.
+const TABLE_TAKES = STARTS_TEXT | STARTS_TAG | STARTS_LIST | STARTS_TABLE;
+const EVERYTHING = -1;
 const GFM_KINDS = new Set([TABLE, FOOTNOTE, DELETE, FOOTNOTE_REF]);
 
 // A flow container being written: the child to write next and the output so far, without what its first line starts
@@ -611,22 +633,11 @@ class MarkdownWriter {
 		return result;
 	}
 
-	// The line endings between flow siblings `left` and `right`: the join rules of mdast-util-to-markdown and its GFM
-	// extensions, with picomark's own.
+	// The line endings between flow siblings `left` and `right`.
 	#between(left: number, right: number, parent: number): string {
 		const tree = this.#tree;
 		const leftKind = tree.kind(left);
 		const rightKind = tree.kind(right);
-
-		// A table can interrupt a paragraph, unless its header row would read as a delimiter row, which would make the
-		// paragraph's last line the header. GitHub reads a definition right before a table as text.
-		if (
-			rightKind === TABLE &&
-			(leftKind === DEFINITION || (leftKind === PARAGRAPH && this.#delimiterHeader(right)))
-		) {
-			return '\n\n';
-		}
-
 		const parentKind = tree.kind(parent);
 		const task = this.#gfm && parentKind === ITEM && tree.flags(parent) & (CHECKED | UNCHECKED);
 
@@ -669,77 +680,80 @@ class MarkdownWriter {
 		return cells.length >= (tree.value(table).length || widest) && delimiterRow(header, 0, header.length) !== '';
 	}
 
-	// The line endings between blocks in a tight list or list item: one, unless the blocks would then merge.
+	// The line endings between blocks in a tight list or list item: one, unless `left` takes in how `right` starts.
 	#tightBetween(left: number, right: number): string {
-		const tree = this.#tree;
-		const leftKind = tree.kind(left);
-		const rightKind = tree.kind(right);
+		const leftKind = this.#tree.kind(left);
+		const rightKind = this.#tree.kind(right);
 
-		if ((leftKind === DEFINITION || leftKind === PARAGRAPH || leftKind === TABLE) && !canInterrupt(tree, right)) {
-			// A block quote's first line of only `>` ends the paragraph without making the item loose.
-			return rightKind === QUOTE ? '\n>\n' : '\n\n';
-		}
-
-		if (
-			(leftKind === QUOTE && rightKind === QUOTE) ||
-			(leftKind === PARAGRAPH && rightKind === RULE && this.#settings.rule === '-')
-		) {
+		// Two block quotes would become one.
+		if (leftKind === QUOTE && rightKind === QUOTE) {
 			return '\n\n';
 		}
 
-		const tail = lastBlock(tree, left);
-		const tailKind = tree.kind(tail);
+		const takes = this.#takesIn(left);
 
-		// A table reads some blocks after it as rows, and one without rows reads back as a paragraph. Some parsers move a
-		// table into the list or block quote before it if that ends in a table.
-		if (
-			tailKind !== DEFINITION &&
-			tailKind !== PARAGRAPH &&
-			tailKind !== HTML &&
-			(tailKind !== TABLE || (![leftKind, rightKind].includes(TABLE) && tree.first(tail)))
-		) {
-			return '\n';
-		}
-
-		if (!this.#continuesTail(tail, right, leftKind)) {
+		if (!(takes & this.#startOf(right))) {
 			return this.#readsAsTitle(left, right) ? '\n\\' : '\n';
 		}
 
-		// After a block quote, a line of only `>` ends its last block without the blank line that would make the item
-		// loose, as in `- > a\n  >\n  b`.
-		return leftKind === QUOTE ? '\n>\n' : '\n\n';
+		// A line of only `>` at the end or start of a block quote separates it without the blank line that would make the
+		// item loose, as in `- > a\n  >\n  b`. HTML would take in the one at the start.
+		return leftKind === QUOTE || (rightKind === QUOTE && takes !== EVERYTHING) ? '\n>\n' : '\n\n';
 	}
 
-	// Whether `right` on the next line would continue or change paragraph, definition or HTML `tail`, the end of a block of
-	// kind `leftKind`.
-	#continuesTail(tail: number, right: number, leftKind: number): boolean {
+	// The starts of blocks that the end of block `n` would take in from the next line.
+	#takesIn(n: number): number {
 		const tree = this.#tree;
-		const rightKind = tree.kind(right);
+		const tail = lastBlock(tree, n);
+		const nested = tail !== n;
 
-		// The end of a container ends an HTML block, but not HTML from plugins that is or ends in a paragraph
-		// (`<span>x</span>`).
-		if (tree.kind(tail) === HTML) {
-			const value = tree.value(tail);
+		switch (tree.kind(tail)) {
+			case PARAGRAPH:
+				return nested ? NESTED_PARAGRAPH_TAKES : PARAGRAPH_TAKES;
+			case DEFINITION:
+				return nested ? NESTED_PARAGRAPH_TAKES : DEFINITION_TAKES;
+			case TABLE:
+				// One without rows reads back as a paragraph.
+				if (!tree.first(tail)) {
+					return nested ? NESTED_PARAGRAPH_TAKES : PARAGRAPH_TAKES;
+				}
 
-			return !singleHtmlBlock(value, tree.syntax) || (leftKind === HTML && endsAtBlankLine(value));
+				// Some parsers move a table into the list or block quote before it if that ends in a table.
+				return nested ? STARTS_TABLE : TABLE_TAKES;
+			case HTML: {
+				const value = tree.value(tail);
+
+				// The end of a container ends an HTML block, but not HTML from plugins that is or ends in a paragraph
+				// (`<span>x</span>`).
+				return !singleHtmlBlock(value, tree.syntax) || (!nested && endsAtBlankLine(value)) ? EVERYTHING : 0;
+			}
+			default:
+				return 0;
 		}
+	}
 
-		if (rightKind === HTML) {
-			const kind = htmlKind(tree.value(right));
+	#startOf(n: number): number {
+		const tree = this.#tree;
 
-			return kind === 0 || kind === HTML_TAG;
+		switch (tree.kind(n)) {
+			case PARAGRAPH:
+			case DEFINITION:
+				return STARTS_TEXT;
+			case HEADING:
+				return this.#headingAsSetext(n) ? STARTS_TEXT : STARTS_BLOCK;
+			case RULE:
+				return this.#settings.rule === '-' ? STARTS_UNDERLINE : STARTS_BLOCK;
+			case TABLE:
+				// One without rows reads back as a paragraph.
+				return !tree.first(n) || this.#delimiterHeader(n) ? STARTS_TABLE | STARTS_UNDERLINE : STARTS_TABLE;
+			case HTML: {
+				const kind = htmlKind(tree.value(n));
+
+				return kind === 0 || kind === HTML_TAG ? STARTS_TAG : STARTS_BLOCK;
+			}
+			default:
+				return canInterrupt(tree, n) ? STARTS_BLOCK : STARTS_LIST;
 		}
-
-		// After a definition (then `left` is `tail`), any block can follow on the next line. A start that would read as
-		// its missing title gets a backslash (`readsAsTitle`).
-		return (
-			leftKind !== DEFINITION &&
-			(rightKind === PARAGRAPH ||
-				rightKind === DEFINITION ||
-				// It would continue the last paragraph of a list or block quote, and move into that container.
-				(rightKind === TABLE && leftKind !== PARAGRAPH) ||
-				(rightKind === HEADING && this.#headingAsSetext(right)))
-		);
 	}
 
 	// Whether paragraph or setext heading `right` starts with what would read as the title that definition `left` lacks.
@@ -929,8 +943,7 @@ class MarkdownWriter {
 	}
 
 	// Whether heading `n` in a tight item would need a blank line before it as setext, which makes the item loose, and
-	// not as ATX: after a paragraph, or a definition at the end of a container, which reads as part of a paragraph there.
-	// A block quote ends its last block with `>`.
+	// not as ATX, which some HTML takes in too. A block quote ends its last block with `>`.
 	#setextLoosens(n: number): boolean {
 		const tree = this.#tree;
 		const parent = tree.parent(n);
@@ -940,10 +953,7 @@ class MarkdownWriter {
 			return false;
 		}
 
-		const tail = lastBlock(tree, prev);
-		const tailKind = tree.kind(tail);
-
-		return tailKind === PARAGRAPH || (tailKind === DEFINITION && prev !== tail);
+		return (this.#takesIn(prev) & (STARTS_TEXT | STARTS_BLOCK)) === STARTS_TEXT;
 	}
 
 	#code(n: number): string {
