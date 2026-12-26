@@ -6,6 +6,7 @@ import { fuzz, fuzzers, isLimitError } from '../fuzz/fuzz.ts';
 // A short run of every fuzzer with a fixed seed; `pnpm fuzz` runs long campaigns.
 const COUNTS: Record<string, number> = {
 	markdown: 2500,
+	remark: 500,
 	html: 1500,
 	trees: 400,
 	paths: 1500,

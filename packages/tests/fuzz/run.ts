@@ -10,6 +10,7 @@ import type { Failure } from './fuzz.ts';
 // Inputs per fuzzer and seed by default: 1 to 5 seconds each.
 const COUNTS: Record<string, number> = {
 	markdown: 100_000,
+	remark: 10_000,
 	html: 40_000,
 	trees: 20_000,
 	paths: 100_000,

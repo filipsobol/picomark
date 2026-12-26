@@ -3,6 +3,9 @@
 // positions. `node/fuzz.test.ts` runs each briefly; `pnpm fuzz` (run.ts) runs long campaigns.
 
 import rehypeStringify from 'rehype-stringify';
+import remarkFrontmatter from 'remark-frontmatter';
+import remarkGfm from 'remark-gfm';
+import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
@@ -488,6 +491,23 @@ function htmlCase(random: Random): Case {
 
 const noop: Plugin = { name: 'noop', text() {} };
 
+// What makes bare URLs and email addresses. Other parsers link them even though picomark escapes them.
+const BARE_URL = /@|&#64;|www\.|:\/\//;
+
+function remarkMdast(markdown: string, { gfm, frontmatter }: Record<string, unknown>): MdastNode {
+	const parser = unified().use(remarkParse);
+
+	if (gfm !== false) {
+		parser.use(remarkGfm);
+	}
+
+	if (frontmatter !== false) {
+		parser.use(remarkFrontmatter, ['yaml', 'toml']);
+	}
+
+	return parser.parse(markdown) as MdastNode;
+}
+
 // What the plugins act on.
 const PLUGIN_TOKENS = ['<!-- toc -->\n\n# a\n\n', '\n\n# contents\n\n# ', '\n\n## ', '\n===\n', '\n\n> [!NOTE]\n> '];
 
@@ -782,10 +802,42 @@ const EDITS: Record<string, (node: NodeView, ctx: Context, content: Content) => 
 	attribute: (node, ctx) => node.type !== 'footnoteDefinition' && ctx.setAttribute(node, 'id', 'x'),
 };
 
+type NodeEdit = { action: string; content: Content };
+type FieldEdit = { type: NodeView['type']; field: string; value: unknown };
+
+const text = (random: Random) => tokens(random, MARKDOWN_TOKENS, 3).join('');
+const url = (random: Random) => pick(random, ['javascript:x', '/u"<b>', text(random)]);
+
+// Fields that `ctx.set` changes, with a value for each.
+const FIELDS: [FieldEdit['type'], string, (random: Random) => unknown][] = [
+	['text', 'value', text],
+	['inlineCode', 'value', text],
+	['code', 'value', text],
+	['html', 'value', text],
+	['link', 'url', url],
+	['link', 'title', text],
+	['image', 'url', url],
+	['image', 'title', text],
+	['image', 'alt', text],
+	['definition', 'url', url],
+	['definition', 'title', text],
+	['code', 'lang', text],
+	['heading', 'depth', (random) => 1 + Math.floor(random() * 6)],
+	['listItem', 'checked', (random) => pick(random, [null, true, false])],
+	['blockquote', 'hName', () => 'section'],
+	['emphasis', 'hName', () => 'span'],
+];
+
+function fieldEdit(random: Random): FieldEdit {
+	const [type, field, value] = pick(random, FIELDS);
+
+	return { type, field, value: value(random) };
+}
+
 // What random tokens rarely make.
 const EDIT_TOKENS = ['\n\n| a | b | c |\n| - | :-: | -: |\n| d | e | f |\n| g |\n\n', '\n\n- [x] a\n- b\n\n'];
 
-EDIT_TOKENS.push('![a\\\nb `c\nd`](u)', '\n\n```\n\n```\n\n');
+EDIT_TOKENS.push('*a*', '![a\\\nb `c\nd`](u)', '\n\n```\n\n```\n\n');
 
 // Where markdownToHtml and markdownToHast differ on purpose, by name. Each plugin changes only the nodes that would show
 // the difference. The edits don't make the other differences: `hName: 'p'`, changed classes of task items, and inline
@@ -818,6 +870,29 @@ export const fuzzers: Record<string, Fuzzer> = {
 			};
 			const output = markdownToMarkdown(input, options as MarkdownToMarkdownOptions);
 			const problem = gained(markdownToMdast(input, tree), markdownToMdast(output, tree));
+
+			return problem ? { problem, output } : undefined;
+		},
+	},
+	/** markdownToMarkdown of Markdown, read by remark. */
+	remark: {
+		generate(random) {
+			const { parts, options } = markdownCase(random);
+
+			return { parts: parts.filter((part) => !BARE_URL.test(part)), options };
+		},
+		check(input, options) {
+			// remark doesn't end a CDATA block here, against the spec.
+			if (input.includes(']]]>')) {
+				return undefined;
+			}
+
+			const output = markdownToMarkdown(input, options as MarkdownToMarkdownOptions);
+			const tree = {
+				gfm: options.gfm as boolean | undefined,
+				frontmatter: options.frontmatter as boolean | undefined,
+			};
+			const problem = gained(markdownToMdast(input, tree), remarkMdast(output, options));
 
 			return problem ? { problem, output } : undefined;
 		},
@@ -883,9 +958,10 @@ export const fuzzers: Record<string, Fuzzer> = {
 			options: {
 				allowDangerousHtml: random() < 0.3,
 				edits: Array.from({ length: Math.floor(random() * 3) }, () => ({
-					action: pick(random, Object.keys(EDITS)),
 					at: random(),
-					content: flow(random, 1),
+					...(random() < 0.3
+						? fieldEdit(random)
+						: { action: pick(random, Object.keys(EDITS)), content: flow(random, 1) }),
 				})),
 			},
 		}),
@@ -893,11 +969,20 @@ export const fuzzers: Record<string, Fuzzer> = {
 			const edit: Plugin = {
 				name: 'edits',
 				before(root, ctx) {
-					for (const { action, at, content } of edits as { action: string; at: number; content: Content }[]) {
-						const nodes = [...ctx.descendants(root)].filter((node) => node.children.length > 0);
+					for (const { at, ...change } of edits as ({ at: number } & (NodeEdit | FieldEdit))[]) {
+						const nodes = [...ctx.descendants(root)].filter((node) =>
+							'field' in change ? node.type === change.type : node.children.length > 0,
+						);
+						const node = nodes[Math.floor(at * nodes.length)];
 
-						if (nodes.length > 0) {
-							EDITS[action](nodes[Math.floor(at * nodes.length)], ctx, content);
+						if (!node) {
+							continue;
+						}
+
+						if ('field' in change) {
+							ctx.set(node, change.field as never, change.value as never);
+						} else {
+							EDITS[change.action](node, ctx, change.content);
 						}
 					}
 				},
