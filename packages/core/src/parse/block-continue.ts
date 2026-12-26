@@ -3,6 +3,7 @@ import { CODE, DIRECTIVE, FENCE, FOOTNOTE, HTML, ITEM, LIST, PARAGRAPH, QUOTE, T
 import { isFenceEnd } from '../syntax/code.ts';
 import { HTML_BLOCK_TAG, HTML_END } from '../syntax/raw-html.ts';
 import { MIN_FENCE_LENGTH, MIN_MATH_FENCE_LENGTH, isSpace, letter, TAB_WIDTH } from '../syntax/shared.ts';
+import type { KindOf } from '../common/kinds.ts';
 import type { Block } from './block-data.ts';
 import type { Blocks } from './block.ts';
 
@@ -24,7 +25,9 @@ export function continueContainers(blocks: Blocks): number {
 		const indent = blocks.firstCol - blocks.col;
 		const blank = blocks.first === end;
 
-		switch (data.kind(block)) {
+		const kind = data.kind(block);
+
+		switch (kind) {
 			case QUOTE:
 				if (indent >= TAB_WIDTH || source.charCodeAt(blocks.first) !== GREATER_THAN_SIGN) {
 					break;
@@ -72,6 +75,9 @@ export function continueContainers(blocks: Blocks): number {
 				}
 
 				break;
+			default:
+				// These never continue on the next line.
+				kind satisfies KindOf<'root' | 'heading' | 'thematicBreak' | 'definition'>;
 		}
 
 		break;

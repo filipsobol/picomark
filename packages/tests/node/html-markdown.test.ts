@@ -667,7 +667,7 @@ test('htmlToMarkdown keeps code next to text and tables apart', () => {
 	expect(htmlToMarkdown('<ul>x<pre>&lt;img src=x&gt;</pre></ul>')).toBe('* x\n  ```\n  <img src=x>\n  ```\n');
 	// A table after a list doesn't continue the list's last paragraph, which would move it and the code into that item.
 	expect(htmlToMarkdown('<ul><ul>@</ul><table></table><pre>&lt;img src=y&gt;</pre>')).toBe(
-		'* * @\n\n  |   |\n  | - |\n  ```\n  <img src=y>\n  ```\n',
+		'* * @\n\n  |   |\n  | - |\n\n  ```\n  <img src=y>\n  ```\n',
 	);
 });
 

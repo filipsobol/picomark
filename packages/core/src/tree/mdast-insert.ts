@@ -36,6 +36,7 @@ import {
 	NO_ALIGN,
 	NO_ALT,
 	REFERENCE_TYPES,
+	codeFlags,
 	definitionKind,
 	hasChildren,
 	holdsBlocks,
@@ -43,9 +44,10 @@ import {
 } from './arena.ts';
 import { ALIGN, VIEW_ID, article, itemLoose } from './mdast.ts';
 import { attributeWeight } from './weight.ts';
-import type { Tree } from './arena.ts';
+import type { Kind, KindOf, Tree } from './arena.ts';
 import type { Document } from './build.ts';
 import type { Content, MdastNode } from './mdast.ts';
+import type { PlainType } from './plugin.ts';
 
 // Content waiting to be built, with the node it goes into (0 for a root) and that node's kind.
 type Pending = { node: Content; parent: number; kind: number };
@@ -128,13 +130,13 @@ function make(document: Document, node: MdastNode, parentKind: number): number {
 	return n;
 }
 
-function kindOf(node: MdastNode, tree: Tree): number {
+function kindOf(node: MdastNode, tree: Tree): Kind {
 	if (node === null || typeof node !== 'object' || typeof node.type !== 'string') {
 		throw new TypeError('picomark: content must be mdast nodes, node views or strings, got ' + describe(node));
 	}
 
 	// Like in hast, `raw` is HTML to write as it is. `html` may come from the document.
-	const kind = node.type === 'raw' ? HTML : (TYPES as readonly string[]).indexOf(node.type);
+	const kind = node.type === 'raw' ? HTML : ((TYPES as readonly string[]).indexOf(node.type) as Kind);
 
 	if (kind <= ROOT || (syntaxKind(kind) && !tree.syntax?.[kind])) {
 		throw new TypeError(
@@ -146,7 +148,7 @@ function kindOf(node: MdastNode, tree: Tree): number {
 }
 
 // Fields are checked before the node is made; `data` and the `start` of a list are checked after.
-function makeKind(tree: Tree, node: MdastNode, kind: number, parentKind: number): number {
+function makeKind(tree: Tree, node: MdastNode, kind: Kind, parentKind: number): number {
 	switch (kind) {
 		case TEXT:
 		case INLINE_CODE:
@@ -163,7 +165,7 @@ function makeKind(tree: Tree, node: MdastNode, kind: number, parentKind: number)
 			const value = required(node, 'value');
 
 			// The label slot holds `meta`.
-			return tree.make(CODE, value ? NEWLINE : 0, value, optional(node, 'lang'), optional(node, 'meta'), -1, -1);
+			return tree.make(CODE, codeFlags(value), value, optional(node, 'lang'), optional(node, 'meta'), -1, -1);
 		}
 		case MATH:
 			return tree.make(MATH, 0, required(node, 'value'), null, optional(node, 'meta'), -1, -1);
@@ -190,7 +192,7 @@ function makeKind(tree: Tree, node: MdastNode, kind: number, parentKind: number)
 		case FOOTNOTE_REF:
 			return makeReference(tree, node, kind);
 		default:
-			return tree.makeNode(kind);
+			return tree.makeNode(kind satisfies KindOf<PlainType>);
 	}
 }
 
@@ -270,7 +272,7 @@ function makeTable(tree: Tree, node: MdastNode): number {
 }
 
 // References and definitions match by `identifier`, held in the label slot, and keep `label` as given.
-function makeReference(tree: Tree, node: MdastNode, kind: number): number {
+function makeReference(tree: Tree, node: MdastNode, kind: Kind): number {
 	let flags = 0;
 	let value = '';
 	let extra: string | null = null;

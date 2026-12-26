@@ -72,7 +72,7 @@ pnpm check:packages   # after a build: publint and arethetypeswrong on each pack
 The [Tests](architecture-packages.md#tests) section of the architecture docs explains what each test suite checks.
 
 - **No build needed for tests:** tests and type checks use the TypeScript sources of all packages. To use the sources in your own script, run it with `node --conditions=@picomark/source`. Without this flag, the script loads the last build.
-- **Node tests only:** `pnpm test:node`
+- **Node tests only:** `pnpm test:node` runs all of them except the slow ones that check for linear time. `pnpm test:pathological` runs those.
 - **Plugin tests** are in each plugin's `test/node/` and `test/browser/` folders.
 - **Browser tests** are in `browser/` folders, and run in Chromium and Firefox. Install the browsers once with `pnpm exec playwright install chromium firefox`.
 - **Fuzzing:** `pnpm fuzz` checks picomark with many more random documents than `pnpm test` does.
@@ -159,5 +159,6 @@ All published packages share one version and are released together, even those t
 To add a new package:
 
 - **In the repository:** follow an existing package of the same kind, including its README, license, tests and `package.json` fields. Give it the same version as the others, as the release workflow picks up every package in `packages/` except the tests. Add it to the changelog and to the docs that list packages: [plugins.md](plugins.md) and `docs/site/src/navigation.ts` for plugins, [migrating.md](migrating.md) if it replaces a unified plugin, and the [table above](#repository-and-package-layout) if it has a new role.
+- **In the playground and shared tests, for a plugin:** search the repository for the name of a similar plugin, and add yours in the same places. Syntax plugins also need a hostile input in `pathological.test.ts`.
 - **On npm, before its first release:** the release workflow can only publish packages that already exist on npm and trust it. Publish a small placeholder version by hand, set up the release workflow as the package's trusted publisher, and require two-factor authentication without bypass tokens. npm drops a trusted publisher that isn't used within two days, so do this right before the release.
 - **After its first release:** deprecate the placeholder versions.

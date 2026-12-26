@@ -56,7 +56,7 @@ A bundle that uses only `markdownToHtml` or `htmlToMarkdown`, without plugins, h
 | No suffix | ~37 kB | ~27 kB |
 | `/lite` | ~25 kB | ~15 kB |
 | `/html` | ~79 kB | ~26 kB |
-| `/html/lite` | ~62 kB | ~19 kB |
+| `/html/lite` | ~62 kB | ~20 kB |
 
 ## Plugins
 

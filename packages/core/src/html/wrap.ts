@@ -2,7 +2,7 @@
 
 import { BREAK, DELETE, LINK, LIST, PARAGRAPH, TEXT, hasChildren, moveChildren, phrasingKind } from '../tree/arena.ts';
 import { whitespace } from './text.ts';
-import type { Tree } from '../tree/arena.ts';
+import type { Kind, Tree } from '../tree/arena.ts';
 import type { Hast } from './hast.ts';
 
 // The null node. In lists of nodes for `wrap`, it ends the run of phrasing content.
@@ -47,7 +47,7 @@ export function dropSurroundingBreaks(tree: Tree, nodes: number[]): number[] {
 
 // hast-util-to-mdast's `toSpecificContent`: nodes of another kind go into the next node of `kind`, or the last.
 // Unlike there, a list right after an item goes into that item, as it looks in browsers.
-export function specificContent(tree: Tree, nodes: number[], kind: number): number[] {
+export function specificContent(tree: Tree, nodes: number[], kind: Kind): number[] {
 	const results: number[] = [];
 	let queue: number[] = [];
 

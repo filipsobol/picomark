@@ -45,9 +45,9 @@ The writer relies on these changes. For example, it knows that bold text never c
 
 `#flow` writes everything that contains blocks: the document, quotes, lists, list items, footnotes and directives. It uses a stack instead of recursion. Each line gets its whole prefix, such as `> ` and spaces, when it's written. So a finished block never needs to be indented again. Indenting it again at each level would take quadratic time.
 
-`#between` decides what goes between two blocks. That's usually a blank line. In a tight list, which has no blank lines between its items, it's usually a single line ending. But some blocks would take in the first line of the next block. For example, two paragraphs without a blank line between them would become one. So there's always a blank line between two paragraphs, even in a tight list.
+`between` (`markdown/spacing.ts`) decides what goes between two blocks. That's usually a blank line. In a tight list, which has no blank lines between its items, it's usually a single line ending. But some blocks would take in the first line of the next block. For example, two paragraphs without a blank line between them would become one. So there's always a blank line between two paragraphs, even in a tight list. One such blank line makes a tight list or list item loose, so the writer then puts blank lines between all of its blocks (`loosens`).
 
-Two functions decide this. `#startOf` says how a block starts, for example as text or as a table. `#takesIn` says which of these starts the block before it would take in, by what is still open at its end. If you add a block that isn't between fences, check both. Also add it to the table of all pairs in `markdown.test.ts`.
+Two functions decide this. `startOf` says how a block starts, for example as text or as a table. `takesIn` says which of these starts the block before it would take in, by what is still open at its end. If you add a block that isn't between fences, check both. Also add it to the table of all pairs in `markdown.test.ts`.
 
 ### 3. Write text
 

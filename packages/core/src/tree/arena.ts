@@ -3,11 +3,37 @@ import { CLEAN, ITEM, SPREAD } from '../common/kinds.ts';
 import { lineEnd, nextLineStart } from '../syntax/shared.ts';
 import type { AttributeValue } from '../common/attributes.ts';
 import type { Budget } from '../common/budget.ts';
+import type { Kind } from '../common/kinds.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
 import type { Block } from '../parse/block-data.ts';
 
 export * from '../common/kinds.ts';
 
+// What the strings and flags of a node hold, by kind. Kinds that aren't here have neither.
+//
+// | Kind                          | value                    | extra    | label | flags                                  |
+// | ----------------------------- | ------------------------ | -------- | ----- | -------------------------------------- |
+// | TEXT                          | text                     |          |       | CLEAN                                  |
+// | INLINE_CODE, INLINE_MATH      | content                  |          |       |                                        |
+// | YAML, TOML                    | without the fences       |          |       |                                        |
+// | CODE                          | without the last newline | language | meta  | NEWLINE                                |
+// | MATH                          | without the last newline |          | meta  | NEWLINE                                |
+// | HTML                          | HTML                     |          |       | NEWLINE only in blocks, TRUSTED        |
+// | LINK                          | URL                      | title    |       |                                        |
+// | IMAGE                         | URL                      | title    |       | NO_ALT                                 |
+// | DEFINITION                    | URL                      | title    | label |                                        |
+// | LINK_REF                      |                          |          | label | a REFERENCE_TYPE                       |
+// | IMAGE_REF                     |                          |          | label | a REFERENCE_TYPE, NO_ALT               |
+// | FOOTNOTE, FOOTNOTE_REF        |                          |          | label |                                        |
+// | HEADING                       |                          |          |       | the depth, not bits                    |
+// | PARAGRAPH                     |                          |          |       | LABEL                                  |
+// | LIST                          | (see `starts`)           |          |       | ORDERED, SPREAD, LOOSE                 |
+// | ITEM                          |                          |          |       | SPREAD, UNCHECKED or CHECKED           |
+// | TABLE                         | a letter per column      |          |       | NO_ALIGN                               |
+// | DIRECTIVE                     | name and attributes      |          |       |                                        |
+//
+// Labels are as in the source, or the `identifier` of inserted nodes, whose `label` is in `insertedLabels`. The letters
+// are the keys of `ALIGN`. A directive's value is as in Markdown. An image's description is in its children.
 const KIND = 0;
 const FLAGS = 1;
 const PARENT = 2;
@@ -89,7 +115,7 @@ export class Tree {
 
 	// oxlint-disable-next-line max-params -- one parameter per slot: an options object would allocate on every node.
 	make(
-		kind: number,
+		kind: Kind,
 		flags: number,
 		value: string,
 		extra: string | null,
@@ -130,12 +156,12 @@ export class Tree {
 		return n;
 	}
 
-	makeNode(kind: number, flags = 0, start = -1, end = -1): number {
+	makeNode(kind: Kind, flags = 0, start = -1, end = -1): number {
 		return this.make(kind, flags, '', null, null, start, end);
 	}
 
-	kind(n: number): number {
-		return this.data[n * STRIDE + KIND];
+	kind(n: number): Kind {
+		return this.data[n * STRIDE + KIND] as Kind;
 	}
 	flags(n: number): number {
 		return this.data[n * STRIDE + FLAGS];

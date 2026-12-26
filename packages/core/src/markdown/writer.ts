@@ -18,17 +18,7 @@ import { scanFrontmatter } from '../parse/frontmatter.ts';
 import { autolink } from '../syntax/autolink.ts';
 import { footnoteKey, footnoteLabel } from '../syntax/footnote.ts';
 import { linkLabel, normalizeLabel } from '../syntax/link.ts';
-import { HTML_TAG } from '../syntax/raw-html.ts';
-import {
-	backslashesBefore,
-	isLineEnding,
-	isSpace,
-	spaces,
-	MIN_FENCE_LENGTH,
-	MIN_RULE_MARKERS,
-	TAB_WIDTH,
-} from '../syntax/shared.ts';
-import { delimiterRow } from '../syntax/table.ts';
+import { isLineEnding, isSpace, spaces, MIN_FENCE_LENGTH, MIN_RULE_MARKERS, TAB_WIDTH } from '../syntax/shared.ts';
 import {
 	QUOTE,
 	LIST,
@@ -60,7 +50,6 @@ import {
 	TOML,
 	ORDERED,
 	SPREAD,
-	UNCHECKED,
 	CHECKED,
 	REFERENCE_TYPE,
 	REFERENCE_TYPES,
@@ -68,24 +57,22 @@ import {
 	attentionKind,
 	containerKind,
 } from '../tree/arena.ts';
-import { association, indexDefinitions, textContent } from '../tree/mdast.ts';
+import { association, refreshDefinitions, textContent } from '../tree/mdast.ts';
 import { encodeFirst, encodeLast, firstCharacter, lastCharacter, writeSpan } from './attention.ts';
 import * as C from './escape.ts';
 import { Unsafe, encodeCharacterReference } from './escape.ts';
 import { normalize, taskParagraph } from './normalize.ts';
+import { between, headingAsSetext, loosens } from './spacing.ts';
 import { markdownTable } from './table.ts';
 import {
 	FOOTNOTE_INDENT,
 	AUTOLINK_URL,
 	encodeLeadingSpace,
 	guardLines,
-	endsAtBlankLine,
-	singleHtmlBlock,
 	escapeFootnoteLike,
 	escapePipes,
 	freeRun,
 	hasLineEnding,
-	htmlKind,
 	interruptsParagraph,
 	longestStreak,
 	needsEnclosing,
@@ -93,15 +80,15 @@ import {
 import type { Budget } from '../common/budget.ts';
 import type { ColonLine } from '../common/syntax.ts';
 import type { SyntaxOptions } from '../lite.ts';
-import type { Tree } from '../tree/arena.ts';
+import type { KindOf, Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 import type { Settings } from './options.ts';
+import type { Spacing } from './spacing.ts';
 
 // CommonMark list item numbers have at most 9 digits.
 const MAX_LIST_NUMBER = 999_999_999;
 // Characters of a text that decide how its first one is escaped (see `peek`).
 const PEEK_LENGTH = 2;
-const MAX_SETEXT_DEPTH = 2;
 // Splits into lines and, at odd indexes, their line endings.
 const LINE_ENDING = /(\r\n?|\n)/;
 // Line endings, one at a time from `lastIndex`: a native scan, faster than a loop over the characters.
@@ -110,29 +97,7 @@ const NEXT_LINE_ENDING = /\r\n?|\n/g;
 const RULE_LINE = /^[-*_ \t]*(?![^\r\n])/;
 // Not a marker, so no line that contains it can be a rule.
 const NO_RULE = 'x';
-// How the first line of a block starts. These decide whether a block right before it, without a blank line in between,
-// would take the line in: continue with it, or change because of it.
-// A block such as a fence, which only some HTML takes in.
-const STARTS_BLOCK = 1;
-// A paragraph, setext heading or definition.
-const STARTS_TEXT = 2;
-// HTML that can't interrupt a paragraph.
-const STARTS_TAG = 4;
-// A list that can't interrupt a paragraph, or a container that starts with one (see `canInterrupt`).
-const STARTS_LIST = 8;
-const STARTS_TABLE = 16;
-// A line that turns a paragraph before it into a heading or table: `---`, or a table header like a delimiter row.
-const STARTS_UNDERLINE = 32;
-// The starts that a block takes in, by what is open at its end.
-const PARAGRAPH_TAKES = STARTS_TEXT | STARTS_TAG | STARTS_LIST | STARTS_UNDERLINE;
-// A paragraph or definition at the end of a list or block quote would take in the header row of a table after that.
-const NESTED_PARAGRAPH_TAKES = STARTS_TEXT | STARTS_TAG | STARTS_TABLE;
-// Text can follow a definition on the next line. A table can't, as GitHub would read the definition as text.
-const DEFINITION_TAKES = STARTS_TAG | STARTS_LIST | STARTS_TABLE;
-// Text that starts with a tag is a row. A complete tag alone is one only in markdown-it and marked.
-const TABLE_TAKES = STARTS_TEXT | STARTS_TAG | STARTS_TABLE;
-const EVERYTHING = -1;
-const GFM_KINDS = new Set([TABLE, FOOTNOTE, DELETE, FOOTNOTE_REF]);
+const GFM_KINDS = new Set<number>([TABLE, FOOTNOTE, DELETE, FOOTNOTE_REF]);
 
 // A flow container being written: the child to write next and the output so far, without what its first line starts
 // with (see `closeFlow`).
@@ -164,6 +129,22 @@ type PhrasingRun = {
 	encodeFirst: string;
 };
 
+// Kinds that `#handle` doesn't write: `#flow` and `#table` write their containers, and `#phrasing` the spans, which
+// `normalize` puts all of them in.
+type WrittenElsewhere = KindOf<
+	| 'root'
+	| 'blockquote'
+	| 'list'
+	| 'listItem'
+	| 'footnoteDefinition'
+	| 'containerDirective'
+	| 'tableRow'
+	| 'tableCell'
+	| 'emphasis'
+	| 'strong'
+	| 'delete'
+>;
+
 // By options, built on first use.
 const UNSAFE: Unsafe[] = [];
 
@@ -185,6 +166,7 @@ class MarkdownWriter {
 	readonly #footnotes: Map<string, number>;
 	readonly #settings: Settings;
 	readonly #unsafe: Unsafe;
+	readonly #spacing: Spacing;
 	#active = 0;
 	#bulletLastUsed = '';
 	readonly #budget: Budget;
@@ -199,9 +181,7 @@ class MarkdownWriter {
 		this.#root = document.root;
 		this.#budget = document.tree.budget;
 
-		if (document.stale) {
-			indexDefinitions(document);
-		}
+		refreshDefinitions(document);
 
 		this.#definitions = document.definitions;
 		this.#footnotes = document.footnotes;
@@ -211,6 +191,14 @@ class MarkdownWriter {
 		this.#unsafe = this.#tree.syntax
 			? new Unsafe(gfm, frontmatter, this.#tree.syntax)
 			: (UNSAFE[(gfm ? 1 : 0) + (frontmatter ? 2 : 0)] ??= new Unsafe(gfm, frontmatter));
+		this.#spacing = {
+			tree: document.tree,
+			gfm,
+			settings,
+			cells: (row) => this.#rowCells(row),
+			firstCharacter: (n) => this.#peek(n),
+			htmlLines: (value) => this.#htmlLines(value),
+		};
 	}
 
 	write(): string {
@@ -290,9 +278,8 @@ class MarkdownWriter {
 			case TOML:
 				return this.#frontmatter(n, kind);
 			default:
-				// Emphasis, strong and delete are written by `phrasing`, which `normalize` puts all of them in.
 				throw new Error(
-					`picomark: internal error, the Markdown writer can't handle a ${describe(TYPES[kind])} node here.`,
+					`picomark: internal error, the Markdown writer can't handle a ${describe(TYPES[kind satisfies WrittenElsewhere])} node here.`,
 				);
 		}
 	}
@@ -449,14 +436,21 @@ class MarkdownWriter {
 
 			const next = tree.next(written);
 
-			outer.separator = next ? this.#between(written, next, outer.node) : '';
+			outer.separator = next ? between(this.#spacing, written, next, outer.node) : '';
 			outer.child = next;
 		}
 	}
 
 	#openFlow(n: number, outer: FlowFrame | undefined): FlowFrame {
 		const tree = this.#tree;
+		const kind = tree.kind(n);
 		const prefix = outer ? outer.prefix : '';
+
+		// One needed blank line makes all of it loose. Writing it as loose from the start keeps a second pass the same.
+		if ((kind === LIST || kind === ITEM) && loosens(this.#spacing, n)) {
+			tree.setFlags(n, tree.flags(n) | SPREAD);
+		}
+
 		const frame: FlowFrame = {
 			node: n,
 			child: tree.first(n),
@@ -470,7 +464,7 @@ class MarkdownWriter {
 			colonLines: this.#colonLines.length,
 		};
 
-		switch (tree.kind(n)) {
+		switch (kind) {
 			case QUOTE:
 				frame.prefix = prefix + '> ';
 				frame.blankPrefix = prefix + '>';
@@ -633,144 +627,6 @@ class MarkdownWriter {
 		return result;
 	}
 
-	// The line endings between flow siblings `left` and `right`.
-	#between(left: number, right: number, parent: number): string {
-		const tree = this.#tree;
-		const leftKind = tree.kind(left);
-		const rightKind = tree.kind(right);
-		const parentKind = tree.kind(parent);
-		const task = this.#gfm && parentKind === ITEM && tree.flags(parent) & (CHECKED | UNCHECKED);
-
-		// `tightDefinitions`: no blank line between definitions. In a task item that starts with definitions, they stay
-		// tight up to its paragraph, which keeps its checkbox only then.
-		if (
-			leftKind === DEFINITION &&
-			(rightKind === DEFINITION
-				? this.#settings.tightDefinitions || (task && tree.kind(tree.first(parent)) === DEFINITION)
-				: rightKind === PARAGRAPH && task && taskParagraph(tree, right))
-		) {
-			return '\n';
-		}
-
-		if ((parentKind !== LIST && parentKind !== ITEM) || tree.flags(parent) & SPREAD) {
-			return '\n\n';
-		}
-
-		return this.#tightBetween(left, right);
-	}
-
-	// Whether the header row of `table` would read as a delimiter row. Padding it to one cell per `align` entry, or else
-	// to the widest row, adds empty cells, which a delimiter row can't have.
-	#delimiterHeader(table: number): boolean {
-		const tree = this.#tree;
-		const cells = this.#rowCells(tree.first(table));
-		const header = '|' + cells.join('|') + '|';
-		let widest = 0;
-
-		for (let row = tree.first(table); row; row = tree.next(row)) {
-			let size = 0;
-
-			for (let cell = tree.first(row); cell; cell = tree.next(cell)) {
-				size++;
-			}
-
-			widest = Math.max(widest, size);
-		}
-
-		return cells.length >= (tree.value(table).length || widest) && delimiterRow(header, 0, header.length) !== '';
-	}
-
-	// The line endings between blocks in a tight list or list item: one, unless `left` takes in how `right` starts.
-	#tightBetween(left: number, right: number): string {
-		const leftKind = this.#tree.kind(left);
-		const rightKind = this.#tree.kind(right);
-
-		// Two block quotes would become one.
-		if (leftKind === QUOTE && rightKind === QUOTE) {
-			return '\n\n';
-		}
-
-		const takes = this.#takesIn(left);
-
-		if (!(takes & this.#startOf(right))) {
-			return this.#readsAsTitle(left, right) ? '\n\\' : '\n';
-		}
-
-		// A line of only `>` at the end or start of a block quote separates it without the blank line that would make the
-		// item loose, as in `- > a\n  >\n  b`. HTML would take in the one at the start.
-		return leftKind === QUOTE || (rightKind === QUOTE && takes !== EVERYTHING) ? '\n>\n' : '\n\n';
-	}
-
-	// The starts of blocks that the end of block `n` would take in from the next line.
-	#takesIn(n: number): number {
-		const tree = this.#tree;
-		const tail = lastBlock(tree, n);
-		const nested = tail !== n;
-
-		switch (tree.kind(tail)) {
-			case PARAGRAPH:
-				return nested ? NESTED_PARAGRAPH_TAKES : PARAGRAPH_TAKES;
-			case DEFINITION:
-				return nested ? NESTED_PARAGRAPH_TAKES : DEFINITION_TAKES;
-			case TABLE:
-				// One without rows reads back as a paragraph.
-				if (!tree.first(tail)) {
-					return nested ? NESTED_PARAGRAPH_TAKES : PARAGRAPH_TAKES;
-				}
-
-				// remark and marked move a table into the list or block quote before it if that ends in a table.
-				return nested ? STARTS_TABLE : TABLE_TAKES;
-			case HTML: {
-				const value = tree.value(tail);
-
-				// The end of a container ends an HTML block, but not HTML from plugins that is or ends in a paragraph
-				// (`<span>x</span>`).
-				return !singleHtmlBlock(value, tree.syntax) || (!nested && endsAtBlankLine(value)) ? EVERYTHING : 0;
-			}
-			default:
-				return 0;
-		}
-	}
-
-	#startOf(n: number): number {
-		const tree = this.#tree;
-
-		switch (tree.kind(n)) {
-			case PARAGRAPH:
-			case DEFINITION:
-				return STARTS_TEXT;
-			case HEADING:
-				return this.#headingAsSetext(n) ? STARTS_TEXT : STARTS_BLOCK;
-			case RULE:
-				return this.#settings.rule === '-' ? STARTS_UNDERLINE : STARTS_BLOCK;
-			case TABLE:
-				// One without rows reads back as a paragraph.
-				return !tree.first(n) || this.#delimiterHeader(n) ? STARTS_TABLE | STARTS_UNDERLINE : STARTS_TABLE;
-			case HTML: {
-				const kind = htmlKind(tree.value(n));
-
-				return kind === 0 || kind === HTML_TAG ? STARTS_TAG : STARTS_BLOCK;
-			}
-			default:
-				return canInterrupt(tree, n) ? STARTS_BLOCK : STARTS_LIST;
-		}
-	}
-
-	// Whether paragraph or setext heading `right` starts with what would read as the title that definition `left` lacks.
-	#readsAsTitle(left: number, right: number): boolean {
-		const tree = this.#tree;
-		const rightKind = tree.kind(right);
-		const first = tree.first(right);
-
-		return (
-			tree.kind(left) === DEFINITION &&
-			!tree.extra(left) &&
-			(rightKind === PARAGRAPH || (rightKind === HEADING && this.#headingAsSetext(right))) &&
-			!attentionKind(tree.kind(first)) &&
-			/^["'(]/.test(this.#peek(first))
-		);
-	}
-
 	#phrasingIn(construct: number, n: number, before: string, after: string): string {
 		const outer = this.#active;
 
@@ -893,7 +749,7 @@ class MarkdownWriter {
 		const tree = this.#tree;
 		const rank = tree.flags(n);
 
-		if (this.#headingAsSetext(n)) {
+		if (headingAsSetext(this.#spacing, n)) {
 			const value = guardLines(this.#phrasingIn(C.PHRASING, n, '\n', '\n'), this.#gfm);
 			const lineStart = Math.max(value.lastIndexOf('\r'), value.lastIndexOf('\n')) + 1;
 
@@ -905,55 +761,6 @@ class MarkdownWriter {
 		const value = content ? sequence + ' ' + content : sequence;
 
 		return this.#settings.closeAtx ? value + ' ' + sequence : value;
-	}
-
-	#headingAsSetext(n: number): boolean {
-		const tree = this.#tree;
-
-		if (tree.flags(n) > MAX_SETEXT_DEPTH || !textContent(tree, n)) {
-			return false;
-		}
-
-		if (this.#settings.setext && !this.#setextLoosens(n)) {
-			return true;
-		}
-
-		// A heading with a line ending in its content can only be setext. Image alt doesn't count.
-		let child = tree.first(n);
-
-		while (child) {
-			const kind = tree.kind(child);
-
-			if (kind === BREAK) {
-				return true;
-			}
-
-			// Unlike remark, only line endings that are written count: code goes on one line, and HTML may too.
-			if (
-				(kind === TEXT && hasLineEnding(tree.value(child))) ||
-				(kind === HTML && hasLineEnding(this.#htmlLines(tree.value(child))))
-			) {
-				return true;
-			}
-
-			child = tree.following(child, n, kind !== IMAGE && kind !== IMAGE_REF);
-		}
-
-		return false;
-	}
-
-	// Whether heading `n` in a tight item would need a blank line before it as setext, which makes the item loose, and
-	// not as ATX, which some HTML takes in too. A block quote ends its last block with `>`.
-	#setextLoosens(n: number): boolean {
-		const tree = this.#tree;
-		const parent = tree.parent(n);
-		const prev = tree.prev(n);
-
-		if (!prev || tree.kind(parent) !== ITEM || tree.flags(parent) & SPREAD || tree.kind(prev) === QUOTE) {
-			return false;
-		}
-
-		return (this.#takesIn(prev) & (STARTS_TEXT | STARTS_BLOCK)) === STARTS_TEXT;
 	}
 
 	#code(n: number): string {
@@ -1002,9 +809,14 @@ class MarkdownWriter {
 			return bullet === '.' ? ')' : '.';
 		}
 
-		const bullet = settings.bullet;
+		const { bullet, bulletOther } = settings;
 
-		return bullet === this.#bulletLastUsed || this.#bulletReadsAsRule(n, bullet) ? settings.bulletOther : bullet;
+		// The list before this one has the other bullet. `#closeFlow` keeps this bullet apart from a rule.
+		if (this.#tree.prev(n) && bulletOther === this.#bulletLastUsed) {
+			return bullet;
+		}
+
+		return bullet === this.#bulletLastUsed || this.#bulletReadsAsRule(n, bullet) ? bulletOther : bullet;
 	}
 
 	#bulletReadsAsRule(n: number, bullet: string): boolean {
@@ -1273,8 +1085,8 @@ class MarkdownWriter {
 	#tableCell(n: number): string {
 		const value = encodeLeadingSpace(this.#phrasingIn(C.TABLE_CELL, n, '|', '|'));
 
-		// Without padding, a backslash at the end, which only raw HTML can have, would escape the `|` after the cell.
-		if (!this.#settings.tableCellPadding && backslashesBefore(value, value.length) % 2) {
+		// Without padding, a backslash at the end would escape the `|` after the cell. GitHub reads even `\\|` that way.
+		if (!this.#settings.tableCellPadding && value.endsWith('\\')) {
 			return value + ' ';
 		}
 
@@ -1282,39 +1094,6 @@ class MarkdownWriter {
 		// make, are encoded too.
 		return isSpace(value.charCodeAt(value.length - 1)) ? encodeLast(value) : value;
 	}
-}
-
-// Whether the lists that block `n` starts with can interrupt a paragraph: only ones with a first item that isn't empty
-// can, and if they're ordered, only from 1. remark and Sätteri apply that to lists in other blocks too, as in `> 7. a`,
-// and read them as text, where escaped text and code would turn into HTML. A block quote then starts with a line of only
-// `>`, and other blocks after a blank line, which makes a tight item loose.
-function canInterrupt(tree: Tree, n: number): boolean {
-	for (let node = n; openEnded(tree.kind(node)); node = tree.first(node)) {
-		const start = tree.starts.get(node) ?? 1;
-		const first = tree.first(node);
-
-		if (tree.kind(node) === LIST && ((start > -1 && start !== 1) || (first && !tree.first(first)))) {
-			return false;
-		}
-	}
-
-	return true;
-}
-
-// Whether blocks of `kind` start and end with the blocks in them, unlike ones between fences.
-function openEnded(kind: number): boolean {
-	return containerKind(kind) && kind !== DIRECTIVE;
-}
-
-// The last block at the end of `n`, which a line after it could continue.
-function lastBlock(tree: Tree, n: number): number {
-	let tail = n;
-
-	while (openEnded(tree.kind(tail)) && tree.last(tail)) {
-		tail = tree.last(tail);
-	}
-
-	return tail;
 }
 
 // Frontmatter `value` between its fences, with `\n` line endings as everywhere between blocks.

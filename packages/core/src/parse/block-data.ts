@@ -1,6 +1,7 @@
 import { LINE_FEED } from '../common/chars.ts';
 import { DEFINITION, HEADING, ITEM, LIST, LOOSE, ROOT, SPREAD, TABLE } from '../common/kinds.ts';
 import { inlineEnd, trimInline } from '../syntax/shared.ts';
+import type { BlockKind } from '../common/kinds.ts';
 import type { Anchors } from '../syntax/shared.ts';
 
 export type Block = number & { readonly brand: 'Block' };
@@ -73,7 +74,7 @@ export class BlockData {
 		}
 	}
 
-	add(kind: number, start: number, parent: Block): Block {
+	add(kind: BlockKind, start: number, parent: Block): Block {
 		const block = this.size;
 
 		if (block === this.fields.length) {
@@ -113,8 +114,8 @@ export class BlockData {
 		return this.fields[block + PREV] as Block | 0;
 	}
 
-	kind(block: Block): number {
-		return this.fields[block + KIND];
+	kind(block: Block): BlockKind {
+		return this.fields[block + KIND] as BlockKind;
 	}
 	flags(block: Block): number {
 		return this.fields[block + FLAGS];

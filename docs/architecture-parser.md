@@ -76,14 +76,14 @@ Only a URL in brackets, as in `[see https://example.com]`, makes the parser read
 | `renderCodeSpan`, `renderTable` | Writes HTML on the fast path |
 | `renderCodeSpanNode`, `enterTable` | Writes HTML from the tree |
 
-These functions take the parser or renderer as their first parameter, so the modules import each other in circles. This works only as long as they use values from the parser and renderer inside functions, never while the module loads.
+These functions take the parser or renderer as their first parameter. Import only its type, with `import type`. The parsers and renderers import these modules, so importing the class itself would make a circle.
 
 ## Syntax plugins
 
 Plugins can turn on math, container directives, MathML and CJK emphasis. `common/syntax.ts` describes their hooks.
 
 - **Math:** core already knows how to find `$…$` and `$$`, because they work almost like code. The plugin turns on this part of the parser, and says what math becomes in HTML, mdast and Markdown.
-- **Directives:** the plugin also parses the opening line, such as `:::note[Title]{.wide}`. Core handles the closing line and the blocks inside.
+- **Directives:** the plugin parses the opening line, such as `:::note[Title]{.wide}`, and calls `openDirective` (`syntax/directive.ts`) to open the block. Core handles the closing line and the blocks inside.
 - **MathML:** formulas in `<math>` are raw HTML, which core already finds. The plugin only makes core keep a whole formula together. Core asks the plugin at the two places where raw HTML normally ends: at a blank line in an HTML block, and after a single tag in text. If a formula is still open, the HTML goes on, so core doesn't read the formula as Markdown. The Markdown writer asks the plugin too, because it must know which blank lines don't end an HTML block. Formulas become normal `html` nodes, so later code treats them like all other raw HTML.
 - **CJK emphasis:** the plugin only changes where a run of `*` or `~` can open and close. The Markdown writer asks the plugin too, so that it doesn't encode characters around a marker that works as it is.
 

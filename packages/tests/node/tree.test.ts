@@ -70,30 +70,26 @@ const keyOrder = (tree: unknown) =>
 			: value,
 	);
 
-test('markdownToMdast and markdownToHast match remark on fixtures and spec examples, positions included', () => {
+test.each(inputs)('the trees of $name match remark, positions included', ({ name, markdown }) => {
 	// remark without remark-frontmatter, which isn't a dev dependency.
 	const options = { allowDangerousHtml: true, frontmatter: false };
+	const mdast = parser.parse(markdown);
+	const tree = markdownToMdast(markdown, options);
 
-	for (const { name, markdown } of inputs) {
-		const mdast = parser.parse(markdown);
-		const tree = markdownToMdast(markdown, options);
+	if (REMARK_DIFFERENCES.has(name)) {
+		return expect(plain(tree), 'listed in REMARK_DIFFERENCES').not.toStrictEqual(plain(mdast));
+	}
 
-		if (REMARK_DIFFERENCES.has(name)) {
-			expect(plain(tree), name + ': listed in REMARK_DIFFERENCES').not.toStrictEqual(plain(mdast));
-			continue;
-		}
+	expect(plain(tree), 'mdast').toStrictEqual(plain(mdast));
+	expect(keyOrder(tree), 'key order').toBe(keyOrder(mdast));
 
-		expect(plain(tree), name + ': mdast').toStrictEqual(plain(mdast));
-		expect(keyOrder(tree), name + ': key order').toBe(keyOrder(mdast));
+	const hast = plain(markdownToHast(markdown, options));
+	const remarkHast = plain(toRemarkHast.runSync(mdast));
 
-		const hast = plain(markdownToHast(markdown, options));
-		const remarkHast = plain(toRemarkHast.runSync(mdast));
-
-		if (REMARK_HAST_DIFFERENCES.has(name)) {
-			expect(hast, name + ': listed in REMARK_HAST_DIFFERENCES').not.toStrictEqual(remarkHast);
-		} else {
-			expect(hast, name + ': hast').toStrictEqual(remarkHast);
-		}
+	if (REMARK_HAST_DIFFERENCES.has(name)) {
+		expect(hast, 'listed in REMARK_HAST_DIFFERENCES').not.toStrictEqual(remarkHast);
+	} else {
+		expect(hast, 'hast').toStrictEqual(remarkHast);
 	}
 });
 
@@ -180,57 +176,53 @@ test('markdownToMdast can leave out positions and GFM', () => {
 	});
 });
 
-test('the plugin path renders the same HTML as the direct path', () => {
-	for (const { name, markdown } of inputs) {
-		expect(markdownToHtml(markdown, { plugins: [noop] }), name).toBe(markdownToHtml(markdown));
-		expect(
-			markdownToHtml(markdown, { allowDangerousHtml: true, gfm: false, tagFilter: true, plugins: [noop] }),
-			name,
-		).toBe(markdownToHtml(markdown, { allowDangerousHtml: true, gfm: false, tagFilter: true }));
-	}
+test.each(inputs)('the plugin path renders the same HTML as the direct path for $name', ({ markdown }) => {
+	renderBoth(markdown);
+	renderBoth(markdown, { allowDangerousHtml: true, gfm: false, tagFilter: true });
 });
 
 // Only sources without `\r` take the fast paths of the block parser.
-test("line endings don't change trees, positions or HTML", () => {
-	for (const { name, markdown } of inputs) {
-		const lf = markdown.replaceAll(/\r\n?/g, '\n');
-		const html = markdownToHtml(lf);
+test.each(inputs)("line endings don't change the trees, positions or HTML of $name", ({ markdown }) => {
+	const lf = markdown.replaceAll(/\r\n?/g, '\n');
 
-		// `\r` keeps the offsets, unlike `\r\n`.
-		expect(markdownToMdast(lf.replaceAll('\n', '\r')), name).toStrictEqual(markdownToMdast(lf));
-		expect(markdownToHtml(lf.replaceAll('\n', '\r\n')), name).toBe(html);
-		expect(markdownToHtml(lf.replaceAll('\n', '\r\n'), { plugins: [noop] }), name).toBe(html);
-	}
+	// `\r` keeps the offsets, unlike `\r\n`.
+	expect(markdownToMdast(lf.replaceAll('\n', '\r'))).toStrictEqual(markdownToMdast(lf));
+	expect(renderBoth(lf.replaceAll('\n', '\r\n'))).toBe(markdownToHtml(lf));
 });
 
-test("plugins without inline visitors render the same HTML, building inline nodes only where they're read", () => {
-	let count = 0;
-	const blocks: Plugin = { name: 'blocks', paragraph() {}, heading() {} };
-	const some: Plugin = {
-		name: 'some',
-		paragraph(node) {
-			if (count++ % 2) {
-				void node.children;
-			}
-		},
-		heading(node, ctx) {
-			if (count++ % 2) {
-				ctx.textContent(node);
-			}
-		},
-	};
-	// `markdownToHtml` with plugins parses like this: paragraphs start unbuilt.
+test('markdownToHtml with plugins starts with unbuilt paragraphs', () => {
 	const { tree } = parse('a *b*', undefined, true);
 
 	expect(tree.kind(2)).toBe(arena.PARAGRAPH);
 	expect(tree.pending(2)).not.toBe(0);
+});
 
-	for (const { name, markdown } of inputs) {
-		const html = markdownToHtml(markdown);
+test.each(inputs)('plugins without inline visitors render the same HTML for $name', ({ markdown }) => {
+	const html = markdownToHtml(markdown);
+	const blocks: Plugin = { name: 'blocks', paragraph() {}, heading() {} };
 
-		expect(markdownToHtml(markdown, { plugins: [blocks] }), name).toBe(html);
-		expect(markdownToHtml(markdown, { plugins: [some] }), name).toBe(html);
-	}
+	// Reads the inline nodes of every second block, starting with the first or the second.
+	const everySecond = (skipped: 0 | 1): Plugin => {
+		let count = skipped;
+
+		return {
+			name: 'some',
+			paragraph(node) {
+				if (count++ % 2 === 0) {
+					void node.children;
+				}
+			},
+			heading(node, ctx) {
+				if (count++ % 2 === 0) {
+					ctx.textContent(node);
+				}
+			},
+		};
+	};
+
+	expect(markdownToHtml(markdown, { plugins: [blocks] })).toBe(html);
+	expect(markdownToHtml(markdown, { plugins: [everySecond(0)] })).toBe(html);
+	expect(markdownToHtml(markdown, { plugins: [everySecond(1)] })).toBe(html);
 });
 
 test('a copied list takes its looseness from its items', () => {
@@ -1170,10 +1162,6 @@ test('markdownToHtml works out list looseness from the final items, like remark-
 	expect(markdownToHtml('- a\n- b\n\n  c\n', { plugins: [remove] })).toBe('<ul>\n<li>a</li>\n</ul>\n');
 });
 
-// Edits after which `markdownToHtml` differs from remark-rehype: it marks a list as a task list by its items'
-// `checked`, not by their element and class.
-const TO_HTML_DIFFERENCES = new Set(['hName on a task item', 'task class removed', 'task class as an array']);
-
 test('plugin edits render in markdownToHtml and markdownToHast as remark-rehype renders the edited mdast', () => {
 	const text = (value: string) => ({ type: 'text', value });
 	const paragraph = (...children: unknown[]) => ({ type: 'paragraph', children });
@@ -1317,6 +1305,18 @@ test('plugin edits render in markdownToHtml and markdownToHast as remark-rehype 
 			edit('listItem', (node, ctx) => ctx.setAttribute(node, 'className', ['task-list-item'])),
 			undefined,
 		],
+		[
+			'task class replaced',
+			'- [ ] a\n- b',
+			edit('listItem', (node, ctx) => ctx.setAttribute(node, 'class', 'x')),
+			undefined,
+		],
+		[
+			'task class next to another',
+			'- [ ] a\n- b',
+			edit('listItem', (node, ctx) => ctx.setAttribute(node, 'class', 'x task-list-item')),
+			undefined,
+		],
 		['language with a space', '```x\nc\n```', set('code', 'lang', 'a b'), undefined],
 		['table without rows', '| a |\n|---|\n| b |', edit('tableRow', (node, ctx) => ctx.remove(node)), undefined],
 	);
@@ -1332,12 +1332,22 @@ test('plugin edits render in markdownToHtml and markdownToHast as remark-rehype 
 
 		const html = markdownToHtml(markdown, { allowDangerousHtml: true, plugins }).replaceAll(' />', '>').trimEnd();
 
-		if (TO_HTML_DIFFERENCES.has(name)) {
-			expect(html, name + ': listed in TO_HTML_DIFFERENCES').not.toBe(stringify.stringify(hast as never));
-		} else {
-			expect(html, name).toBe(stringify.stringify(hast as never));
-		}
+		expect(html, name).toBe(stringify.stringify(hast as never));
 	}
+});
+
+test.each<[string, MdastNode]>([
+	['a dropped link', { type: 'link', url: 'javascript:x', children: [{ type: 'text', value: 'x' }] }],
+	['a definition', { type: 'definition', identifier: 'x', url: '/u' }],
+	['a footnote reference without a definition', { type: 'footnoteReference', identifier: 'x' }],
+	['code', { type: 'code', value: 'x' }],
+	['a block quote', { type: 'blockquote', children: [] }],
+])('%s in place of a task item gives the list no class', (_, node) => {
+	const data = { hName: 'li', hProperties: { className: ['task-list-item'] } };
+	const plugins = [edit('listItem', (item, ctx) => ctx.replace(item, { ...node, data }))];
+
+	expect(markdownToHtml('- [ ] a', { plugins })).not.toContain('contains-task-list');
+	expect(JSON.stringify(markdownToHast('- [ ] a', { plugins }))).not.toContain('contains-task-list');
 });
 
 test('markdownToHast converts table cells outside rows and other nodes in rows like remark-rehype', () => {

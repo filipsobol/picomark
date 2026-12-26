@@ -21,9 +21,9 @@ import {
 	article,
 	dataUnits,
 	fields,
-	indexDefinitions,
 	nodeData,
 	own,
+	refreshDefinitions,
 	textContent,
 	toMdastNode,
 	viewKind,
@@ -33,7 +33,7 @@ import { childrenWeight, fieldsWeight, weight } from './weight.ts';
 import type { NodeType, Position, Tree } from './arena.ts';
 import type { Document } from './build.ts';
 import type { Content, MdastNode } from './mdast.ts';
-import type { Context, NodeView, Plugin, Visitor } from './plugin.ts';
+import type { Context, FieldName, NodeView, Plugin, Visitor } from './plugin.ts';
 
 const FINISHED =
 	'picomark: node views and the context can only be used while plugins run on their own document, not after the conversion returns';
@@ -50,25 +50,26 @@ const READS_PER_CHARACTER = 20;
 // What plugins add counts this much less toward the output limit, which lets it write 8 times its size: attributes added
 // to each reference would otherwise pay for writing its long URL again.
 const ADDED_OUTPUT_DIVISOR = 16;
-const FIELDS = [
-	'value',
-	'depth',
-	'url',
-	'title',
-	'alt',
-	'lang',
-	'meta',
-	'ordered',
-	'start',
-	'spread',
-	'checked',
-	'align',
-	'identifier',
-	'label',
-	'referenceType',
-	'name',
-	'attributes',
-];
+// An object, so that TypeScript finds missing fields too.
+const FIELDS: Record<FieldName, 1> = {
+	value: 1,
+	depth: 1,
+	url: 1,
+	title: 1,
+	alt: 1,
+	lang: 1,
+	meta: 1,
+	ordered: 1,
+	start: 1,
+	spread: 1,
+	checked: 1,
+	align: 1,
+	identifier: 1,
+	label: 1,
+	referenceType: 1,
+	name: 1,
+	attributes: 1,
+};
 
 // Bundlers must be able to drop `View` from `/html/lite`, which has no plugins. So its getters are defined on first use,
 // not in a static block, and `[VIEW_ID]` is only declared, as esbuild keeps classes with computed fields.
@@ -176,7 +177,7 @@ class View {
 	}
 
 	static init(): void {
-		for (const name of FIELDS) {
+		for (const name of Object.keys(FIELDS)) {
 			Object.defineProperty(View.prototype, name, {
 				get(this: View) {
 					return this.field(name);
@@ -570,10 +571,9 @@ class Walk {
 			throw new TypeError(`picomark: ${article(VIEW_TYPES[kind])} node has no definition`);
 		}
 
+		// Even `read(0)` throws once the limit is exceeded, and a plugin may have caught that error.
 		if (document.stale) {
-			// Pending content would render with the parsed definitions, and this clears `stale`.
-			document.lazy?.build(document.root);
-			this.read(indexDefinitions(document));
+			this.read(refreshDefinitions(document));
 		}
 
 		const definition = document.definitions.get(normalizeLabel(tree.label(n)!));

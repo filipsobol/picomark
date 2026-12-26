@@ -4,6 +4,7 @@ import { footnoteKey } from '../syntax/footnote.ts';
 import { labelOf, normalizeLabel } from '../syntax/link.ts';
 import { htmlText } from '../syntax/raw-html.ts';
 import { spaces } from '../syntax/shared.ts';
+import { TASK_CLASS } from '../syntax/task-list.ts';
 import {
 	TYPES,
 	LIST,
@@ -43,8 +44,9 @@ import {
 	positionOf,
 } from './arena.ts';
 import type { SyntaxKind } from '../common/syntax.ts';
-import type { NodeType, Tree, Position } from './arena.ts';
+import type { KindOf, NodeType, Tree, Position } from './arena.ts';
 import type { Document } from './build.ts';
+import type { PlainType } from './plugin.ts';
 
 /** A plain mdast node, as remark-parse with remark-gfm produces it. */
 export type MdastNode = {
@@ -199,6 +201,8 @@ export function fields(tree: Tree, n: number, node: MdastNode): void {
 			node.identifier = own(identifierOf(tree, n));
 			setLabel(tree, n, node);
 			break;
+		default:
+			kind satisfies KindOf<PlainType>;
 	}
 }
 
@@ -238,6 +242,22 @@ export function nodeData(tree: Tree, n: number): MdastNode['data'] {
 	data.hProperties = hProperties;
 
 	return data;
+}
+
+// Like remark-rehype, a list gets its class if one of its items renders as `<li>` with the class of a task item, which
+// plugins can set, replace or remove. Other nodes that plugins put in a list don't count, as some of them render as nothing
+// or without their element.
+export function taskList(tree: Tree, list: number): boolean {
+	for (let item = tree.first(list); item; item = tree.next(item)) {
+		const { hName = 'li', hProperties } = nodeData(tree, item) ?? {};
+		const classes = hProperties?.className ?? (tree.flags(item) & (UNCHECKED | CHECKED) ? [TASK_CLASS] : []);
+
+		if (tree.kind(item) === ITEM && hName === 'li' && Array.isArray(classes) && classes.includes(TASK_CLASS)) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 // What building `data` reads: a unit per attribute, and per 2 characters of arrays, which it copies, and of classes, which
@@ -362,6 +382,18 @@ export function article(type: string): string {
 // Like remark-rehype, an item without a boolean `spread` is loose when it has more than one child.
 export function itemLoose(item: MdastNode): boolean {
 	return typeof item.spread === 'boolean' ? item.spread : Array.isArray(item.children) && item.children.length > 1;
+}
+
+// Every reader of the maps calls this first, as edits can make them stale. Pending content would render with the parsed
+// definitions, so it's built. Returns what it read, as `indexDefinitions` does.
+export function refreshDefinitions(document: Document): number {
+	if (!document.stale) {
+		return 0;
+	}
+
+	document.lazy?.build(document.root);
+
+	return indexDefinitions(document);
 }
 
 // Returns what it read: a unit per node and per 8 characters of a label, which take that long to normalize.

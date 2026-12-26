@@ -23,6 +23,10 @@ The new [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/mai
 - **Code blocks with one empty line:** `markdownToMarkdown` and `markdownToHast` now keep the line if it's the only one in the code block. Before, the code block was empty.
 - **Obsolete HTML elements:** `htmlToMarkdown` and `htmlToMdast` now keep the text of obsolete elements that browsers still show, such as `<menuitem>`. Before, they removed it.
 - **Plugins that change tables:** `markdownToHtml` no longer loses the text of table rows that a plugin wraps in another element, such as `<tfoot>`. It also no longer throws an error for rows in a link, or loses cells if a plugin adds a table to a table cell.
+- **Blank lines in lists:** if one block in a list item needs a blank line around it, `markdownToMarkdown` and `htmlToMarkdown` now put blank lines between all blocks in that item. Before, formatting the output again added the missing ones.
+- **Lists next to each other:** `markdownToMarkdown` and `htmlToMarkdown` no longer merge two lists if the second one has an item that starts with a thematic break (`***`) and there's another list right before them.
+- **Backslashes in tables:** with `tableCellPadding: false`, `markdownToMarkdown` and `htmlToMarkdown` now add a space after a backslash at the end of a table cell. Before, GitHub didn't show such a table as a table.
+- **Plugins that change task list items:** `markdownToHtml` now gives a list the class `contains-task-list` only if one of its items is an `<li>` with the class `task-list-item`, as `markdownToHast` and `remark-rehype` do.
 - **Plugins that add empty tables:** `markdownToMarkdown` now keeps a table without rows separate from a paragraph before it in a list item. Before, the table became a part of the paragraph.
 - **Plugins that add lists:** `markdownToMarkdown` no longer merges two lists in a task list item if a plugin puts an empty paragraph between them.
 - **Deeply nested headings in a table of contents:** `@picomark/plugin-toc` no longer throws an error for headings with thousands of nested elements, such as emphasis.

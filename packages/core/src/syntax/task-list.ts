@@ -6,7 +6,8 @@ import type { Block } from '../parse/block-data.ts';
 import type { Blocks } from '../parse/block.ts';
 import type { Tree } from '../tree/arena.ts';
 
-export const TASK_ITEM_CLASS = ' class="task-list-item"';
+export const TASK_CLASS = 'task-list-item';
+export const TASK_ITEM_CLASS: string = ` class="${TASK_CLASS}"`;
 
 export function taskInput(state: number): string {
 	if (state === CHECKED) {

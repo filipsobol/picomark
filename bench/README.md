@@ -13,7 +13,7 @@ pnpm bench
 
 `pnpm bench` takes `../scratch/bench.lock` before starting. Wrap direct runs of the sample scripts in the same `flock`. Sätteri and md4x use their prebuilt Linux x64 GNU binaries. A full run takes about 14 minutes on a Ryzen 7 9800X3D.
 
-[docs/benchmarks.md](../docs/benchmarks.md) is generated from a run: `node report.mjs <run.jsonl> --write` writes it, and its charts to `docs/public/benchmarks/`, replacing the charts there. Without `--write` it prints the Markdown.
+[docs/benchmarks.md](../docs/benchmarks.md) is generated from a run with `node report.mjs <run.jsonl> --write`. `--write` updates that page, its charts in `docs/public/benchmarks/`, and the chart description in the main README. Without it, the command prints the Markdown.
 
 The charts are SVG files drawn by `lib/chart.mjs`. GitHub shows them as images, and the website puts them in the page. They follow the light or dark theme of both. The bars of picomark (every label with "picomark" in it, including `unified + picomark`) are orange.
 

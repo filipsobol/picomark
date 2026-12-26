@@ -1,9 +1,11 @@
 import { playwright } from '@vitest/browser-playwright';
+import { configDefaults } from 'vitest/config';
 import type { ViteUserConfig } from 'vitest/config';
 
 // Workspace packages resolve to their sources, so tests need no build. Setting conditions replaces Vite's defaults
 // (`defaultClientConditions` and `defaultServerConditions`), so they're repeated after ours.
 const SOURCE = '@picomark/source';
+const PATHOLOGICAL = 'packages/tests/node/pathological.test.ts';
 
 // Annotated instead of defineConfig() because isolatedDeclarations needs an explicit type.
 const config: ViteUserConfig = {
@@ -16,6 +18,15 @@ const config: ViteUserConfig = {
 				test: {
 					name: 'node',
 					include: ['packages/tests/node/**/*.test.ts', 'packages/{plugin-*,vite}/test/node/**/*.test.ts'],
+					exclude: [...configDefaults.exclude, PATHOLOGICAL],
+				},
+			},
+			{
+				extends: true,
+				test: {
+					// Compares run times, which takes longer than all other Node.js tests together.
+					name: 'pathological',
+					include: [PATHOLOGICAL],
 				},
 			},
 			{

@@ -3,7 +3,7 @@
 All published packages share one version, and `docs/changelog.md` is written by hand. Releases are made from the `release` branch, which also deploys [picomark.dev](https://picomark.dev). After each push to it, the `Sync` workflow (`.github/workflows/sync.yml`) merges it back into `main`, or opens a pull request if it can't. Don't resolve its conflicts in GitHub's editor, as that merges `main` into `release` and deploys it. Merge `release` into `main` locally instead, and push `main`.
 
 1. Merge `main` into `release`.
-2. Set the new version in every published `package.json`. In `docs/changelog.md`, rename `## Unreleased` to `## <version>`, and add an empty `## Unreleased` above it. A prerelease such as `0.2.0-beta.0` needs that exact version in both, and publishes to the `beta` dist-tag.
+2. Set the new version in every published `package.json` with `pnpm --filter './packages/*' --filter '!@picomark/tests' exec npm pkg set version=<version>`. In `docs/changelog.md`, rename `## Unreleased` to `## <version>`, and add an empty `## Unreleased` above it. A prerelease such as `0.2.0-beta.0` needs that exact version in both, and publishes to the `beta` dist-tag.
 3. Run `pnpm --filter picomark-docs add-release`, which adds the version to the playground as `docs/public/releases/<version>.js`.
 4. Commit and push `release`, and wait for CI to pass.
 5. Tag and push the tag: `git tag -m v0.2.0 v0.2.0 && git push origin v0.2.0`.

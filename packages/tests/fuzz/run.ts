@@ -7,29 +7,10 @@ import { fuzz, fuzzers } from './fuzz.ts';
 import { speed } from './speed.ts';
 import type { Failure } from './fuzz.ts';
 
-// Inputs per fuzzer and seed by default: 1 to 5 seconds each.
-const COUNTS: Record<string, number> = {
-	markdown: 100_000,
-	remark: 10_000,
-	html: 40_000,
-	trees: 20_000,
-	paths: 100_000,
-	edits: 40_000,
-	escape: 40_000,
-	safePlugins: 20_000,
-	idempotent: 50_000,
-	lineEndings: 60_000,
-	positions: 300_000,
-	syntax: 50_000,
-	syntaxTrees: 20_000,
-	syntaxHtml: 40_000,
-	mathml: 20_000,
-	mathmlHeadings: 100_000,
-	exceptions: 10_000,
-	speed: 300,
-};
-// Fuzzers that only campaigns run, not `pnpm test`.
-const CAMPAIGN_ONLY = ['speed'];
+// Only campaigns run the speed fuzzer, not `pnpm test`.
+const SPEED = 'speed';
+const SPEED_COUNT = 300;
+const NAMES = [...Object.keys(fuzzers), SPEED];
 // Distinct failing inputs printed per fuzzer and seed.
 const SHOWN_GROUPS = 20;
 
@@ -43,7 +24,7 @@ if (args[0] === '--child') {
 			`found at index ${failure.index}: ${failure.problem}; input ${JSON.stringify(failure.input)}\n`,
 		);
 	const failures =
-		name === 'speed' ? speed(Number(seed), Number(count), report) : fuzz(name, Number(seed), Number(count));
+		name === SPEED ? speed(Number(seed), Number(count), report) : fuzz(name, Number(seed), Number(count));
 
 	process.stdout.write(JSON.stringify(failures));
 } else {
@@ -54,17 +35,17 @@ if (args[0] === '--child') {
 	};
 
 	const seeds = parseSeeds(option('seeds') ?? '1-5');
-	const only = option('only')?.split(',') ?? [...Object.keys(fuzzers), ...CAMPAIGN_ONLY];
+	const only = option('only')?.split(',') ?? NAMES;
 	const timeout = Number(option('timeout') ?? 600) * 1000;
 	let total = 0;
 
 	for (const name of only) {
-		if (!fuzzers[name] && !CAMPAIGN_ONLY.includes(name)) {
-			throw new Error(`unknown fuzzer ${name}; known: ${[...Object.keys(fuzzers), ...CAMPAIGN_ONLY].join(', ')}`);
+		if (!NAMES.includes(name)) {
+			throw new Error(`unknown fuzzer ${name}; known: ${NAMES.join(', ')}`);
 		}
 
 		for (const seed of seeds) {
-			const count = Number(option('count') ?? COUNTS[name]);
+			const count = Number(option('count') ?? (name === SPEED ? SPEED_COUNT : fuzzers[name].campaignCount));
 			const start = performance.now();
 			const child = spawnSync(
 				process.execPath,

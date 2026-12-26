@@ -43,9 +43,9 @@ import {
 	wrap,
 } from '../tree/arena.ts';
 import { inlineHtmlOnly, unclosedHtml } from './text.ts';
-import type { Tree } from '../tree/arena.ts';
+import type { Kind, Tree } from '../tree/arena.ts';
 
-const PHRASING_CONTEXTS = new Set([PARAGRAPH, HEADING, CELL, EMPHASIS, STRONG, DELETE, LINK, LINK_REF]);
+const PHRASING_CONTEXTS = new Set<number>([PARAGRAPH, HEADING, CELL, EMPHASIS, STRONG, DELETE, LINK, LINK_REF]);
 
 export function normalize(tree: Tree, root: number, gfm: boolean): void {
 	const contexts = reshape(tree, root);
@@ -268,7 +268,7 @@ function unwrapCells(tree: Tree, parent: number): void {
 }
 
 // Wraps each run of children of `parent` that pass `test` (told whether a run has started) in a new node of `kind`.
-function wrapRuns(tree: Tree, parent: number, test: (child: number, run: boolean) => boolean, kind: number): void {
+function wrapRuns(tree: Tree, parent: number, test: (child: number, run: boolean) => boolean, kind: Kind): void {
 	let first = 0;
 
 	for (let child = tree.first(parent); ; child = tree.next(child)) {
@@ -296,7 +296,7 @@ function readsAsAutolink(value: string): boolean {
 }
 
 // Kept where phrasing goes: `handle` writes them as they are, or as inline code and math.
-const BLOCK_LEAVES = [HTML, CODE, MATH];
+const BLOCK_LEAVES: number[] = [HTML, CODE, MATH];
 
 // Blocks inside phrasing (from HTML such as `<b><blockquote>` or `<h2><ul>`) give way to their content, with spaces
 // around it: written as blocks, their line endings would end the paragraph, heading or table row and turn escaped

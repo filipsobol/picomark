@@ -3,7 +3,7 @@ import { describe } from '../common/describe.ts';
 import { renderCodeSpanNode } from '../syntax/code-span.ts';
 import { renderCodeNode } from '../syntax/code.ts';
 import { FootnoteRefs, renderFootnoteReferenceNode, renderFootnoteSectionNode } from '../syntax/footnote.ts';
-import { normalizeLabel, titleAttribute, unsafeUrl, urlHtml } from '../syntax/link.ts';
+import { linkTarget, titleAttribute, urlHtml } from '../syntax/link.ts';
 import { listAttributes } from '../syntax/list-item.ts';
 import { renderHtmlNode } from '../syntax/raw-html.ts';
 import { escapeHtml } from '../syntax/shared.ts';
@@ -17,6 +17,8 @@ import {
 	HEADING,
 	RULE,
 	CODE,
+	MATH,
+	DIRECTIVE,
 	HTML,
 	TABLE,
 	ROW,
@@ -28,6 +30,7 @@ import {
 	STRONG,
 	DELETE,
 	INLINE_CODE,
+	INLINE_MATH,
 	LINK,
 	IMAGE,
 	LINK_REF,
@@ -46,11 +49,11 @@ import {
 	looseList,
 } from '../tree/arena.ts';
 import { renderPending } from '../tree/build.ts';
-import { indexDefinitions, textContent } from '../tree/mdast.ts';
+import { refreshDefinitions, taskList, textContent } from '../tree/mdast.ts';
 import { CLOSE_TAGS, InlineRenderer, OPEN_TAGS } from './inline.ts';
-import type { NodeSyntax, SyntaxKind } from '../common/syntax.ts';
+import type { NodeSyntax } from '../common/syntax.ts';
 import type { LiteOptions } from '../lite.ts';
-import type { Attribute, Tree } from '../tree/arena.ts';
+import type { Attribute, KindOf, Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 
 // Each attribute that a syntax plugin writes (see `NodeSyntax`).
@@ -113,11 +116,7 @@ export class HtmlRenderer {
 		this.dangerous = options?.allowDangerousHtml === true;
 		this.names = document.tree.hNames;
 
-		// Edited definitions: pending content must resolve its references against the tree.
-		if (document.stale) {
-			document.lazy?.build(document.root);
-			indexDefinitions(document);
-		}
+		refreshDefinitions(document);
 
 		const lazy = document.lazy;
 
@@ -197,8 +196,9 @@ export class HtmlRenderer {
 	// Returns whether to render the children and call `exit`.
 	#enter(n: number): boolean {
 		const tree = this.tree;
+		const kind = tree.kind(n);
 
-		switch (tree.kind(n)) {
+		switch (kind) {
 			case TEXT:
 				this.html += this.wrap(n, tree.flags(n) & CLEAN ? tree.value(n) : escapeHtml(tree.value(n)));
 
@@ -206,7 +206,7 @@ export class HtmlRenderer {
 			case EMPHASIS:
 			case STRONG:
 			case DELETE:
-				this.html += this.open(n, OPEN_TAGS[tree.kind(n) - EMPHASIS]);
+				this.html += this.open(n, OPEN_TAGS[kind - EMPHASIS]);
 
 				return true;
 			case INLINE_CODE:
@@ -281,19 +281,16 @@ export class HtmlRenderer {
 			case YAML:
 			case TOML:
 				return false;
-			default: {
-				const syntax = tree.syntax?.[tree.kind(n) as SyntaxKind];
+			case INLINE_MATH:
+			case MATH:
+			case DIRECTIVE:
+				this.#renderSyntax(n, tree.syntax![kind]!);
 
-				if (syntax !== undefined) {
-					this.#renderSyntax(n, syntax);
-
-					return false;
-				}
-
+				return false;
+			default:
 				throw new Error(
-					`picomark: internal error, markdownToHtml can't handle a ${describe(TYPES[tree.kind(n)])} node here.`,
+					`picomark: internal error, markdownToHtml can't handle a ${describe(TYPES[kind satisfies KindOf<'root'>])} node here.`,
 				);
-			}
 		}
 	}
 
@@ -320,11 +317,6 @@ export class HtmlRenderer {
 
 	#list(n: number): string {
 		const tree = this.tree;
-		let task = false;
-
-		for (let item = tree.first(n); item && !task; item = tree.next(item)) {
-			task = (tree.flags(item) & (UNCHECKED | CHECKED)) !== 0;
-		}
 
 		// For its items and their paragraphs.
 		if (looseList(tree, n)) {
@@ -336,7 +328,10 @@ export class HtmlRenderer {
 		return this.open(
 			n,
 			ordered ? '<ol>\n' : '<ul>\n',
-			listAttributes(this.sets(n, 'start') ? undefined : tree.starts.get(n), task && !this.sets(n, 'class')),
+			listAttributes(
+				this.sets(n, 'start') ? undefined : tree.starts.get(n),
+				!this.sets(n, 'class') && taskList(tree, n),
+			),
 		);
 	}
 
@@ -377,12 +372,13 @@ export class HtmlRenderer {
 
 	#exit(n: number): void {
 		const tree = this.tree;
+		const kind = tree.kind(n);
 
-		switch (tree.kind(n)) {
+		switch (kind) {
 			case EMPHASIS:
 			case STRONG:
 			case DELETE:
-				this.html += this.close(n, CLOSE_TAGS[tree.kind(n) - EMPHASIS]);
+				this.html += this.close(n, CLOSE_TAGS[kind - EMPHASIS]);
 				break;
 			case LINK:
 			case LINK_REF:
@@ -433,28 +429,8 @@ export class HtmlRenderer {
 		return this.tree.kind(n) === PARAGRAPH && (this.names === undefined || (this.names.get(n) ?? 'p') === 'p');
 	}
 
-	// The node holding the destination and title of a link or image, or 0 without one or with an unsafe URL.
 	#target(n: number): number {
-		const target = this.#resolve(n);
-
-		return target && unsafeUrl(this.tree.value(target)) ? 0 : target;
-	}
-
-	#resolve(n: number): number {
-		const kind = this.tree.kind(n);
-
-		if (kind === LINK || kind === IMAGE) {
-			return n;
-		}
-
-		const label = this.tree.label(n)!;
-		let key = this.#keys.get(label);
-
-		if (key === undefined) {
-			this.#keys.set(label, (key = normalizeLabel(label)));
-		}
-
-		return this.document.definitions.get(key) ?? 0;
+		return linkTarget(this.document, n, this.#keys);
 	}
 
 	// The URL and title that a plugin replaced aren't written, as a reference would write its definition's again for

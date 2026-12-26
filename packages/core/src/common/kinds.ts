@@ -34,40 +34,62 @@ export const TYPES = [
 ] as const;
 /** The type of a node that plugins see: an mdast type, or `raw` for HTML that a plugin inserted as a `raw` node. */
 export type NodeType = (typeof TYPES)[number] | 'raw';
-// Numeric kinds, the index of each type in `TYPES`. The predicates below rely on their order.
-export const ROOT = 0;
-export const QUOTE = 1;
-export const LIST = 2;
-export const ITEM = 3;
-export const PARAGRAPH = 4;
-export const HEADING = 5;
-export const RULE = 6;
-export const CODE = 7;
-export const HTML = 8;
-export const TABLE = 9;
-export const ROW = 10;
-export const CELL = 11;
-export const FOOTNOTE = 12;
-export const DEFINITION = 13;
-export const TEXT = 14;
-export const EMPHASIS = 15;
-export const STRONG = 16;
-export const DELETE = 17;
-export const INLINE_CODE = 18;
-export const LINK = 19;
-export const IMAGE = 20;
-export const LINK_REF = 21;
-export const IMAGE_REF = 22;
-export const FOOTNOTE_REF = 23;
-export const BREAK = 24;
+// A numeric kind, the index of a type in `TYPES`.
+export type Kind = Extract<keyof typeof TYPES, `${number}`> extends `${infer Index extends number}` ? Index : never;
+export type KindOf<T extends (typeof TYPES)[number]> = { [K in Kind]: (typeof TYPES)[K] extends T ? K : never }[Kind];
+// The kinds that the block parser uses.
+export type BlockKind =
+	| KindOf<
+			| 'root'
+			| 'blockquote'
+			| 'list'
+			| 'listItem'
+			| 'paragraph'
+			| 'heading'
+			| 'thematicBreak'
+			| 'code'
+			| 'html'
+			| 'table'
+			| 'footnoteDefinition'
+			| 'definition'
+			| 'containerDirective'
+	  >
+	| typeof FENCE;
+
+// The predicates below rely on the order of the kinds.
+export const ROOT: KindOf<'root'> = 0;
+export const QUOTE: KindOf<'blockquote'> = 1;
+export const LIST: KindOf<'list'> = 2;
+export const ITEM: KindOf<'listItem'> = 3;
+export const PARAGRAPH: KindOf<'paragraph'> = 4;
+export const HEADING: KindOf<'heading'> = 5;
+export const RULE: KindOf<'thematicBreak'> = 6;
+export const CODE: KindOf<'code'> = 7;
+export const HTML: KindOf<'html'> = 8;
+export const TABLE: KindOf<'table'> = 9;
+export const ROW: KindOf<'tableRow'> = 10;
+export const CELL: KindOf<'tableCell'> = 11;
+export const FOOTNOTE: KindOf<'footnoteDefinition'> = 12;
+export const DEFINITION: KindOf<'definition'> = 13;
+export const TEXT: KindOf<'text'> = 14;
+export const EMPHASIS: KindOf<'emphasis'> = 15;
+export const STRONG: KindOf<'strong'> = 16;
+export const DELETE: KindOf<'delete'> = 17;
+export const INLINE_CODE: KindOf<'inlineCode'> = 18;
+export const LINK: KindOf<'link'> = 19;
+export const IMAGE: KindOf<'image'> = 20;
+export const LINK_REF: KindOf<'linkReference'> = 21;
+export const IMAGE_REF: KindOf<'imageReference'> = 22;
+export const FOOTNOTE_REF: KindOf<'footnoteReference'> = 23;
+export const BREAK: KindOf<'break'> = 24;
 // INLINE_MATH, MATH and DIRECTIVE come only from the `syntax` option, which holds what they render as.
-export const INLINE_MATH = 25;
-export const YAML = 26;
-export const TOML = 27;
-export const MATH = 28;
-export const DIRECTIVE = 29;
+export const INLINE_MATH: KindOf<'inlineMath'> = 25;
+export const YAML: KindOf<'yaml'> = 26;
+export const TOML: KindOf<'toml'> = 27;
+export const MATH: KindOf<'math'> = 28;
+export const DIRECTIVE: KindOf<'containerDirective'> = 29;
 // Only in the block parser: fenced code and math, which trees store as CODE and MATH.
-export const FENCE = 30;
+export const FENCE: typeof TYPES.length = 30;
 
 // mdast-util-phrasing, without `html`.
 export function phrasingKind(kind: number): boolean {
@@ -133,3 +155,8 @@ export const REFERENCE_TYPE = 3;
 export const REFERENCE_SHORTCUT = 0;
 export const REFERENCE_COLLAPSED = 1;
 export const REFERENCE_FULL = 2;
+
+// The flags of code that isn't from the Markdown parser: only empty code has no line ending.
+export function codeFlags(value: string): number {
+	return value ? NEWLINE : 0;
+}

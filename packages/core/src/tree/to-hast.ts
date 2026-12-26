@@ -1,11 +1,12 @@
 // Derived from mdast-util-to-hast (MIT, © Titus Wormer); see LICENSE.
 import { ELEMENT_COST } from '../common/budget.ts';
 import { describe } from '../common/describe.ts';
-import { FootnoteIds, footnoteKey } from '../syntax/footnote.ts';
-import { normalizeLabel, normalizeUri, unsafeUrl } from '../syntax/link.ts';
+import { FootnoteIds, backReferenceLabel, footnoteKey, noteAnchor, referenceAnchor } from '../syntax/footnote.ts';
+import { linkTarget, normalizeUri } from '../syntax/link.ts';
 import { BR, htmlText } from '../syntax/raw-html.ts';
 import { spaces, trimLines } from '../syntax/shared.ts';
 import { rowAligns } from '../syntax/table.ts';
+import { TASK_CLASS } from '../syntax/task-list.ts';
 import {
 	ROOT,
 	QUOTE,
@@ -49,13 +50,12 @@ import {
 	looseList,
 	positionOf,
 } from './arena.ts';
-import { ALIGN, indexDefinitions, mdastData, own, textContent } from './mdast.ts';
+import { ALIGN, mdastData, own, refreshDefinitions, taskList, textContent } from './mdast.ts';
 import type { Budget } from '../common/budget.ts';
 import type { LiteOptions } from '../lite.ts';
 import type { Position, Tree } from './arena.ts';
 import type { Document } from './build.ts';
 
-const TASK_CLASS = 'task-list-item';
 const TASK_LIST_CLASS = 'contains-task-list';
 
 /** A plain hast node, as remark-rehype produces it. */
@@ -79,9 +79,7 @@ type HtmlOptions = Pick<LiteOptions, 'allowDangerousHtml'>;
 
 /** Like mdast-util-to-hast, but unsafe URLs are left out, and without `allowDangerousHtml`, raw HTML becomes text. */
 export function toHast(document: Document, positions: boolean, options: HtmlOptions | undefined): HastRoot {
-	if (document.stale) {
-		indexDefinitions(document);
-	}
+	refreshDefinitions(document);
 
 	const result = new HastBuilder(document, positions, options).run();
 
@@ -99,6 +97,8 @@ class HastBuilder {
 	// Paragraphs that show raw HTML.
 	readonly #blocks = new Set<HastNode>();
 	readonly #notes: FootnoteIds;
+	// Normalized reference labels, as documents often reference the same label many times.
+	readonly #keys = new Map<string, string>();
 
 	constructor(document: Document, positions: boolean, options: HtmlOptions | undefined) {
 		this.#document = document;
@@ -156,7 +156,7 @@ class HastBuilder {
 
 			if (child) {
 				frame.child = tree.next(child);
-				stack.push(this.#frame(child));
+				stack.push(this.#frame(child, frame));
 				continue;
 			}
 
@@ -166,7 +166,7 @@ class HastBuilder {
 
 			result = this.#handle(frame, outer);
 
-			if (outer && result) {
+			if (outer && result && result !== outer.results) {
 				add(outer.results, result);
 			}
 		}
@@ -188,15 +188,18 @@ class HastBuilder {
 		return results;
 	}
 
-	#frame(n: number): Frame {
+	#frame(n: number, outer?: Frame): Frame {
 		const kind = this.#tree.kind(n);
 		// Footnotes render elsewhere, and rows convert their cells.
 		const walks = hasChildren(kind) && kind !== FOOTNOTE && kind !== ROW;
+		// The content of a dropped link goes straight into its parent, as copying it at each level of nested links would
+		// take quadratic time.
+		const dropped = (kind === LINK || kind === LINK_REF) && !linkTarget(this.#document, n, this.#keys);
 
 		return {
 			n,
 			child: walks ? this.#tree.first(n) : 0,
-			results: [],
+			results: dropped && outer ? outer.results : [],
 			loose: kind === LIST && looseList(this.#tree, n),
 		};
 	}
@@ -304,7 +307,7 @@ class HastBuilder {
 				return this.#element(n, 'div', {}, this.#wrap(results, true));
 			default:
 				throw new Error(
-					`picomark: internal error, markdownToHast can't handle a ${describe(TYPES[kind])} node here.`,
+					`picomark: internal error, markdownToHast can't handle a ${describe(TYPES[kind satisfies never])} node here.`,
 				);
 		}
 	}
@@ -372,32 +375,26 @@ class HastBuilder {
 	#resource(n: number, kind: number, results: HastNode[]): Result {
 		const tree = this.#tree;
 		const image = kind === IMAGE || kind === IMAGE_REF;
-		const definition =
-			kind === LINK || kind === IMAGE ? n : this.#document.definitions.get(normalizeLabel(tree.label(n)!));
+		const target = linkTarget(this.#document, n, this.#keys);
 		const alt = image && !(tree.flags(n) & NO_ALT) ? own(textContent(tree, n, this.#dangerous, ' ')) : undefined;
 
-		if (definition === undefined || unsafeUrl(tree.value(definition))) {
+		if (!target) {
 			return image ? this.#text(alt ?? '') : results;
 		}
 
-		const properties = this.#resourceProperties(n, definition, image, alt);
+		const properties = this.#resourceProperties(n, target, image, alt);
 
 		return this.#element(n, image ? 'img' : 'a', properties, image ? [] : results);
 	}
 
-	#resourceProperties(
-		n: number,
-		definition: number,
-		image: boolean,
-		alt: string | undefined,
-	): Record<string, unknown> {
+	#resourceProperties(n: number, target: number, image: boolean, alt: string | undefined): Record<string, unknown> {
 		const tree = this.#tree;
 		const name = image ? 'src' : 'href';
 		// Like markdownToHtml, the URL and title that plugins replaced aren't built.
 		const replaced = mdastData(tree, n)?.hProperties ?? {};
-		const source = tree.value(definition);
+		const source = tree.value(target);
 		const url = name in replaced ? '' : own(normalizeUri(source));
-		let title = tree.extra(definition);
+		let title = tree.extra(target);
 
 		// An empty title keeps its place among the properties for the plugin's.
 		if (title !== null) {
@@ -427,7 +424,7 @@ class HastBuilder {
 			properties.start = start;
 		}
 
-		if (results.some(taskItem)) {
+		if (taskList(this.#tree, n)) {
 			properties.className = [TASK_LIST_CLASS];
 		}
 
@@ -444,8 +441,8 @@ class HastBuilder {
 
 		const { number: counter, id: safeId, count: reuse } = this.#notes.add(key);
 		const properties = {
-			href: '#user-content-fn-' + safeId,
-			id: 'user-content-fnref-' + safeId + (reuse > 1 ? '-' + reuse : ''),
+			href: '#' + noteAnchor(safeId),
+			id: referenceAnchor(safeId, reuse),
 			dataFootnoteRef: true,
 			ariaDescribedBy: ['footnote-label'],
 		};
@@ -597,7 +594,7 @@ class HastBuilder {
 			target.push(item);
 		}
 
-		const id = 'user-content-fn-' + this.#notes.ids[i];
+		const id = noteAnchor(this.#notes.ids[i]);
 
 		return this.#patch(definition, this.#extra('li', { id }, this.#wrap(content, true)));
 	}
@@ -619,9 +616,9 @@ class HastBuilder {
 			}
 
 			const properties = {
-				href: '#user-content-fnref-' + safeId + (numbers[count - 1] > 1 ? '-' + numbers[count - 1] : ''),
+				href: '#' + referenceAnchor(safeId, numbers[count - 1]),
 				dataFootnoteBackref: '',
-				ariaLabel: 'Back to reference ' + (i + 1) + (count > 1 ? '-' + count : ''),
+				ariaLabel: backReferenceLabel(i + 1, count),
 				className: ['data-footnote-backref'],
 			};
 
@@ -655,10 +652,6 @@ function add(results: HastNode[], result: HastNode | HastNode[]): void {
 	} else {
 		results.push(result);
 	}
-}
-
-function taskItem({ tagName, properties }: HastNode): boolean {
-	return tagName === 'li' && Array.isArray(properties!.className) && properties!.className.includes(TASK_CLASS);
 }
 
 // Like remark-rehype: `hName` renames an element or wraps another node in one, then `hProperties` apply to the element.

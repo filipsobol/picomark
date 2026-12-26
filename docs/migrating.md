@@ -6,8 +6,8 @@ Our [benchmarks](benchmarks.md) show how much faster each step makes your pipeli
 
 | | Static build | Long-running server |
 | --- | ---: | ---: |
-| Step 1: picomark's parser in your unified pipeline | ~6× | ~9× |
-| Step 2: only picomark | ~28× | ~70× |
+| Step 1: picomark's parser in your unified pipeline | over 5× | over 8× |
+| Step 2: only picomark | over 20× | over 60× |
 
 Step 1 was measured with only `remark-rehype` and `rehype-stringify` after the parser. The plugins you keep take as long as before, so the more you have, the smaller the gain.
 

@@ -92,7 +92,7 @@ A few kilobytes of hostile input could produce gigabytes of output. To prevent t
 | New formatting option | `MarkdownStyle` and `markdownSettings` in `markdown/options.ts`, then `markdown/writer.ts` |
 | New `ctx` method or plugin hook | The type in `tree/plugin.ts`, and the code in `Walk` in `tree/visit.ts` |
 | New field for `ctx.set` | `tree/set-field.ts`, and the type in `tree/plugin.ts` |
-| Markdown output that parses back into a different tree | `markdown/escape.ts` if a character needs escaping. `markdown/normalize.ts` if Markdown can't express the shape of the tree. `#between` in `markdown/writer.ts` if two blocks merge. |
+| Markdown output that parses back into a different tree | `markdown/escape.ts` if a character needs escaping. `markdown/normalize.ts` if Markdown can't express the shape of the tree. `markdown/spacing.ts` if two blocks merge. |
 | HTML element that's converted wrongly | `HANDLER_GROUPS` in `html/converter.ts`. For a new attribute, also `ATTRIBUTES` in `html/hast.ts`. |
 | New limit | `common/budget.ts` for the size of the output, `tree/visit.ts` for plugins, or `html/hast.ts` for HTML |
 | New entry point | `exports` in the `package.json` of the package, and `packages/tests/node/entries.test.ts` |
@@ -114,16 +114,19 @@ To add new block syntax:
 
 1. Start the block in `Blocks.leafStart` or `Blocks.openBlocks` in `parse/block.ts`. Put the code for the syntax in a module in `syntax/`.
 2. Continue the block on the next lines in `continueContainers` in `parse/block-continue.ts`.
-3. Turn the block into a node in `blockNode` in `tree/build.ts`.
+3. Turn the block into a node in `blockNode` in `tree/build.ts`, and add what's in the block in `buildBlocks`.
 4. Add a [node type](#new-node-type).
 
 ### New node type
 
 To add a new node type:
 
-1. Add the kind to `common/kinds.ts`. Check the helpers in that file too, such as `phrasingKind`, or `normalize` may drop the new node.
+1. Add the kind to `common/kinds.ts`. If the block parser makes it, also add it to `BlockKind`. Check the helpers in that file too, such as `phrasingKind`, or `normalize` may drop the new node.
 2. Add the node type to each output:
-   - **HTML:** `render/tree.ts`, and `render/blocks.ts` or `render/inline.ts`
-   - **mdast and hast:** `tree/mdast.ts` and `tree/to-hast.ts`
-   - **Markdown:** `markdown/writer.ts`, `markdown/normalize.ts` and `markdown/escape.ts`
-3. For plugins, add the node type to `tree/plugin.ts`, `tree/mdast-insert.ts` and `tree/set-field.ts`.
+   - **HTML:** `render/tree.ts`, and `render/blocks.ts` or `render/inline.ts`, where an unknown kind renders as a footnote reference
+   - **mdast and hast:** `tree/mdast.ts` and `tree/to-hast.ts`. If the node has text of its own, also `textContent` in `tree/mdast.ts`.
+   - **Markdown:** `markdown/writer.ts`, `markdown/spacing.ts`, `markdown/normalize.ts` and `markdown/escape.ts`
+3. For plugins, add the node type to `tree/plugin.ts`, `tree/mdast-insert.ts` and `tree/set-field.ts`. If it has a field with a new name, also add the name to `FIELDS` in `tree/visit.ts`. If it can be inside a paragraph, heading or table, check `inTextKind` in that file.
+4. Describe what the node stores in the table in `tree/arena.ts`.
+
+`pnpm typecheck` finds each `switch` that must handle every kind but leaves out the new one. It doesn't find the other places, such as the helpers in `common/kinds.ts`, `#exit` in `render/tree.ts` and the `markdown/` files next to `writer.ts`, so check those yourself.

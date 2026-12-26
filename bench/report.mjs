@@ -1,5 +1,5 @@
 // Results from a run's raw JSONL. `node report.mjs <run.jsonl>` prints them; with `--write` it writes
-// `../docs/benchmarks.md` and its charts to `../docs/public/benchmarks/`.
+// `../docs/benchmarks.md`, its charts to `../docs/public/benchmarks/`, and the description of the chart in `../README.md`.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { renderChart } from './lib/chart.mjs';
 import { suites } from './lib/contenders.mjs';
@@ -13,6 +13,10 @@ const CORPUS_TITLES = { node: 'Node.js docs', 'npm-readmes': 'npm READMEs' };
 const CORPUS_SOURCES = { node: 'the Node.js docs', 'npm-readmes': 'the READMEs of popular npm packages' };
 const OUTPUT = new URL('../docs/benchmarks.md', import.meta.url);
 const CHARTS = new URL('../docs/public/benchmarks/', import.meta.url);
+const README = new URL('../README.md', import.meta.url);
+const README_CHART = 'public/benchmarks/static-build-node.svg)';
+// npm can't show relative images.
+const README_DOCS = 'https://raw.githubusercontent.com/filipsobol/picomark/main/docs/';
 // picomark's bars, such as `picomark lite`, `unified + picomark` and `picomark (browser)`.
 const highlighted = (text) => text.includes('picomark');
 
@@ -634,6 +638,22 @@ export function report(jsonl) {
 	return { markdown: output.join('\n'), charts };
 }
 
+// Gives the chart in the README the description that it has in `markdown`.
+function updateReadme(markdown) {
+	const image = markdown.split('\n').find((line) => line.endsWith(README_CHART));
+
+	// Runs without the static site build have no such chart.
+	if (!image) {
+		return;
+	}
+
+	const lines = readFileSync(README, 'utf8')
+		.split('\n')
+		.map((line) => (line.endsWith(README_CHART) ? image.replace('](', `](${README_DOCS}`) : line));
+
+	writeFileSync(README, lines.join('\n'));
+}
+
 if (import.meta.main) {
 	const { markdown, charts } = report(readFileSync(process.argv[2], 'utf8'));
 
@@ -644,6 +664,7 @@ if (import.meta.main) {
 		rmSync(CHARTS, { recursive: true, force: true });
 		mkdirSync(CHARTS, { recursive: true });
 		writeFileSync(OUTPUT, markdown);
+		updateReadme(markdown);
 
 		for (const [name, svg] of charts) {
 			writeFileSync(new URL(`${name}.svg`, CHARTS), svg);

@@ -14,7 +14,6 @@ import {
 	IMAGE,
 	INLINE_CODE,
 	LINK,
-	NEWLINE,
 	PARAGRAPH,
 	QUOTE,
 	ROOT,
@@ -23,6 +22,7 @@ import {
 	STRONG,
 	TABLE,
 	TEXT,
+	codeFlags,
 } from '../tree/arena.ts';
 import { textContent } from '../tree/mdast.ts';
 import { cleanup, collapseText } from './cleanup.ts';
@@ -32,7 +32,7 @@ import { dl, list, listItem } from './lists.ts';
 import { table } from './table.ts';
 import { VISIBLE, collapse, emptyLinkLabel, toText } from './text.ts';
 import { EDGE, append, childList, dropSurroundingBreaks, hasFlow, pushAll, specificContent, wrap } from './wrap.ts';
-import type { Tree } from '../tree/arena.ts';
+import type { Kind, Tree } from '../tree/arena.ts';
 import type { Hast } from './hast.ts';
 
 // `inFlow` is true right inside another flow element.
@@ -216,7 +216,7 @@ export class Converter {
 		}
 	}
 
-	tableNode(kind: number, n: number): void {
+	tableNode(kind: Kind, n: number): void {
 		const children = this.children(n);
 
 		// The browser can pass a row without its table, whose content no parser put in cells.
@@ -314,7 +314,7 @@ export class Converter {
 			name?.slice(name.indexOf('-') + 1) || (pre && spaceSeparated(hast.attribute(n, 'lang') ?? '')[0]) || null;
 		const value = trimTrailingLines(toText(hast, n));
 
-		this.out.push(this.make(CODE, value ? NEWLINE : 0, value, lang, n));
+		this.out.push(this.make(CODE, codeFlags(value), value, lang, n));
 	}
 
 	q(n: number): void {
@@ -338,7 +338,7 @@ export class Converter {
 		pushAll(this.out, contents);
 	}
 
-	make(kind: number, flags: number, value: string, extra: string | null, from: number): number {
+	make(kind: Kind, flags: number, value: string, extra: string | null, from: number): number {
 		const start = this.hast.start(from);
 
 		if (kind === IMAGE || (kind !== TABLE && VISIBLE.test(value))) {
@@ -348,11 +348,11 @@ export class Converter {
 		return this.tree.make(kind, flags, value, extra, null, start, start < 0 ? -1 : this.hast.end(from));
 	}
 
-	leaf(kind: number, n: number, value = ''): void {
+	leaf(kind: Kind, n: number, value = ''): void {
 		this.out.push(this.make(kind, 0, value, null, n));
 	}
 
-	parent(kind: number, n: number, children: number[], flags = 0): number {
+	parent(kind: Kind, n: number, children: number[], flags = 0): number {
 		const node = this.make(kind, flags, '', null, n);
 
 		append(this.tree, node, children);

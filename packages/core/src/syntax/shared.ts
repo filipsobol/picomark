@@ -1,6 +1,5 @@
-// Construct modules take `Blocks`, `Inline`, `InlineRenderer` or `HtmlRenderer` as their first parameter. They may
-// import values from the core modules only for use inside function bodies, which keeps those runtime import cycles
-// safe, as nothing is read while the modules load.
+// Construct modules take `Blocks`, `Inline`, `InlineRenderer` or `HtmlRenderer` as their first parameter, and import only
+// their types, as the modules with those classes import the construct modules.
 
 import {
 	AMPERSAND,

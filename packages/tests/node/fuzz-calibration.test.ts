@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { markdownToHtml, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
 import { checkEscaping, checkSafe } from '../fuzz/escape.ts';
-import { gained, repeatsIds, sameSpelling } from '../fuzz/fuzz.ts';
+import { fuzzers, gained, repeatsIds, sameSpelling } from '../fuzz/fuzz.ts';
 import { checkPositions } from '../fuzz/positions.ts';
 import type { MdastNode } from '@picomark/node';
 
@@ -72,6 +72,10 @@ test('checkEscaping() keeps the text after raw HTML with an unclosed comment in 
 	expect(checkEscaping(markdownToHtml(markdown), markdownToMdast(markdown), false)).toBeUndefined();
 });
 
+test('the remark fuzzer accepts the backslash that remark keeps before `|` in raw HTML in a table cell', () => {
+	expect(fuzzers.remark.check('| a <!--\\|--> |\n| - |', {})).toBeUndefined();
+});
+
 test('repeatsIds() reports a repeated footnote id', () => {
 	const html = markdownToHtml('a[^x]\n\n[^x]: n');
 
@@ -88,6 +92,7 @@ test.each([
 	['<p>a <em>b</em></p>', '<p>a<em>b</em></p>'],
 	['&amp;lt;', '&lt;'],
 	['&lt;b>', '<b>'],
+	['<p>a /&gt;</p>', '<p>a&gt;</p>'],
 	['<pre><code>a\n  b</code></pre>', '<pre><code>a\nb</code></pre>'],
 ])('sameSpelling() keeps %j apart from %j', (html, other) => {
 	expect(sameSpelling(html)).not.toBe(sameSpelling(other));
@@ -95,6 +100,7 @@ test.each([
 
 test('sameSpelling() hides how rehype-stringify writes the same HTML', () => {
 	expect(sameSpelling('<p>\n&quot;a&amp;&lt;b&gt;<br />\n</p>\n')).toBe(sameSpelling('<p>"a&#x26;&#x3C;b><br></p>'));
+	expect(sameSpelling('<ul>\n</ul>\n /&gt;<img src="a" />')).toBe(sameSpelling('<ul></ul> /><img src="a">'));
 });
 
 // Points on the first line, so changed offsets keep matching lines and columns.

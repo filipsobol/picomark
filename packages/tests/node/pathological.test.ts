@@ -208,6 +208,27 @@ test('linear on a long run of spaces before a line ending, and on a long list, i
 	expectLinear(markdownToHast, (n) => '- a\n'.repeat(n), 5000);
 });
 
+test('linear on nested links with unsafe URLs from plugins in markdownToHast', { retry: 2 }, () => {
+	const nest: Plugin = {
+		name: 'nest',
+		root(root, ctx) {
+			let node: object = { type: 'text', value: 'a' };
+
+			for (let i = ctx.textContent(root).length; i > 0; i--) {
+				node = { type: 'link', url: 'javascript:x', children: [{ type: 'text', value: 'b' }, node] };
+			}
+
+			ctx.replace(root.children[0], { type: 'paragraph', children: [node] } as never);
+		},
+	};
+
+	expectLinear(
+		(markdown) => markdownToHast(markdown, { plugins: [nest] }),
+		(n) => 'x'.repeat(n),
+		4000,
+	);
+});
+
 test('linear on text with and without characters to escape in markdownToMarkdown', { retry: 2 }, () => {
 	expectLinear(markdownToMarkdown, (n) => 'word '.repeat(n), 20000);
 	expectLinear(markdownToMarkdown, (n) => 'a' + '1'.repeat(n) + '-', 100_000);
@@ -615,6 +636,26 @@ test('plugins that read the text of many nested nodes throw, also after they cat
 	markdownToHtml('> '.repeat(16_000) + 'a', { plugins: [{ name: 'read', blockquote }] });
 	expect(errors.length).toBeGreaterThan(15_000);
 	expect(errors.at(-1)).toStrictEqual(new RangeError('picomark: plugins read too much of the document'));
+}, 60_000);
+
+test('plugins that read too much and catch that can still look up unchanged definitions', () => {
+	const errors: unknown[] = [];
+	const urls: unknown[] = [];
+	const plugin: Plugin = {
+		name: 'read',
+		blockquote(node, ctx) {
+			try {
+				ctx.textContent(node);
+			} catch (error) {
+				errors.push(error);
+			}
+		},
+		linkReference: (node, ctx) => void urls.push(ctx.definition(node)?.url),
+	};
+
+	markdownToHtml('> '.repeat(16_000) + 'a\n\n[a]\n\n[a]: /u', { plugins: [plugin] });
+	expect(errors).not.toHaveLength(0);
+	expect(urls).toStrictEqual(['/u']);
 }, 60_000);
 
 test('plugins that walk the descendants of many nested nodes throw', () => {

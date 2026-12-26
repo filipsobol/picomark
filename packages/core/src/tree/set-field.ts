@@ -22,31 +22,34 @@ import {
 	ORDERED,
 	UNCHECKED,
 	CHECKED,
-	NEWLINE,
+	codeFlags,
 } from './arena.ts';
 import { checkDepth, checkField, setStart, checkedFlag, setAlt } from './mdast-insert.ts';
 import { VIEW_TYPES, article, viewKind } from './mdast.ts';
 import type { Tree } from './arena.ts';
+import type { SettableFields } from './plugin.ts';
 
 // Nodes that render as no element of their own.
 export const NO_ELEMENT: ReadonlySet<number> = new Set([ROOT, TEXT, HTML, DEFINITION, FOOTNOTE, YAML, TOML]);
 
-const SETTABLE = /* @__PURE__ */ new Map<string, readonly number[]>([
-	['value', [TEXT, INLINE_CODE, HTML, CODE, INLINE_MATH, MATH, YAML, TOML]],
-	['url', [LINK, IMAGE, DEFINITION]],
-	['title', [LINK, IMAGE, DEFINITION]],
-	['lang', [CODE]],
-	['meta', [CODE, MATH]],
-	['alt', [IMAGE, IMAGE_REF]],
-	['name', [DIRECTIVE]],
-	['attributes', [DIRECTIVE]],
-	['depth', [HEADING]],
-	['checked', [ITEM]],
-	['start', [LIST]],
-	['hName', /* @__PURE__ */ TYPES.map((_, kind) => kind).filter((kind) => !NO_ELEMENT.has(kind))],
-]);
+const SETTABLE = /* @__PURE__ */ new Map<string, readonly number[]>(
+	/* @__PURE__ */ Object.entries({
+		value: [TEXT, INLINE_CODE, HTML, CODE, INLINE_MATH, MATH, YAML, TOML],
+		url: [LINK, IMAGE, DEFINITION],
+		title: [LINK, IMAGE, DEFINITION],
+		lang: [CODE],
+		meta: [CODE, MATH],
+		alt: [IMAGE, IMAGE_REF],
+		name: [DIRECTIVE],
+		attributes: [DIRECTIVE],
+		depth: [HEADING],
+		checked: [ITEM],
+		start: [LIST],
+		hName: /* @__PURE__ */ TYPES.map((_, kind) => kind).filter((kind) => !NO_ELEMENT.has(kind)),
+	} satisfies Record<keyof SettableFields, readonly number[]>),
+);
 
-export function setField(tree: Tree, n: number, field: string, value: unknown): void {
+export function setField(tree: Tree, n: number, field: keyof SettableFields, value: unknown): void {
 	const kind = viewKind(tree, n);
 	const type = VIEW_TYPES[kind];
 
@@ -69,7 +72,7 @@ export function setField(tree: Tree, n: number, field: string, value: unknown): 
 			tree.setValue(n, value);
 
 			if (type === 'code') {
-				tree.setFlags(n, value ? tree.flags(n) | NEWLINE : tree.flags(n) & ~NEWLINE);
+				tree.setFlags(n, codeFlags(value));
 			}
 
 			break;
@@ -107,5 +110,8 @@ export function setField(tree: Tree, n: number, field: string, value: unknown): 
 		case 'hName':
 			checkTagName(value);
 			(tree.hNames ??= new Map()).set(n, value);
+			break;
+		default:
+			field satisfies never;
 	}
 }

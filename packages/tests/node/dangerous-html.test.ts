@@ -305,27 +305,26 @@ test('a `raw` node can only be replaced, not changed', () => {
 });
 
 test('no document has `raw` nodes', () => {
-	const json: string[] = [];
-	const options = {
-		allowDangerousHtml: true,
-		plugins: [
+	const documents = examples('spec.json').map(({ name, markdown }) => {
+		const trees: string[] = [];
+		const plugins: Plugin[] = [
 			{
 				name: 'json',
-				raw: () => void json.push('"type":"raw"'),
-				after: (root) => void json.push(JSON.stringify(root)),
+				raw: () => void trees.push('"type":"raw"'),
+				after: (root) => void trees.push(JSON.stringify(root)),
 			},
-		],
-	} satisfies MarkdownToHtmlOptions;
+		];
 
-	const inputs = examples('spec.json');
+		htmlToMarkdown(markdownToHtml(markdown, { allowDangerousHtml: true, plugins }), { plugins });
 
-	for (const { markdown } of inputs) {
-		htmlToMarkdown(markdownToHtml(markdown, options), { plugins: options.plugins });
-	}
+		return { name, trees };
+	});
+	const having = (type: string) =>
+		documents.filter(({ trees }) => trees.join('').includes(`"type":"${type}"`)).map(({ name }) => name);
 
-	expect(json.length).toBe(2 * inputs.length);
-	expect(json.join('')).toContain('"type":"html"');
-	expect(json.join('')).not.toContain('"type":"raw"');
+	expect(having('raw')).toStrictEqual([]);
+	expect(having('html')).not.toStrictEqual([]);
+	expect(documents.filter(({ trees }) => trees.length !== 2)).toStrictEqual([]);
 });
 
 test.each<[string, Plugin]>([

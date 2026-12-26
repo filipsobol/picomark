@@ -39,7 +39,7 @@ jobs:
             - if: matrix.node == '24'
               run: pnpm test
             - if: matrix.node != '24'
-              run: pnpm test:node
+              run: pnpm exec vitest run --project node --project pathological
             # publint and arethetypeswrong check the packed packages: exports, files and type resolution.
             - run: pnpm build
             - if: matrix.node == '24'

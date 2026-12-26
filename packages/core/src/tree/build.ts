@@ -42,6 +42,7 @@ import type { SyntaxOptions } from '../lite.ts';
 import type { Block, BlockData } from '../parse/block-data.ts';
 import type { Definition } from '../parse/block-tree.ts';
 import type { InlineRenderer } from '../render/inline.ts';
+import type { KindOf } from './arena.ts';
 
 export type Document = {
 	tree: Tree;
@@ -299,7 +300,7 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 			return tree.make(TABLE, 0, data.info(block), null, null, start, stop);
 		default:
 			throw new Error(
-				`picomark: internal error, the Markdown parser can't handle a ${describe(TYPES[kind])} block here.`,
+				`picomark: internal error, the Markdown parser can't handle a ${describe(TYPES[kind satisfies KindOf<'root' | 'definition'>])} block here.`,
 			);
 	}
 }

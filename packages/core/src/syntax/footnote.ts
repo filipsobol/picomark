@@ -176,6 +176,22 @@ function footnoteId(key: string): string {
 	return normalizeUri(key.toLowerCase());
 }
 
+// The `id` attribute of the footnote with `id` from `FootnoteIds`. For HTML, `id` must be escaped.
+export function noteAnchor(id: string): string {
+	return 'user-content-fn-' + id;
+}
+
+// The `id` attribute of a link to the footnote with `id`. `count` is its number from `FootnoteIds`, which can skip some.
+// For HTML, `id` must be escaped.
+export function referenceAnchor(id: string, count: number): string {
+	return 'user-content-fnref-' + id + (count > 1 ? '-' + count : '');
+}
+
+// The `aria-label` of the link from footnote `number` back to its reference `n`. Both count from 1.
+export function backReferenceLabel(number: number, n: number): string {
+	return 'Back to reference ' + number + (n > 1 ? '-' + n : '');
+}
+
 const FOOTNOTES_START =
 	'<section data-footnotes class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes</h2>\n<ol>\n';
 
@@ -192,9 +208,8 @@ export class FootnoteRefs {
 
 		const { number, id, count } = this.notes.add(key);
 		const safeId = escapeHtml(id);
-		const suffix = count > 1 ? '-' + count : '';
 
-		return `<a href="#user-content-fn-${safeId}" id="user-content-fnref-${safeId}${suffix}" data-footnote-ref aria-describedby="footnote-label">${number}</a>`;
+		return `<a href="#${noteAnchor(safeId)}" id="${referenceAnchor(safeId, count)}" data-footnote-ref aria-describedby="footnote-label">${number}</a>`;
 	}
 
 	// Matches the footnote section of remark-gfm with remark-rehype and rehype-stringify, or is empty without references.
@@ -231,20 +246,18 @@ function footnoteItem(id: string, i: number, numbers: number[], content: string,
 
 	for (const [index, number] of numbers.entries()) {
 		const n = index + 1;
-		const target = id + (number > 1 ? '-' + number : '');
-		const label = i + 1 + (n > 1 ? '-' + n : '');
 		const sup = n > 1 ? `<sup>${n}</sup>` : '';
 
 		if (n > 1) {
 			backrefs += inParagraph ? ' ' : '\n \n';
 		}
 
-		backrefs += `<a href="#user-content-fnref-${target}" data-footnote-backref="" aria-label="Back to reference ${label}" class="data-footnote-backref">↩${sup}</a>`;
+		backrefs += `<a href="#${referenceAnchor(id, number)}" data-footnote-backref="" aria-label="${backReferenceLabel(i + 1, n)}" class="data-footnote-backref">↩${sup}</a>`;
 	}
 
 	const body = inParagraph
 		? content.slice(0, -'</p>\n'.length) + ' ' + backrefs + '</p>\n'
 		: content + backrefs + '\n';
 
-	return '<li id="user-content-fn-' + id + '">\n' + body + '</li>\n';
+	return '<li id="' + noteAnchor(id) + '">\n' + body + '</li>\n';
 }

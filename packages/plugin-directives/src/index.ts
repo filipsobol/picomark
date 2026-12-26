@@ -1,7 +1,5 @@
 import {
 	DIRECTIVE,
-	LABEL,
-	PARAGRAPH,
 	TAB_WIDTH,
 	attributeHtml,
 	attributeName,
@@ -9,6 +7,7 @@ import {
 	checkTagName,
 	describe,
 	encodeLeadingSpace,
+	openDirective,
 	propertyName,
 	skipRun,
 	unescapeMarkdown,
@@ -134,7 +133,7 @@ export function directives({ html }: DirectivesOptions = {}): Syntax {
 }
 
 const start: DirectiveSyntax['start'] = (blocks, parentDepth, unescape) => {
-	const { data, source, first, end } = blocks;
+	const { source, first, end } = blocks;
 	const from = skipRun(source, first);
 	const line = source.slice(from, end);
 	const head = from - first < MIN_COLONS || blocks.directives.length >= MAX_DEPTH ? undefined : parse(line, unescape);
@@ -143,28 +142,9 @@ const start: DirectiveSyntax['start'] = (blocks, parentDepth, unescape) => {
 		return false;
 	}
 
-	blocks.close(parentDepth);
-
 	const { name, attributes, label } = head;
-	const block = blocks.push(DIRECTIVE, first);
 
-	data.setFence(block, source.charCodeAt(first), from - first, blocks.firstCol - blocks.col, write(name, attributes));
-	blocks.directives.push(blocks.stack.length - 1);
-	// TODO(0.6.0): remove. Only `@picomark/core` 0.5.0 needs this call.
-	blocks.clearBlank();
-
-	if (label !== undefined) {
-		const text = from + label[0];
-		const stop = from + label[1];
-		const paragraph = data.add(PARAGRAPH, text - 1, block);
-
-		data.extendText(paragraph, text, stop);
-		// TODO(0.6.0): pass only the array. `@picomark/core` 0.5.0 needs the object.
-		data.setAnchors(paragraph, { anchors: [0, text] });
-		data.setStop(paragraph, stop + 1);
-		data.setFlag(paragraph, LABEL);
-		data.close(paragraph);
-	}
+	openDirective(blocks, parentDepth, from, write(name, attributes), label && [from + label[0], from + label[1]]);
 
 	return true;
 };

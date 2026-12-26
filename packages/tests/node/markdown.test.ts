@@ -58,24 +58,24 @@ function flattenSpans(html: string): string {
 		.replace(/<\/(em|strong)><\1>/g, '');
 }
 
-test('markdownToMarkdown matches remark-stringify on the spec examples', () => {
-	for (const file of ['spec.json', 'gfm-spec.json', 'footnotes.json']) {
-		const options = file === 'spec.json' ? { gfm: false, frontmatter: false } : {};
+for (const file of ['spec.json', 'gfm-spec.json', 'footnotes.json']) {
+	const options = file === 'spec.json' ? { gfm: false, frontmatter: false } : {};
 
-		for (const [i, { name, markdown }] of examples(file).entries()) {
+	for (const [i, { name, markdown }] of examples(file).entries()) {
+		test(`markdownToMarkdown matches remark-stringify on ${name}`, () => {
 			const output = markdownToMarkdown(markdown, options);
 
 			if (FLATTENED.has(name)) {
-				expect(output, name).not.toBe(expected[file][i]);
-				expect(markdownToHtml(output, options), name).toBe(flattenSpans(markdownToHtml(markdown, options)));
+				expect(output, 'listed in FLATTENED').not.toBe(expected[file][i]);
+				expect(markdownToHtml(output, options)).toBe(flattenSpans(markdownToHtml(markdown, options)));
 			} else if (REMARK_DIFFERENCES.has(name)) {
-				expect(output, name + ': listed in REMARK_DIFFERENCES').not.toBe(expected[file][i]);
+				expect(output, 'listed in REMARK_DIFFERENCES').not.toBe(expected[file][i]);
 			} else {
-				expect(output, name).toBe(expected[file][i]);
+				expect(output).toBe(expected[file][i]);
 			}
-		}
+		});
 	}
-});
+}
 
 test.each(fixtures)('markdownToMarkdown matches remark-stringify on the $name fixture', ({ name, markdown }) => {
 	const output = markdownToMarkdown(markdown);
@@ -352,7 +352,7 @@ test('markdownToMarkdown keeps an item with a table tight, unless the next block
 	expect(htmlToMarkdown(`<ul><li><ul><li>${rows}</li></ul>${rows}</li></ul>`)).toBe(
 		'* * | h |\n    | - |\n    | c |\n\n  | h |\n  | - |\n  | c |\n',
 	);
-	expect(htmlToMarkdown(`<ul><li>a${table}${table}</li></ul>`)).toBe('* a\n  | h |\n  | - |\n\n  | h |\n  | - |\n');
+	expect(htmlToMarkdown(`<ul><li>a${table}${table}</li></ul>`)).toBe('* a\n\n  | h |\n  | - |\n\n  | h |\n  | - |\n');
 });
 
 test('markdownToMarkdown writes a table right after a paragraph in a tight item, like remark-stringify', () => {
@@ -661,6 +661,13 @@ test.each<[string, MarkdownToMarkdownOptions, string]>([
 	['[x]: /u "a&#10;&#x20;b"\n\n[x]', {}, '[x]: /u "a\n&#x20;b"\n\n[x]\n'],
 	['- [x]: /u\n  # b\n  c', { setext: true }, '* [x]: /u\n  b\n  =\n  c\n'],
 	['- - [x]: /u\n  # b\n  c', { setext: true }, '* * [x]: /u\n  # b\n  c\n'],
+	// The table needs a blank line after the definition, which makes the whole item loose.
+	['- > a\n  >\n  [x]: /u\n  | b |\n  | - |', {}, '* > a\n\n  [x]: /u\n\n  | b |\n  | - |\n'],
+	[
+		'- a\n  # b\n  [x]: /u\n  | c |\n  | - |',
+		{ setext: true, listItemIndent: 'mixed' },
+		'*   a\n\n    b\n    =\n\n    [x]: /u\n\n    | c |\n    | - |\n',
+	],
 ])('markdownToMarkdown writes %j the same on a second pass', (markdown, options, output) => {
 	expect(markdownToMarkdown(markdown, options)).toBe(output);
 	expect(markdownToMarkdown(output, options)).toBe(output);
@@ -749,6 +756,8 @@ test("markdownToMarkdown takes remark-stringify's options and remark-gfm's table
 		[{ setext: true }, '# a\n\n## b', 'a\n=\n\nb\n-\n'],
 		[{ tightDefinitions: true }, '[a]: /u\n[b]: /v', '[a]: /u\n[b]: /v\n'],
 		[{ tableCellPadding: false }, '| a | b |\n| - | - |', '|a|b|\n|-|-|\n'],
+		// GitHub doesn't read `\\|` as the end of a cell.
+		[{ tableCellPadding: false }, '| a \\\\ | b |\n| - | - |', '|a \\\\ |b|\n|-----|-|\n'],
 		[{ tablePipeAlign: false }, '| a | bb |\n| - | - |\n| ccc | d |', '| a | bb |\n| - | - |\n| ccc | d |\n'],
 		[{ stringLength: (value) => value.length * 2 }, '| a |\n| - |', '| a |\n| -- |\n'],
 		[{ stringLength: () => 2.5 }, '| a |\n| :-: |', '| a |\n| :-: |\n'],
@@ -1591,8 +1600,25 @@ test.each([
 	],
 	['a control character after strong text', '**http://a.co**\u000B', '**<http://a.co>**&#xB;\n'],
 	['a control character before strong text', '\u000B**~~~~**', '&#xB;**\\~\\~\\~\\~**\n'],
+	['a list that starts with a rule after two other lists', '+ a\n\n* b\n\n- ***', '* a\n\n- b\n\n*\n  ***\n'],
+	['a nested list that starts with a rule after two other lists', '+ a\n\n* b\n\n- - ***', '* a\n\n- b\n\n* - ***\n'],
 ])('markdownToMarkdown writes Markdown that a second pass keeps: %s', (_, markdown, output) => {
 	expect(markdownToMarkdown(markdown)).toBe(output);
+	expect(markdownToMarkdown(output)).toBe(output);
+});
+
+test('markdownToMarkdown separates all items of a tight list if HTML from a plugin needs a blank line after it', () => {
+	const plugin: Plugin = {
+		name: 'x',
+		paragraph(node, ctx) {
+			if (ctx.textContent(node) === 'b') {
+				ctx.replace(node, { type: 'html', value: '<i>b</i>' });
+			}
+		},
+	};
+	const output = markdownToMarkdown('- a\n- b\n- c', { plugins: [plugin] });
+
+	expect(output).toBe('* a\n\n* <i>b</i>\n\n* c\n');
 	expect(markdownToMarkdown(output)).toBe(output);
 });
 

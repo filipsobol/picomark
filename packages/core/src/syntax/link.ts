@@ -7,11 +7,12 @@ import {
 	RIGHT_PARENTHESIS,
 	SPACE,
 } from '../common/chars.ts';
-import { REFERENCE_COLLAPSED, REFERENCE_FULL, REFERENCE_SHORTCUT } from '../common/kinds.ts';
+import { IMAGE, LINK, REFERENCE_COLLAPSED, REFERENCE_FULL, REFERENCE_SHORTCUT } from '../common/kinds.ts';
 import { unescapeMarkdown } from './character-reference.ts';
 import { backslashesBefore, escapeHtml, isPunctuation, matchEnd, skipLineSpace } from './shared.ts';
 import type { InlineScan } from '../parse/inline-scan.ts';
 import type { Tree } from '../tree/arena.ts';
+import type { Document } from '../tree/build.ts';
 
 export type Reference = { destination: string; title: string | null };
 
@@ -74,6 +75,26 @@ export function labelOf(tree: Tree, n: number): string | undefined {
 	}
 
 	return unescapeMarkdown(tree.label(n)!);
+}
+
+// The node with the URL and title of link or image `n`, or 0 if it renders as its text: without a definition, or with an
+// unsafe URL. `keys` caches normalized labels.
+export function linkTarget({ tree, definitions }: Document, n: number, keys: Map<string, string>): number {
+	const kind = tree.kind(n);
+	let target = n;
+
+	if (kind !== LINK && kind !== IMAGE) {
+		const label = tree.label(n)!;
+		let key = keys.get(label);
+
+		if (key === undefined) {
+			keys.set(label, (key = normalizeLabel(label)));
+		}
+
+		target = definitions.get(key) ?? 0;
+	}
+
+	return target && unsafeUrl(tree.value(target)) ? 0 : target;
 }
 
 // Unicode case folding for labels, as cmark and commonmark.js do it. Dotless `ı` folds to itself but uppercases to

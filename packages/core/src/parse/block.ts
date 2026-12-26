@@ -42,6 +42,7 @@ import { taskMarker } from '../syntax/task-list.ts';
 import { thematicBreakStart } from '../syntax/thematic-break.ts';
 import { continueContainers, skipLines, skipQuoteMarker } from './block-continue.ts';
 import { BlockData, ROOT_BLOCK } from './block-data.ts';
+import type { BlockKind } from '../common/kinds.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
 import type { SyntaxOptions } from '../lite.ts';
 import type { Reference } from '../syntax/link.ts';
@@ -54,7 +55,7 @@ const LINE_DONE = 1;
 const LINE_STARTED = 2;
 const LINE_DEFINITIONS = 3;
 
-function acceptsStarts(kind: number): boolean {
+function acceptsStarts(kind: BlockKind): boolean {
 	return kind === PARAGRAPH || kind === ROOT || kind === TABLE || containerKind(kind);
 }
 
@@ -106,11 +107,11 @@ export class Blocks {
 		return this.stack[this.stack.length - 1];
 	}
 
-	get tipKind(): number {
+	get tipKind(): BlockKind {
 		return this.data.kind(this.tip);
 	}
 
-	push(kind: number, start: number): Block {
+	push(kind: BlockKind, start: number): Block {
 		const parent = this.tip;
 		const block = this.data.add(kind, start, parent);
 

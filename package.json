@@ -13,6 +13,7 @@
 		"mutate": "stryker run",
 		"test": "vitest run",
 		"test:node": "vitest run --project node",
+		"test:pathological": "vitest run --project pathological",
 		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {

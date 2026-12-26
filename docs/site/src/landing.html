@@ -1,4 +1,14 @@
-<main class="mx-auto w-full max-w-3xl flex-1 px-5 py-20">
+<main class="relative isolate mx-auto w-full max-w-3xl flex-1 px-5 py-20">
+	<!-- public/logo.svg without its background, as in the social preview images -->
+	<svg
+		class="absolute top-10 -right-60 -z-10 h-88 w-auto text-ink/5 max-xl:hidden"
+		viewBox="22 26 82 76"
+		aria-hidden="true"
+	>
+		<path d="M36 26H49L35 102H22z" fill="currentColor" />
+		<circle cx="76" cy="54" r="22" fill="none" stroke="currentColor" stroke-width="12" />
+		<circle cx="76" cy="54" r="7.5" fill="#E4572E" opacity="0.6" />
+	</svg>
 	<h1 class="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
 		A fast and safe Markdown processor for JavaScript
 	</h1>
@@ -14,8 +24,8 @@
 		<div>
 			<dt><a href="/docs/benchmarks">Fast</a></dt>
 			<dd>
-				In static site builds and on servers, 2–9× faster than other JavaScript Markdown libraries, and ~28× to
-				~70× faster than unified.
+				In static site builds and on servers, 2–9× faster than other JavaScript Markdown libraries, and over 20×
+				faster than unified (over 60× on servers).
 			</dd>
 		</div>
 		<div>

@@ -22,6 +22,7 @@ import { isOrdered, listAttributes } from '../syntax/list-item.ts';
 import { renderHtml } from '../syntax/raw-html.ts';
 import { renderTable } from '../syntax/table.ts';
 import { TASK_ITEM_CLASS, taskInput } from '../syntax/task-list.ts';
+import type { KindOf } from '../common/kinds.ts';
 import type { Block, BlockData } from '../parse/block-data.ts';
 import type { Blocks } from '../parse/block.ts';
 import type { InlineRenderer } from './inline.ts';
@@ -50,7 +51,9 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 
 		next = data.next(block);
 
-		switch (data.kind(block)) {
+		const kind = data.kind(block);
+
+		switch (kind) {
 			case QUOTE:
 				html += '<blockquote>\n';
 				containers.push(block);
@@ -137,6 +140,9 @@ export function renderBlocks(data: BlockData, inline: InlineRenderer, start: Blo
 				// Definitions render at the end, in order of first reference.
 				next = data.end(block);
 				break;
+			default:
+				// Definitions render as nothing.
+				kind satisfies KindOf<'root' | 'definition'>;
 		}
 	}
 

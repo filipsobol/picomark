@@ -22,7 +22,7 @@ type BaseView<T extends NodeType> = {
 		| undefined;
 };
 
-type FieldsOf<T extends NodeType> = T extends keyof Fields ? Readonly<Fields[T]> : unknown;
+type FieldsOf<T extends NodeType> = T extends PlainType ? unknown : Readonly<Fields[Exclude<T, PlainType>]>;
 type Literal = { value: string };
 type Resource = { url: string; title: string | null };
 type Association = { identifier: string; label: string | undefined };
@@ -49,21 +49,6 @@ type Fields = {
 	footnoteDefinition: Association;
 	footnoteReference: Association;
 	containerDirective: { name: string; attributes: Readonly<Record<string, string>> };
-};
-
-type SettableFields = {
-	value: string;
-	url: string;
-	title: string | null;
-	alt: string;
-	lang: string | null;
-	meta: string | null;
-	depth: number;
-	checked: boolean | null;
-	start: number | null;
-	name: string;
-	attributes: Readonly<Record<string, unknown>>;
-	hName: string;
 };
 
 /** A plugin function that runs for each node of one type, with a view of the node and the context. */
@@ -160,4 +145,38 @@ export type Context = {
 	 * out those that picomark renders itself, such as `href`.
 	 */
 	getAttribute(node: NodeView, name: string): string | number | boolean | readonly (string | number)[] | undefined;
+};
+
+// Only for the modules in core, not public.
+
+// The types without fields of their own.
+export type PlainType =
+	| 'root'
+	| 'blockquote'
+	| 'paragraph'
+	| 'thematicBreak'
+	| 'tableRow'
+	| 'tableCell'
+	| 'emphasis'
+	| 'strong'
+	| 'delete'
+	| 'break';
+
+// The names of all fields of views.
+export type FieldName = { [T in keyof Fields]: keyof Fields[T] }[keyof Fields];
+
+// What `ctx.set` can change, on nodes that have the field.
+export type SettableFields = {
+	value: string;
+	url: string;
+	title: string | null;
+	alt: string;
+	lang: string | null;
+	meta: string | null;
+	depth: number;
+	checked: boolean | null;
+	start: number | null;
+	name: string;
+	attributes: Readonly<Record<string, unknown>>;
+	hName: string;
 };

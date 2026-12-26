@@ -18,7 +18,7 @@ import { sourceOffset } from '../syntax/shared.ts';
 import { CLEAN, TEXT } from './arena.ts';
 import type { Inline } from '../parse/inline.ts';
 import type { Anchors } from '../syntax/shared.ts';
-import type { Tree } from './arena.ts';
+import type { Kind, Tree } from './arena.ts';
 
 // Adjacent text slots join into one text node.
 export class InlineBuilder {
@@ -152,7 +152,7 @@ export class InlineBuilder {
 
 				for (let m = lastOpen[slot]; m !== 0; m = matchOlder[m]) {
 					const start = this.#src(matchStart[m]);
-					const n = tree.makeNode(matchKind[m], 0, start, this.#srcEnd(matchEnd[m]));
+					const n = tree.makeNode(matchKind[m] as Kind, 0, start, this.#srcEnd(matchEnd[m]));
 
 					tree.append(parent, n);
 					parent = n;
@@ -167,7 +167,7 @@ export class InlineBuilder {
 		const inline = this.#inline;
 
 		return this.#tree.make(
-			nodeKind[slot],
+			nodeKind[slot] as Kind,
 			flags,
 			inline.value[slot],
 			extra,

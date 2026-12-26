@@ -4,7 +4,7 @@ This page explains how nodes are stored between parsing and writing, and how plu
 
 ## The arena
 
-In programming, an _arena_ is one large block of memory that holds many small items, instead of creating each item on its own. `Tree` (`tree/arena.ts`) is such an arena: it holds a whole document in one typed array. A node is a number: the index of its part of the array. That part holds the node's kind, parent, first child, next sibling and source positions. Strings, such as text and URLs, are in ordinary arrays, at the same index. For `# Hi *you*` followed by the paragraph `Bye`, the tree looks like this:
+In programming, an _arena_ is one large block of memory that holds many small items, instead of creating each item on its own. `Tree` (`tree/arena.ts`) is such an arena: it holds a whole document in one typed array. A node is a number: the index of its part of the array. That part holds the node's kind, parent, first child, next sibling and source positions. Strings, such as text and URLs, are in ordinary arrays, at the same index. A table at the top of `tree/arena.ts` lists what each kind of node stores. For `# Hi *you*` followed by the paragraph `Bye`, the tree looks like this:
 
 ![A tree of seven numbered nodes, and the array that holds them. Node 2, the heading, stores its kind, its parent 1, its first child 3 and its next sibling 6.](public/architecture/arena.svg)
 
@@ -26,7 +26,7 @@ So with `markdownToHtml`, paragraphs, headings and tables start out _pending_. A
 - **A plugin reads a pending node,** for example with `ctx.textContent(heading)` or `heading.children`. Then picomark builds only that node.
 - **Nothing asks for the node.** Then it stays pending, and the fast path's renderer writes its HTML.
 
-The fast path's renderer only knows the definitions that the parser found. If a plugin adds, changes or removes a definition, the renderer would write links with the old URLs. So the edit must mark the document as `stale`. Then all pending nodes are built before the document is written.
+The fast path's renderer only knows the definitions that the parser found. If a plugin adds, changes or removes a definition, the renderer would write links with the old URLs. So the edit must mark the document as `stale`. Everything that reads the definitions of a document calls `refreshDefinitions` (`tree/mdast.ts`) first. If the document is stale, it builds all pending nodes and collects the definitions again.
 
 The other outputs always build the whole tree, because they can't write pending nodes.
 

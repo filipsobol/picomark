@@ -32,6 +32,9 @@ export type Random = () => number;
 export type Failure = { input: string; options: object; problem: string; output?: string };
 type Case = { parts: string[]; options: Record<string, unknown> };
 type Fuzzer = {
+	// Inputs in `pnpm test`, and per seed in `pnpm fuzz`.
+	testCount: number;
+	campaignCount: number;
 	generate(random: Random): Case;
 	// Returns a problem, or undefined. Exceptions other than `isLimitError` ones count as problems too.
 	check(input: string, options: Record<string, unknown>): { problem: string; output?: string } | undefined;
@@ -505,7 +508,18 @@ function remarkMdast(markdown: string, { gfm, frontmatter }: Record<string, unkn
 		parser.use(remarkFrontmatter, ['yaml', 'toml']);
 	}
 
-	return parser.parse(markdown) as MdastNode;
+	const tree = parser.parse(markdown) as MdastNode;
+
+	for (const cell of walk(tree).filter((node) => node.type === 'tableCell')) {
+		for (const node of walk(cell)) {
+			if (node.type === 'html') {
+				// In table cells, remark keeps the backslash of `\|`, unlike picomark and GitHub.
+				node.value = String(node.value).replaceAll('\\|', '|');
+			}
+		}
+	}
+
+	return tree;
 }
 
 // What the plugins act on.
@@ -527,6 +541,8 @@ const SPACE_NEXT_TO_BLOCKS = new RegExp(String.raw`[ \t\n]*(</?(?:${BLOCK_TAGS})
 // HTML without what differs between markdownToHtml and rehype-stringify, but renders the same.
 export const sameSpelling = (output: string): string =>
 	output
+		// Only in tags: text can have ` />` too.
+		.replaceAll(/(<[\w-]+(?: [\w:-]+(?:="[^"]*")?)*) \/>/g, '$1>')
 		// Only markdownToHtml escapes `<` in attributes.
 		.replaceAll(/<(?:a|code|img)(?: [\w-]+="[^"]*")+/g, (tag) => tag.replaceAll('&lt;', '<'))
 		.replaceAll('&#x3C;', '&lt;')
@@ -537,7 +553,6 @@ export const sameSpelling = (output: string): string =>
 		.replaceAll('\0', '\uFFFD')
 		// markdownToHast drops spaces around line endings in text, but not in code blocks.
 		.replaceAll(/<pre><code.*?<\/code><\/pre>|[ \t]*([\r\n])[ \t]*/gs, (all, ending) => ending ?? all)
-		.replaceAll(' />', '>')
 		.replaceAll(SPACE_NEXT_TO_BLOCKS, '$1')
 		.trim();
 
@@ -799,8 +814,19 @@ const EDITS: Record<string, (node: NodeView, ctx: Context, content: Content) => 
 	append: (node, ctx, content) => ctx.append(node, content),
 	insert: (node, ctx, content) => ctx.insertBefore(node, content),
 	remove: (node, ctx) => ctx.remove(node),
-	attribute: (node, ctx) => node.type !== 'footnoteDefinition' && ctx.setAttribute(node, 'id', 'x'),
+	attribute: (node, ctx) => setOneAttribute(node, ctx, 'id', 'x'),
+	class: (node, ctx) => setOneAttribute(node, ctx, 'class', 'x'),
+	taskClass: (node, ctx) => node.type === 'listItem' && setOneAttribute(node, ctx, 'class', 'x task-list-item'),
 };
+
+// `id` or `class`, not both, as markdownToHtml and markdownToHast can write them in a different order.
+function setOneAttribute(node: NodeView, ctx: Context, name: 'id' | 'class', value: string): void {
+	const other = name === 'id' ? 'class' : 'id';
+
+	if (node.type !== 'footnoteDefinition' && ctx.getAttribute(node, other) === undefined) {
+		ctx.setAttribute(node, name, value);
+	}
+}
 
 type NodeEdit = { action: string; content: Content };
 type FieldEdit = { type: NodeView['type']; field: string; value: unknown };
@@ -824,6 +850,7 @@ const FIELDS: [FieldEdit['type'], string, (random: Random) => unknown][] = [
 	['code', 'lang', text],
 	['heading', 'depth', (random) => 1 + Math.floor(random() * 6)],
 	['listItem', 'checked', (random) => pick(random, [null, true, false])],
+	['listItem', 'hName', () => 'div'],
 	['blockquote', 'hName', () => 'section'],
 	['emphasis', 'hName', () => 'span'],
 ];
@@ -840,8 +867,7 @@ const EDIT_TOKENS = ['\n\n| a | b | c |\n| - | :-: | -: |\n| d | e | f |\n| g |\
 EDIT_TOKENS.push('*a*', '![a\\\nb `c\nd`](u)', '\n\n```\n\n```\n\n');
 
 // Where markdownToHtml and markdownToHast differ on purpose, by name. Each plugin changes only the nodes that would show
-// the difference. The edits don't make the other differences: `hName: 'p'`, changed classes of task items, and inline
-// nodes next to blocks.
+// the difference. The edits don't make the other differences: `hName: 'p'`, and inline nodes next to blocks.
 const KEPT_DIFFERENCES: Plugin[] = [
 	{
 		name: 'nodes in rows that are not cells, which only markdownToHast makes cells of',
@@ -862,6 +888,8 @@ const KEPT_DIFFERENCES: Plugin[] = [
 export const fuzzers: Record<string, Fuzzer> = {
 	/** markdownToMarkdown of Markdown with random style options. */
 	markdown: {
+		testCount: 2500,
+		campaignCount: 100_000,
 		generate: markdownCase,
 		check(input, options) {
 			const tree = {
@@ -876,6 +904,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** markdownToMarkdown of Markdown, read by remark. */
 	remark: {
+		testCount: 500,
+		campaignCount: 10_000,
 		generate(random) {
 			const { parts, options } = markdownCase(random);
 
@@ -899,6 +929,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** htmlToMarkdown of HTML. */
 	html: {
+		testCount: 1500,
+		campaignCount: 40_000,
 		generate: htmlCase,
 		check(input, options) {
 			const output = htmlToMarkdown(input, options);
@@ -912,6 +944,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	 * JSON.
 	 */
 	trees: {
+		testCount: 400,
+		campaignCount: 20_000,
 		generate: (random) => ({
 			parts: [JSON.stringify({ type: 'root', children: [...flow(random, 0), ...definitions()] })],
 			options: styles(random),
@@ -927,6 +961,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** markdownToHtml directly and through the plugin path, which must agree. */
 	paths: {
+		testCount: 1500,
+		campaignCount: 100_000,
 		generate: (random) => {
 			const { parts, options } = markdownCase(random);
 
@@ -953,6 +989,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** markdownToHtml and markdownToHast render the same after plugins edited the tree, apart from KEPT_DIFFERENCES. */
 	edits: {
+		testCount: 1500,
+		campaignCount: 40_000,
 		generate: (random) => ({
 			parts: tokens(random, [...MARKDOWN_TOKENS, ...Array.from({ length: 20 }, () => EDIT_TOKENS).flat()], 8),
 			options: {
@@ -999,6 +1037,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	 * tree.
 	 */
 	escape: {
+		testCount: 1500,
+		campaignCount: 40_000,
 		generate: (random) => {
 			// Inject into an already parsed tree: Markdown can't express multiline HTML directly in ATX headings or cells.
 			if (random() < 0.2) {
@@ -1070,6 +1110,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** With all first-party plugins, the HTML and hast of any document are safe to add to a page. */
 	safePlugins: {
+		testCount: 1000,
+		campaignCount: 20_000,
 		generate: (random) => ({
 			parts: tokens(random, [...MARKDOWN_TOKENS, ...ESCAPE, ...ESCAPE, ...PLUGIN_TOKENS, ...PLUGIN_TOKENS], 12),
 			options: { behavior: pick(random, ['prepend', 'append', 'wrap']), wrap: random() < 0.5 },
@@ -1099,6 +1141,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** markdownToMarkdown is idempotent: writing its output again with the same options changes nothing. */
 	idempotent: {
+		testCount: 500,
+		campaignCount: 50_000,
 		generate: markdownCase,
 		check(input, options) {
 			const once = markdownToMarkdown(input, options as MarkdownToMarkdownOptions);
@@ -1112,6 +1156,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	 * write every line ending as `\n`.
 	 */
 	lineEndings: {
+		testCount: 1500,
+		campaignCount: 60_000,
 		generate: (random) => {
 			const { parts, options } = markdownCase(random);
 
@@ -1142,6 +1188,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** mdast positions agree with the source (see positions.ts). */
 	positions: {
+		testCount: 2500,
+		campaignCount: 300_000,
 		generate: markdownCase,
 		check(input, options) {
 			const tree = markdownToMdast(input, {
@@ -1155,6 +1203,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** Math and directives: both paths of markdownToHtml agree, and markdownToMarkdown keeps them and is idempotent. */
 	syntax: {
+		testCount: 1500,
+		campaignCount: 50_000,
 		generate(random) {
 			const parts = tokens(random, SYNTAX_TOKENS, 14);
 
@@ -1189,6 +1239,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** Math and directives from plugins, with any values. */
 	syntaxTrees: {
+		testCount: 400,
+		campaignCount: 20_000,
 		generate: (random) => ({
 			parts: [
 				JSON.stringify({
@@ -1207,6 +1259,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** Text in HTML never becomes math or directives. */
 	syntaxHtml: {
+		testCount: 1000,
+		campaignCount: 40_000,
 		generate(random) {
 			const { parts, options } = htmlCase(random);
 
@@ -1223,6 +1277,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	 * markdownToMarkdown keeps formulas and is idempotent.
 	 */
 	mathml: {
+		testCount: 1500,
+		campaignCount: 20_000,
 		generate: (random) => ({
 			parts: tokens(random, MATHML_TOKENS, 14),
 			options: { ...markdownCase(random).options, math: random() < 0.5 },
@@ -1273,6 +1329,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** The text of a heading, for IDs and tables of contents, is the same with and without `mathml`. */
 	mathmlHeadings: {
+		testCount: 1000,
+		campaignCount: 100_000,
 		generate: (random) => ({ parts: ['# ', ...tokens(random, HEADING_PARTS, 10)], options: {} }),
 		check(input) {
 			const texts: string[] = [];
@@ -1286,6 +1344,8 @@ export const fuzzers: Record<string, Fuzzer> = {
 	},
 	/** Every entry point on hostile strings: only the documented `RangeError` may be thrown. */
 	exceptions: {
+		testCount: 300,
+		campaignCount: 10_000,
 		generate: (random) => {
 			const parts = tokens(random, [...MARKDOWN_TOKENS, ...HOSTILE], 10);
 
@@ -1367,7 +1427,7 @@ function run(fuzzer: Fuzzer, input: string, options: Record<string, unknown>) {
 	}
 }
 
-// Drops parts while the same kind of problem remains.
+// Drops parts while the same kind of problem remains. Inputs of one part, such as a tree's JSON, stay as they are.
 function minimize(fuzzer: Fuzzer, parts: string[], options: Record<string, unknown>, kind: string): string {
 	let current = parts;
 
@@ -1403,8 +1463,7 @@ export function fuzz(name: string, seed: number, count: number, fast = false): (
 		}
 
 		const kind = result.problem.split(' ')[0];
-		const input =
-			fast || name.toLowerCase().endsWith('trees') ? parts.join('') : minimize(fuzzer, parts, options, kind);
+		const input = fast ? parts.join('') : minimize(fuzzer, parts, options, kind);
 
 		failures.push({ index, input, options, ...(run(fuzzer, input, options) ?? result) });
 	}
