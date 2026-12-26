@@ -95,6 +95,13 @@ test('htmlToMarkdown reads attributes as written, not as resolved DOM properties
 	expect(htmlToMarkdown(link)).toBe('[page](docs/page)\n');
 });
 
+test('htmlToMarkdown from @picomark/browser/html reads only the first 1000 attributes of an element', () => {
+	const link = (n: number) => `<a ${Array.from({ length: n }, (_, i) => 'a' + i).join(' ')} href=u>x</a>`;
+
+	expect(htmlToMarkdown(link(999))).toBe('[x](u)\n');
+	expect(htmlToMarkdown(link(1000))).toBe('x\n');
+});
+
 test('htmlToMdast converts an Element as hast-util-to-mdast converts that element, in a root', () => {
 	const paragraph = document.createElement('p');
 

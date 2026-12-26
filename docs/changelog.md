@@ -26,6 +26,7 @@ The new [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/mai
 - **Plugins that add empty tables:** `markdownToMarkdown` now keeps a table without rows separate from a paragraph before it in a list item. Before, the table became a part of the paragraph.
 - **Plugins that add lists:** `markdownToMarkdown` no longer merges two lists in a task list item if a plugin puts an empty paragraph between them.
 - **Deeply nested headings in a table of contents:** `@picomark/plugin-toc` no longer throws an error for headings with thousands of nested elements, such as emphasis.
+- **HTML elements with thousands of attributes:** `htmlToMarkdown` and `htmlToMdast` from `@picomark/browser/html` are now much faster on them, as they could freeze the page for seconds. They now read only the first 1,000 attributes of each element.
 - **NUL characters in plugins:** `ctx.source` now has `�` instead of NUL characters (`U+0000`), as the CommonMark spec requires. The HTML output already had `�`.
 
 ### Other changes

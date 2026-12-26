@@ -46,6 +46,8 @@ const CASES: [name: string, n: number, make: (n: number) => string][] = [
 	['lazy lines in nested quotes', 1250, (n) => '> '.repeat(n) + 'a\n' + 'b\n'.repeat(n)],
 	['item content after a blank line in nested lists', 5000, (n) => '- '.repeat(n) + 'a\n\n' + '  '.repeat(n) + 'b\n'],
 	['empty list items', 5000, (n) => '- \n\n'.repeat(n)],
+	['lines in an unclosed definition label', 5000, (n) => '[' + 'a\n'.repeat(n)],
+	['lines in an unclosed definition title', 5000, (n) => '[a]: /u "' + 'x\n'.repeat(n)],
 	['multi-line definition labels', 5000, (n) => '[a\nb]: /u\n'.repeat(n)],
 	[
 		'many definitions and references',
@@ -71,6 +73,7 @@ const CASES: [name: string, n: number, make: (n: number) => string][] = [
 	['unclosed nested link destinations before a reference', 20000, (n) => '[](b('.repeat(n) + '&amp;'],
 	['reference openers after a reference', 5000, (n) => '[a]: /u\n\n' + '[a]['.repeat(n)],
 	['unclosed HTML comments', 5000, (n) => '</' + '<!--'.repeat(n)],
+	['unclosed processing instructions', 5000, (n) => 'a ' + '<?x'.repeat(n)],
 	['NUL characters', 5000, (n) => 'abc\0de\0'.repeat(n)],
 	['footnote reference openers', 5000, (n) => '[^'.repeat(n) + '\n\n[^a]: x'],
 	['strikethrough', 5000, (n) => '~'.repeat(n) + 'x' + '~~ '.repeat(n)],
@@ -90,6 +93,8 @@ const CASES: [name: string, n: number, make: (n: number) => string][] = [
 	],
 	['http literals with invalid domains in a bracket', 5000, (n) => '[' + 'http://a_b/'.repeat(n)],
 	['www literals with invalid domains in a bracket', 5000, (n) => '[' + 'www._'.repeat(n)],
+	['www literals after image openers', 5000, (n) => '![lwww.a.b'.repeat(n)],
+	['asterisks in an http literal', 5000, (n) => 'http://a.b?' + '*'.repeat(n) + 'a'],
 	['literal after underscores', 5000, (n) => 'x_'.repeat(n) + '.www.a_b'],
 	['dots in a literal', 5000, (n) => 'www.a' + '.'.repeat(n) + '/x'],
 ];
@@ -280,6 +285,10 @@ test('linear on nested emphasis in htmlToMarkdown', { retry: 2 }, () => {
 	expectLinear(htmlToMarkdown, (n) => '<i>x<b>y'.repeat(n), 60);
 	expectLinear(htmlToMarkdown, (n) => '<i>a</i><b>b</b>'.repeat(n), 1000);
 	expectLinear(htmlToMarkdown, (n) => '<i>a</i>'.repeat(n), 2000);
+});
+
+test('linear on line breaks in a list item in htmlToMarkdown', { retry: 2 }, () => {
+	expectLinear(htmlToMarkdown, (n) => '<ul><li>a' + '<br>'.repeat(n) + 'b', 5000);
 });
 
 test('linear on stray content in a table in markdownToMarkdown', { retry: 2 }, () => {

@@ -7,6 +7,8 @@ const TEXT_NODE = 3;
 const DOCUMENT_NODE = 9;
 const DOCUMENT_FRAGMENT_NODE = 11;
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+// Browsers take longer to read each attribute the more of them an element has, so reading all would take quadratic time.
+const MAX_ATTRIBUTES = 1000;
 
 export function read(html: string | Node, budget: Budget): Hast {
 	const hast = new Hast();
@@ -96,9 +98,10 @@ function readChildren(hast: Hast, parent: Node, budget: Budget, parsed: boolean)
 }
 
 function addAttributes(hast: Hast, attributes: NamedNodeMap): number {
+	const count = Math.min(attributes.length, MAX_ATTRIBUTES);
 	let length = 0;
 
-	for (let i = 0; i < attributes.length; i++) {
+	for (let i = 0; i < count; i++) {
 		const attribute = attributes[i];
 
 		length += attribute.name.length + attribute.value.length;
