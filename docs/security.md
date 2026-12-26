@@ -21,6 +21,8 @@ To keep raw HTML and comments, set [`allowDangerousHtml: true`](options.md#allow
 
 In the other direction, `htmlToMarkdown` removes scripts, styles and attributes such as `onclick`. The only HTML that it writes is `<br>` in table cells and, in rare cases, an empty comment (`<!---->`). `htmlToMarkdown` doesn't check URLs, so links such as `javascript:` stay in the Markdown. `markdownToHtml` blocks them if you convert that Markdown back to HTML.
 
+When picomark writes Markdown, it escapes email addresses and URLs in plain text, so that they don't become links. For example, it writes `a@b.co` as `a\@b.co`. Some other parsers ignore this and link them anyway. If that matters to you, remove such links from the final HTML.
+
 ### Hostile input
 
 Even a small input can be written to make a parser run for minutes or use up all memory. picomark is designed to prevent both. To keep conversions fast, the time they take should depend only on how long the input is, not on what's in it. To save memory, picomark limits the size of the output. Normal documents don't come close to these [limits](#limits).

@@ -62,6 +62,6 @@ After that, `guardLines` (`markdown/text.ts`) makes sure that no line of a parag
 ## What must stay true
 
 - **Text never comes back as markup, and the Markdown reads back as the same tree.** These two rules from the start of the page must hold for any tree. Fuzzers check them with Markdown, HTML and trees that plugins build. After you change the writer, run `pnpm fuzz --only markdown,html,trees,idempotent,escape`. The change also needs a [security review](development.md#making-changes).
-- **Other parsers must read the Markdown correctly too.** It isn't enough that picomark does. The CJK plugin is the exception: with it, the output can have emphasis that only parsers with the same rules can read.
+- **Other parsers must read the Markdown correctly too.** It isn't enough that picomark does. Any parser that supports the syntax in the document must read it the same way. The one exception is email addresses and URLs in plain text: picomark escapes them, but some parsers ignore this and link them anyway. Preventing that would make the Markdown much harder to read.
 - **The writer only escapes syntax that's turned on.** For example, with `gfm: false`, it doesn't escape bare URLs. It escapes a `$` that could start math only if the math plugin is in the `syntax` option.
 - **No recursion for blocks.** Blocks can nest thousands of levels deep, so the writer uses a stack for them. Links, bold, emphasis and strikethrough may use recursion. `normalize` never leaves one of them inside another of the same kind, so they're at most four levels deep.

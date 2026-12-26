@@ -30,4 +30,5 @@ picomark is designed with linear-time algorithms, non-recursive Markdown travers
 **Out of scope:**
 - Harmful or broken third-party or custom plugins. picomark doesn't check the HTML and attributes that plugins add.
 - Output that only goes wrong in parsers that don't follow CommonMark and GFM, or that lack an extension the Markdown uses, such as footnotes.
+- Email addresses, `http://`, `https://` and `www.` URLs in plain text that another parser links even though picomark escaped them. The link only goes to the address that the text shows.
 - XSS from raw HTML in Markdown input with `allowDangerousHtml: true`, or from `raw` nodes that a custom plugin inserts. Sanitize that HTML, for example with DOMPurify. See [docs/security.md](docs/security.md#sanitizing).

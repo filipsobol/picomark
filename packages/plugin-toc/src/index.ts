@@ -111,6 +111,17 @@ export function toc(options: TocOptions = {}): Plugin {
 			}
 
 			ctx.insertAfter(spot, nest(linked, ordered, tight));
+
+			// Links and footnote references can't be inside a link. In reverse, as replacing a link copies the links in it.
+			for (const link of ctx.descendants(root.children[start], 'link')) {
+				for (const node of Array.from(ctx.descendants(link)).reverse()) {
+					if (node.type === 'link' || node.type === 'linkReference') {
+						ctx.replace(node, node.children);
+					} else if (node.type === 'footnoteReference') {
+						ctx.remove(node);
+					}
+				}
+			}
 		},
 	};
 }
@@ -160,27 +171,10 @@ function nest(linked: Linked[], ordered: boolean, tight: boolean): ListNode {
 			parent = sublist;
 		}
 
-		const link = { type: 'link', url: `#${entry.id}`, children: linkText(content) };
+		const link = { type: 'link', url: `#${entry.id}`, children: content };
 
 		parent.children.push({ type: 'listItem', spread: false, children: [{ type: 'paragraph', children: [link] }] });
 	}
 
 	return root;
-}
-
-// Links and footnote references can't be inside a link. Views can't be spread, so copies of parents list their fields.
-function linkText(content: readonly NodeView[]): Content[] {
-	return content.flatMap((node): Content[] => {
-		if (node.type === 'link' || node.type === 'linkReference') {
-			return linkText(node.children);
-		}
-
-		if (node.type === 'footnoteReference') {
-			return [];
-		}
-
-		return node.children.length > 0
-			? [{ type: node.type, data: node.data, children: linkText(node.children) }]
-			: [node];
-	});
 }

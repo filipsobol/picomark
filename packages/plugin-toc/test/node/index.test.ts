@@ -32,6 +32,17 @@ describe('insert', () => {
 		);
 	});
 
+	test.each([
+		['the comment', '<!-- toc -->', {}],
+		['a heading', '# Contents', { heading: 'contents' }],
+	])('links deeply nested headings after %s', (_, start, options) => {
+		const text = `${'*a '.repeat(10_000)}[b](c)[^1]${' a*'.repeat(10_000)}`;
+		const output = markdown(`${start}\n\n# ${text}\n\n[^1]: d`, options);
+
+		// Markdown can't nest emphasis directly in emphasis, so the output has only the outer one.
+		expect(output).toMatch(/\n\* \[\*(a ){10000}b( a){10000}\*\]\(#a-/);
+	});
+
 	test('finds a comment that another plugin inserted', () => {
 		const comment: Plugin = {
 			name: 'comment',
@@ -301,6 +312,14 @@ describe('with headingIds', () => {
 		['after', [toc(), headingIds({ autolink: true })]],
 	])('leaves out its autolinks when registered %s', (_, plugins) => {
 		expect(markdownToMarkdown(input, { plugins })).toContain('<!-- toc -->\n\n* [A](#a)\n* [A](#a-1)\n\n');
+	});
+
+	test('unwraps links in the links that wrap headings', () => {
+		const plugins = [headingIds({ autolink: { behavior: 'wrap' } }), toc()];
+
+		expect(markdownToHtml('<!-- toc -->\n\n# See *[docs](/d)*', { plugins })).toContain(
+			'<li><a href="#see-docs">See <em>docs</em></a></li>',
+		);
 	});
 
 	test.each([
