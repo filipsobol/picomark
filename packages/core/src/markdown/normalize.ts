@@ -187,7 +187,7 @@ function moveEdge(tree: Tree, n: number, atStart: boolean): boolean {
 	}
 
 	if (moved !== ' ' || spaceShows(tree, parent, outside, atStart)) {
-		tree.link(parent, atStart ? outside : n, atStart ? n : outside, tree.make(kind, 0, moved, null, null, -1, -1));
+		tree.link(parent, atStart ? outside : n, atStart ? n : outside, tree.make(kind, 0, moved));
 	}
 
 	return true;
@@ -356,7 +356,7 @@ function flatten(tree: Tree, n: number): void {
 }
 
 function separator(tree: Tree, breaks: boolean, separators: number[]): number {
-	const node = tree.make(breaks ? BREAK : TEXT, 0, breaks ? '' : ' ', null, null, -1, -1);
+	const node = tree.make(breaks ? BREAK : TEXT, 0, breaks ? '' : ' ');
 
 	separators.push(node);
 
@@ -414,7 +414,7 @@ function joinNeighbors(tree: Tree, parent: number): void {
 		} else {
 			// Math would share its markers too, but joined it could mean something else.
 			if (mathKind(kind) && mathKind(nextKind)) {
-				tree.link(parent, child, next, tree.make(HTML, 0, '<!---->', null, null, -1, -1));
+				tree.link(parent, child, next, tree.make(HTML, 0, '<!---->'));
 			}
 
 			child = next;

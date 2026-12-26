@@ -24,13 +24,10 @@ export function childrenWeight(document: Document, n: number): number {
 }
 
 function nodeWeight(document: Document, n: number): number {
-	const attributes = document.tree.attributes?.get(n);
 	let sum = fieldsWeight(document, n);
 
-	if (attributes !== undefined) {
-		for (const [name, { value }] of attributes) {
-			sum += attributeWeight(name, value);
-		}
+	for (const [name, { value }] of document.tree.attributes?.get(n) ?? []) {
+		sum += attributeWeight(name, value);
 	}
 
 	return sum;

@@ -21,7 +21,7 @@ The file paths on the architecture pages are relative to `packages/core/src/`, u
 
 1. It removes a byte order mark (BOM), turns every line ending into `\n`, and every NUL character into U+FFFD. Then it finds where the [frontmatter](options.md) ends.
 2. `Blocks.parse` (`parse/block.ts`) goes through the document line by line and finds its blocks, such as paragraphs, lists and code. It doesn't parse the text inside the blocks yet. On the way, it collects link definitions and footnotes.
-3. `renderBlocks` (`render/blocks.ts`) goes through the blocks and writes their HTML. For the text in each block, `Inline.collect` (`parse/inline.ts`) finds the links, emphasis and code, and `InlineRenderer` (`render/inline.ts`) writes them. Plain text and code spans at the start of a block skip `Inline.collect`.
+3. `renderBlocks` (`render/blocks.ts`) goes through the blocks and writes their HTML. For the text in each block, `Inline.collect` (`parse/inline.ts`) finds the links, emphasis and code, and `InlineRenderer` (`render/inline.ts`) writes them. Simple text skips `Inline.collect`.
 4. `renderFootnotes` adds the footnotes at the end, in the order of their first reference.
 
 The text is parsed only after all blocks, because a link such as `[text][label]` can use a definition from the end of the document.
@@ -112,7 +112,7 @@ To add new inline syntax:
 
 To add new block syntax:
 
-1. Start the block in `Blocks.leafStart` or `Blocks.openBlocks` in `parse/block.ts`. Put the code for the syntax in a module in `syntax/`.
+1. Start the block in `Blocks.leafStart` or `Blocks.openBlocks` in `parse/block.ts`. Put the code for the syntax in a module in `syntax/`. Add its first character to `BLOCK_START` in `parse/block-continue.ts`, so that `skipLines` stops there.
 2. Continue the block on the next lines in `continueContainers` in `parse/block-continue.ts`.
 3. Turn the block into a node in `blockNode` in `tree/build.ts`, and add what's in the block in `buildBlocks`.
 4. Add a [node type](#new-node-type).

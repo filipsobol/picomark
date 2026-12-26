@@ -75,6 +75,7 @@ MARKDOWN.push('-', '---', '+', '+++', '=', '===', '#', '## ', '1.', '1)', '2. ',
 MARKDOWN.push('| - |', ':-:', 'www.a.co', 'http://a.co', 'https://x.y/z', 'a@b.co', 'mailto:a@b.co');
 MARKDOWN.push('xmpp:a@b.co/r', 'ftp://x.y', 'a', 'b', 'x', 'foo', '[x]', '[ ]', '\0', '😀', '/', '.', '!', '@');
 MARKDOWN.push('<a@b.co>', '<http://a.co>', '[a]: /u', '[^a]: n', '[^a]', '[a]', '<div>', '</div>', '<pre>');
+MARKDOWN.push('<!a@b.co>', '<?a@b.co>', '<!b', '<?a', '@b.co>', '<!a:b>');
 MARKDOWN.push('<x', '/>', '](', '](/u)', '](<', ' "t")', '<img src=x>', '<style>', '<textarea>', '<i\n');
 MARKDOWN.push('[^%]', '[^%25]', '[^%]: x', '[^%25]: y', '[^a-2]', '[^a-2]: z', '[^A]', '\n\n[^a]: n');
 MARKDOWN.push('[^%] [^%25]\n\n[^%]: x\n[^%25]: y\n\n', '[^a] [^a] [^a-2]\n\n[^a]: x\n[^a-2]: y\n\n');

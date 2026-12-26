@@ -10,11 +10,14 @@ import {
 import { IMAGE, LINK, REFERENCE_COLLAPSED, REFERENCE_FULL, REFERENCE_SHORTCUT } from '../common/kinds.ts';
 import { unescapeMarkdown } from './character-reference.ts';
 import { backslashesBefore, escapeHtml, isPunctuation, matchEnd, skipLineSpace } from './shared.ts';
-import type { InlineScan } from '../parse/inline-scan.ts';
+import type { Inline } from '../parse/inline.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 
-export type Reference = { destination: string; title: string | null };
+type LinkHtml = { url: string; title: string };
+
+// `linkHtml` sets `html`.
+export type Reference = { destination: string; title: string | null; html?: LinkHtml };
 
 type Link = Reference & { end: number };
 
@@ -41,14 +44,18 @@ export function unsafeUrl(url: string): boolean {
 	return UNSAFE_URL.test(url);
 }
 
-export function urlHtml(text: string): string {
-	const url = normalizeUri(text);
+// The URL and title as attributes' HTML, or undefined if the URL is unsafe. Each reference writes its definition's again.
+// Escaping them each time, instead of once per document, would take hundreds of megabytes before hostile input reaches the
+// output limit.
+export function linkHtml(link: Reference): LinkHtml | undefined {
+	if (link.html === undefined && !unsafeUrl(link.destination)) {
+		link.html = {
+			url: escapeHtml(normalizeUri(link.destination)),
+			title: link.title === null ? '' : ' title="' + escapeHtml(link.title) + '"',
+		};
+	}
 
-	return url.includes('&') ? url.replaceAll('&', '&amp;') : url;
-}
-
-export function titleAttribute(value: string | null): string {
-	return value === null ? '' : ' title="' + escapeHtml(value) + '"';
+	return link.html;
 }
 
 export const MAX_LABEL = 999;
@@ -222,26 +229,26 @@ function inlineLink(text: string, start: number): Link | null {
 	return text.charCodeAt(i) === RIGHT_PARENTHESIS ? link : null;
 }
 
-// Sets `linkEnd`, `label` and `referenceType`. `shortcut` says whether no bracket opened inside the brackets, so they
+// Sets `linkEnd`, `linkLabel` and `referenceType`. `shortcut` says whether no bracket opened inside the brackets, so they
 // can be a shortcut reference.
 export function resolveLink(
-	scan: InlineScan,
+	inline: Inline,
 	text: string,
 	start: number,
 	close: number,
 	shortcut: boolean,
 ): Reference | Link | undefined {
-	const refs = scan.refs;
+	const refs = inline.refs;
 	const end = close + 1;
 
-	scan.label = null;
-	scan.linkEnd = end;
+	inline.linkLabel = null;
+	inline.linkEnd = end;
 
 	if (text.charCodeAt(end) === LEFT_PARENTHESIS) {
 		const direct = inlineLink(text, end);
 
 		if (direct) {
-			scan.linkEnd = direct.end;
+			inline.linkEnd = direct.end;
 
 			return direct;
 		}
@@ -251,31 +258,33 @@ export function resolveLink(
 		return undefined;
 	}
 
-	let labelEnd = text.charCodeAt(end) === LEFT_SQUARE_BRACKET ? linkLabel(text, end) : -1;
-	let ref: Reference | undefined;
-	let key = '';
+	const labelEnd = text.charCodeAt(end) === LEFT_SQUARE_BRACKET ? linkLabel(text, end) : -1;
 
 	if (labelEnd > end + 2) {
-		scan.label = text.slice(end + 1, labelEnd - 1);
-		key = normalizeLabel(scan.label);
+		inline.linkLabel = text.slice(end + 1, labelEnd - 1);
 
-		if (!key) {
-			labelEnd = -1;
+		const key = normalizeLabel(inline.linkLabel);
+
+		if (key) {
+			inline.linkEnd = labelEnd;
+			inline.referenceType = REFERENCE_FULL;
+
+			return refs.get(key);
 		}
 	}
 
-	if (key) {
-		ref = refs.get(key);
-		scan.referenceType = REFERENCE_FULL;
-	} else if (shortcut && linkLabel(text, start) === end) {
-		scan.label = text.slice(start + 1, close);
-		ref = refs.get(normalizeLabel(scan.label));
-		scan.referenceType = labelEnd === -1 ? REFERENCE_SHORTCUT : REFERENCE_COLLAPSED;
+	if (!shortcut || linkLabel(text, start) !== end) {
+		return undefined;
 	}
 
-	if (labelEnd !== -1) {
-		scan.linkEnd = labelEnd;
+	inline.linkLabel = text.slice(start + 1, close);
+
+	if (labelEnd === end + 2) {
+		inline.linkEnd = labelEnd;
+		inline.referenceType = REFERENCE_COLLAPSED;
+	} else {
+		inline.referenceType = REFERENCE_SHORTCUT;
 	}
 
-	return ref;
+	return refs.get(normalizeLabel(inline.linkLabel));
 }

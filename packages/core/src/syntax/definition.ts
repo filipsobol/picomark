@@ -77,6 +77,11 @@ export function stripDefinitions(blocks: Blocks, block: Block): void {
 
 	const data = blocks.data;
 	const text = data.text(block);
+
+	if (!text.includes(']:')) {
+		return;
+	}
+
 	let start = 0;
 
 	while (start < text.length) {

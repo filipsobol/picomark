@@ -1,5 +1,5 @@
 import { defaultTreeAdapter, parse } from 'parse5';
-import { Hast, ROOT, TEXT } from '@picomark/core/html-lite';
+import { Hast, ROOT, TEXT, spendElement } from '@picomark/core/html-lite';
 import type { Budget } from '@picomark/core/html-lite';
 import type { DefaultTreeAdapterTypes } from 'parse5';
 
@@ -14,7 +14,7 @@ export function read(html: string, locations: boolean, budget: Budget): Hast {
 				size += attribute.name.length + attribute.value.length;
 			}
 
-			budget.spendElement(size);
+			spendElement(budget, size);
 		},
 	};
 	const document = parse(html, { sourceCodeLocationInfo: locations, scriptingEnabled: false, treeAdapter });

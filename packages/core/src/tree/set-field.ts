@@ -10,8 +10,6 @@ import {
 	FOOTNOTE,
 	DEFINITION,
 	TEXT,
-	INLINE_CODE,
-	INLINE_MATH,
 	MATH,
 	DIRECTIVE,
 	LINK,
@@ -23,6 +21,7 @@ import {
 	UNCHECKED,
 	CHECKED,
 	codeFlags,
+	LITERALS,
 } from './arena.ts';
 import { checkDepth, checkField, setStart, checkedFlag, setAlt } from './mdast-insert.ts';
 import { VIEW_TYPES, article, viewKind } from './mdast.ts';
@@ -34,7 +33,7 @@ export const NO_ELEMENT: ReadonlySet<number> = new Set([ROOT, TEXT, HTML, DEFINI
 
 const SETTABLE = /* @__PURE__ */ new Map<string, readonly number[]>(
 	/* @__PURE__ */ Object.entries({
-		value: [TEXT, INLINE_CODE, HTML, CODE, INLINE_MATH, MATH, YAML, TOML],
+		value: LITERALS,
 		url: [LINK, IMAGE, DEFINITION],
 		title: [LINK, IMAGE, DEFINITION],
 		lang: [CODE],
@@ -58,7 +57,7 @@ export function setField(tree: Tree, n: number, field: keyof SettableFields, val
 		const only = settable.length ? `, only ${settable.map((name) => `\`${name}\``).join(', ')}` : '';
 
 		throw new TypeError(
-			`picomark: \`${field}\` can't be set on ${article(type)} node${only}. ` +
+			`picomark: \`${field}\` can't be set on ${article(type)}${only}. ` +
 				(type === 'raw' ? 'Use `ctx.replace` with a new `raw` node.' : 'Replace the node for other changes.'),
 		);
 	}

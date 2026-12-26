@@ -54,7 +54,7 @@ A bundle that uses only `markdownToHtml` or `htmlToMarkdown`, without plugins, h
 | Entry point | `@picomark/node` | `@picomark/browser` |
 | --- | ---: | ---: |
 | No suffix | ~37 kB | ~27 kB |
-| `/lite` | ~25 kB | ~15 kB |
+| `/lite` | ~26 kB | ~15 kB |
 | `/html` | ~79 kB | ~26 kB |
 | `/html/lite` | ~62 kB | ~20 kB |
 
@@ -80,7 +80,10 @@ frontmatter('---\ntitle: Hello\n---\n# Hello');
 ```ts
 import { markdownToMarkdown } from '@picomark/node';
 
-markdownToMarkdown('* a\n\n*b*', { bullet: '-', emphasis: '_' });
+markdownToMarkdown('* a\n\n*b*', {
+	bullet: '-',
+	emphasis: '_'
+});
 // '- a\n\n_b_\n'
 ```
 

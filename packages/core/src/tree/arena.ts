@@ -118,10 +118,10 @@ export class Tree {
 		kind: Kind,
 		flags: number,
 		value: string,
-		extra: string | null,
-		label: string | null,
-		start: number,
-		end: number,
+		extra: string | null = null,
+		label: string | null = null,
+		start = -1,
+		end = -1,
 	): number {
 		// Plugins are the caller's own code: their nodes count by what they add to the tree once they're done.
 		if (this.pass === 0) {

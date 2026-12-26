@@ -1,5 +1,5 @@
 import { LINE_FEED } from '../common/chars.ts';
-import { DEFINITION, HEADING, ITEM, LIST, LOOSE, ROOT, SPREAD, TABLE } from '../common/kinds.ts';
+import { ITEM, LIST, LOOSE, ROOT, SPREAD, TABLE } from '../common/kinds.ts';
 import { inlineEnd, trimInline } from '../syntax/shared.ts';
 import type { BlockKind } from '../common/kinds.ts';
 import type { Anchors } from '../syntax/shared.ts';
@@ -148,11 +148,6 @@ export class BlockData {
 		this.fields[paragraph + LINE] = from;
 		this.appendLine(paragraph, from, end);
 	}
-	setHeading(block: Block, depth: number): void {
-		this.fields[block + KIND] = HEADING;
-		this.fields[block + COUNT] = depth;
-	}
-
 	marker(block: Block): number {
 		return this.fields[block + MARKER];
 	}
@@ -176,8 +171,8 @@ export class BlockData {
 		this.fields[list + COUNT] = number;
 	}
 
-	setDefinitions(paragraph: Block): void {
-		this.fields[paragraph + KIND] = DEFINITION;
+	setKind(block: Block, kind: BlockKind): void {
+		this.fields[block + KIND] = kind;
 	}
 
 	info(code: Block): string {

@@ -67,10 +67,6 @@ export function isLineEnding(code: number): boolean {
 	return code === LINE_FEED || code === CARRIAGE_RETURN;
 }
 
-export function asciiSpace(code: number): boolean {
-	return code === SPACE || (code >= TAB && code <= CARRIAGE_RETURN);
-}
-
 // Like trim-lines: spaces and tabs around line endings go.
 export function trimLines(value: string): string {
 	// Most text is one line, and this test is much faster than the search below.

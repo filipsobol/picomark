@@ -91,6 +91,9 @@ export const DIRECTIVE: KindOf<'containerDirective'> = 29;
 // Only in the block parser: fenced code and math, which trees store as CODE and MATH.
 export const FENCE: typeof TYPES.length = 30;
 
+// Nodes whose text is their `value`.
+export const LITERALS: readonly number[] = [TEXT, INLINE_CODE, HTML, CODE, INLINE_MATH, MATH, YAML, TOML];
+
 // mdast-util-phrasing, without `html`.
 export function phrasingKind(kind: number): boolean {
 	return kind >= TEXT && kind <= INLINE_MATH;

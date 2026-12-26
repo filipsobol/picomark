@@ -6,29 +6,25 @@ import {
 	COMMERCIAL_AT,
 	FULL_STOP,
 	HYPHEN_MINUS,
-	LESS_THAN_SIGN,
 	LOW_LINE,
 	RIGHT_PARENTHESIS,
 	SEMICOLON,
 } from '../common/chars.ts';
 import { RUN } from '../parse/inline-scan.ts';
 import { parseEmailLiteral } from './email-literal.ts';
-import { alphanumeric, asciiSpace, letter } from './shared.ts';
+import { alphanumeric, letter, matchEnd } from './shared.ts';
 import type { Inline } from '../parse/inline.ts';
 
 const LITERAL_BEFORE = /[\s*_~(]/;
-const LITERAL_TRAILING = /* @__PURE__ */ Uint8Array.from({ length: ASCII_SIZE }, (_, code) =>
-	Number('?!.,:*_~\'"'.includes(String.fromCharCode(code))),
-);
+const LITERAL_TRAILING = '?!.,:*_~\'"';
 
 // Domains with underscores in their last two segments still link when this long, as in cmark-gfm.
 const MAX_UNDERSCORE_DOTS = 10;
 const SPACE_OR_PUNCTUATION = /[\s\p{P}]/u;
 
-// Like remark, whitespace as in JavaScript's `\s` ends a literal autolink, and so does `<`.
-function endsLiteral(code: number): boolean {
-	return code === LESS_THAN_SIGN || (code < ASCII_SIZE ? asciiSpace(code) : /\s/.test(String.fromCharCode(code)));
-}
+// Like remark, whitespace as in JavaScript's `\s` ends a literal autolink, and so does `<`. Matches the empty string before
+// it, or at the end of the text.
+const LITERAL_END = /(?=[\s<]|$)/g;
 
 function domainCharacter(text: string, i: number): boolean {
 	const code = text.charCodeAt(i);
@@ -43,10 +39,7 @@ function domainCharacter(text: string, i: number): boolean {
 function trailingEnd(text: string, start: number): number {
 	let i = start;
 
-	while (
-		i < text.length &&
-		(text.charCodeAt(i) === RIGHT_PARENTHESIS || LITERAL_TRAILING[text.charCodeAt(i)] === 1)
-	) {
+	while (i < text.length && (text.charCodeAt(i) === RIGHT_PARENTHESIS || LITERAL_TRAILING.includes(text[i]))) {
 		i++;
 	}
 
@@ -71,7 +64,7 @@ function domainEnd(text: string, start: number): number {
 				next = trailingEnd(text, i + 1);
 			}
 
-			if (next >= text.length || endsLiteral(text.charCodeAt(next))) {
+			if (next >= text.length || /[\s<]/.test(text[next])) {
 				break;
 			}
 
@@ -96,13 +89,9 @@ function domainEnd(text: string, start: number): number {
 
 // Drops trailing punctuation, unbalanced closing parentheses and a trailing entity-like `&name;` from the path.
 function literalEnd(text: string, start: number, from: number): number {
-	let stop = from;
+	let stop = matchEnd(LITERAL_END, text, from);
 	// How many more `)` than `(` there are, counted at the first trailing `)`.
 	let unbalanced: number | undefined;
-
-	while (stop < text.length && !endsLiteral(text.charCodeAt(stop))) {
-		stop++;
-	}
 
 	while (stop > start) {
 		const code = text.charCodeAt(stop - 1);
@@ -124,7 +113,7 @@ function literalEnd(text: string, start: number, from: number): number {
 			}
 
 			stop = name < stop - 2 && text.charCodeAt(name) === AMPERSAND ? name : stop - 1;
-		} else if (LITERAL_TRAILING[code]) {
+		} else if (LITERAL_TRAILING.includes(text[stop - 1])) {
 			stop--;
 		} else {
 			break;

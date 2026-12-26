@@ -42,27 +42,6 @@ export class Budget {
 		this.left -= n;
 	}
 
-	align(n: number): boolean {
-		if (n > this.alignLeft) {
-			return false;
-		}
-
-		this.alignLeft -= n;
-
-		return true;
-	}
-
-	// An element parsed from HTML with `attributes` characters of attribute names and values: twice a tree node's cost,
-	// which halves the memory that hostile HTML takes before it throws. That keeps parsing to about an element or two
-	// attribute characters per character of HTML. Attributes don't cost double, so a page that is mostly a `data:` URL
-	// still fits. Real pages and the test fixtures come to at most 0.67 elements and attribute characters per
-	// character of HTML. Parsers reopen unclosed formatting elements with their attributes in each new paragraph or
-	// cell, so a few kilobytes of `<p><font color=1>x<p><font color=2>x…` would make millions of elements, below the
-	// depth limit too, and `<p><a href="…long…">x<p>x<p>x…` would write the long URL for each.
-	spendElement(attributes: number): void {
-		this.spend(ELEMENT_COST * (2 + attributes));
-	}
-
 	// Throws if `length` characters of output are more than the input allows. Loops check their output at their head
 	// when one iteration can write more than a constant times what it reads: a reference writes the destination and
 	// title of its definition again, a short table row the cells it lacks, a line the prefixes of the containers around
@@ -78,6 +57,28 @@ export class Budget {
 
 		return output;
 	}
+}
+
+// Whether an aligned table may take `n` characters.
+export function spendAlignment(budget: Budget, n: number): boolean {
+	if (n > budget.alignLeft) {
+		return false;
+	}
+
+	budget.alignLeft -= n;
+
+	return true;
+}
+
+// An element parsed from HTML with `attributes` characters of attribute names and values: twice a tree node's cost,
+// which halves the memory that hostile HTML takes before it throws. That keeps parsing to about an element or two
+// attribute characters per character of HTML. Attributes don't cost double, so a page that is mostly a `data:` URL
+// still fits. Real pages and the test fixtures come to at most 0.67 elements and attribute characters per
+// character of HTML. Parsers reopen unclosed formatting elements with their attributes in each new paragraph or
+// cell, so a few kilobytes of `<p><font color=1>x<p><font color=2>x…` would make millions of elements, below the
+// depth limit too, and `<p><a href="…long…">x<p>x<p>x…` would write the long URL for each.
+export function spendElement(budget: Budget, attributes: number): void {
+	budget.spend(ELEMENT_COST * (2 + attributes));
 }
 
 function tooLarge(): RangeError {

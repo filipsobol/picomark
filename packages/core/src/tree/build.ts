@@ -239,8 +239,6 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 	const stop = data.stop(block);
 
 	switch (kind) {
-		case QUOTE:
-			return tree.makeNode(QUOTE, 0, start, stop);
 		case LIST: {
 			const ordered = isOrdered(data.marker(block));
 			const flags = (ordered ? ORDERED : 0) | (data.flags(block) & SPREAD);
@@ -266,8 +264,9 @@ function blockNode(tree: Tree, data: BlockData, block: Block): number {
 			return tree.makeNode(HEADING, data.count(block), start, stop);
 		case DIRECTIVE:
 			return tree.make(DIRECTIVE, 0, data.info(block), null, null, start, stop);
+		case QUOTE:
 		case RULE:
-			return tree.makeNode(RULE, 0, start, stop);
+			return tree.makeNode(kind, 0, start, stop);
 		case FENCE:
 		case CODE: {
 			const text = data.text(block);

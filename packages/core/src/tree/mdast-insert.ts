@@ -73,7 +73,7 @@ export function fromMdast(
 		let n: number;
 
 		if (typeof node === 'string') {
-			n = tree.make(TEXT, 0, node, null, null, -1, -1);
+			n = tree.make(TEXT, 0, node);
 		} else if (typeof node === 'object' && node !== null && VIEW_ID in node) {
 			const view = resolveView(node);
 
@@ -155,22 +155,22 @@ function makeKind(tree: Tree, node: MdastNode, kind: Kind, parentKind: number): 
 		case INLINE_MATH:
 		case YAML:
 		case TOML:
-			return tree.make(kind, 0, required(node, 'value'), null, null, -1, -1);
+			return tree.make(kind, 0, required(node, 'value'));
 		case HTML: {
 			const flags = (holdsBlocks(parentKind) ? NEWLINE : 0) | (node.type === 'raw' ? TRUSTED : 0);
 
-			return tree.make(HTML, flags, required(node, 'value'), null, null, -1, -1);
+			return tree.make(HTML, flags, required(node, 'value'));
 		}
 		case CODE: {
 			const value = required(node, 'value');
 
 			// The label slot holds `meta`.
-			return tree.make(CODE, codeFlags(value), value, optional(node, 'lang'), optional(node, 'meta'), -1, -1);
+			return tree.make(CODE, codeFlags(value), value, optional(node, 'lang'), optional(node, 'meta'));
 		}
 		case MATH:
-			return tree.make(MATH, 0, required(node, 'value'), null, optional(node, 'meta'), -1, -1);
+			return tree.make(MATH, 0, required(node, 'value'), null, optional(node, 'meta'));
 		case DIRECTIVE:
-			return tree.make(DIRECTIVE, 0, tree.syntax![DIRECTIVE]!.value(node), null, null, -1, -1);
+			return tree.make(DIRECTIVE, 0, tree.syntax![DIRECTIVE]!.value(node));
 		case PARAGRAPH:
 			return tree.makeNode(PARAGRAPH, node.data?.directiveLabel ? LABEL : 0);
 		case HEADING:
@@ -182,9 +182,9 @@ function makeKind(tree: Tree, node: MdastNode, kind: Kind, parentKind: number): 
 		case TABLE:
 			return makeTable(tree, node);
 		case LINK:
-			return tree.make(LINK, 0, required(node, 'url'), optional(node, 'title'), null, -1, -1);
+			return tree.make(LINK, 0, required(node, 'url'), optional(node, 'title'));
 		case IMAGE:
-			return tree.make(IMAGE, NO_ALT, required(node, 'url'), optional(node, 'title'), null, -1, -1);
+			return tree.make(IMAGE, NO_ALT, required(node, 'url'), optional(node, 'title'));
 		case LINK_REF:
 		case IMAGE_REF:
 		case DEFINITION:
@@ -204,9 +204,7 @@ export function checkField(
 	expected: string,
 ): asserts valid {
 	if (!valid) {
-		throw new TypeError(
-			`picomark: \`${field}\` of ${article(type)} node must be ${expected}, got ${describe(value)}`,
-		);
+		throw new TypeError(`picomark: \`${field}\` of ${article(type)} must be ${expected}, got ${describe(value)}`);
 	}
 }
 
@@ -268,7 +266,7 @@ function makeTable(tree: Tree, node: MdastNode): number {
 		(align) => Object.keys(ALIGN).find((code) => ALIGN[code] === align) ?? 'n',
 	).join('');
 
-	return tree.make(TABLE, 0, letters, null, null, -1, -1);
+	return tree.make(TABLE, 0, letters);
 }
 
 // References and definitions match by `identifier`, held in the label slot, and keep `label` as given.
@@ -287,10 +285,10 @@ function makeReference(tree: Tree, node: MdastNode, kind: Kind): number {
 	const label = optional(node, 'identifier') ?? optional(node, 'label');
 
 	if (label === null) {
-		throw new TypeError(`picomark: ${article(node.type)} node needs an \`identifier\` or \`label\``);
+		throw new TypeError(`picomark: ${article(node.type)} needs an \`identifier\` or \`label\``);
 	}
 
-	const n = tree.make(kind, flags, value, extra, label, -1, -1);
+	const n = tree.make(kind, flags, value, extra, label);
 
 	(tree.insertedLabels ??= new Map()).set(n, optional(node, 'label'));
 
@@ -366,7 +364,7 @@ export function setAlt(tree: Tree, n: number, alt: string): void {
 	tree.setFlags(n, tree.flags(n) & ~NO_ALT);
 
 	if (alt) {
-		tree.append(n, tree.make(TEXT, 0, alt, null, null, -1, -1));
+		tree.append(n, tree.make(TEXT, 0, alt));
 	}
 }
 

@@ -18,6 +18,7 @@ import {
 } from '../common/kinds.ts';
 import { ROOT_BLOCK, TASK } from '../parse/block-data.ts';
 import { renderCode } from '../syntax/code.ts';
+import { footnoteSection } from '../syntax/footnote.ts';
 import { isOrdered, listAttributes } from '../syntax/list-item.ts';
 import { renderHtml } from '../syntax/raw-html.ts';
 import { renderTable } from '../syntax/table.ts';
@@ -174,7 +175,8 @@ function rendered(data: BlockData, block: Block, end: Block): Block {
 export function renderFootnotes(blocks: Blocks, inline: InlineRenderer): string {
 	const data = blocks.data;
 
-	return inline.notes.section(
+	return footnoteSection(
+		inline.notes,
 		(key) => {
 			const block = blocks.footnotes.get(key)!;
 

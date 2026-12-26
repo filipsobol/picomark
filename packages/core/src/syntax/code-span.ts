@@ -1,7 +1,6 @@
 import { LINE_FEED, SPACE } from '../common/chars.ts';
 import { RUN } from '../parse/inline-scan.ts';
 import { escapeHtml, skipRun, spaces } from './shared.ts';
-import type { InlineScan } from '../parse/inline-scan.ts';
 import type { Inline } from '../parse/inline.ts';
 import type { HtmlRenderer } from '../render/tree.ts';
 
@@ -10,17 +9,17 @@ const CHANGED = /[\n"&<>]/;
 // Returns the start of the run of `size` `marker`s, backticks or dollar signs, that closes a span opened before `start`,
 // or -1. The first scan that finds none records the last run of each size from `start` on, so later ones that would fail
 // return at once, and spans stay linear. Spans start in order, so the record covers every later `start`.
-function codeEnd(scan: InlineScan, text: string, start: number, marker: string, size: number): number {
-	if (scan.runs !== undefined && (scan.runs.get(marker + size) ?? -1) < start) {
+function codeEnd(inline: Inline, text: string, start: number, marker: string, size: number): number {
+	if (inline.runs !== undefined && (inline.runs.get(marker + size) ?? -1) < start) {
 		return -1;
 	}
 
 	const run = nextRun(text, start, marker, size, undefined);
 
-	if (run === -1 && scan.runs === undefined) {
-		scan.runs = new Map();
-		nextRun(text, start, '`', -1, scan.runs);
-		nextRun(text, start, '$', -1, scan.runs);
+	if (run === -1 && inline.runs === undefined) {
+		inline.runs = new Map();
+		nextRun(text, start, '`', -1, inline.runs);
+		nextRun(text, start, '$', -1, inline.runs);
 	}
 
 	return run;
@@ -53,15 +52,15 @@ function lineSpace(code: number): boolean {
 	return code === SPACE || code === LINE_FEED;
 }
 
-// Returns the end of the span and stores its value in `scan.code`. An unmatched run ends at `i` and has no value.
+// Returns the end of the span and stores its value in `inline.code`. An unmatched run ends at `i` and has no value.
 // Also for inline math, which differs only in its marker.
-export function scanCodeSpan(scan: InlineScan, text: string, start: number): number {
+export function scanCodeSpan(inline: Inline, text: string, start: number): number {
 	const i = skipRun(text, start);
 	const size = i - start;
-	const close = codeEnd(scan, text, i, text[start], size);
+	const close = codeEnd(inline, text, i, text[start], size);
 
 	if (close < 0) {
-		scan.code = undefined;
+		inline.code = undefined;
 
 		return i;
 	}
@@ -72,14 +71,14 @@ export function scanCodeSpan(scan: InlineScan, text: string, start: number): num
 		value = value.slice(1, -1);
 	}
 
-	scan.code = value;
+	inline.code = value;
 
 	return close + size;
 }
 
 export function parseCodeSpan(inline: Inline, text: string, start: number, kind: number): number {
-	const end = scanCodeSpan(inline.scan, text, start);
-	const value = inline.scan.code;
+	const end = scanCodeSpan(inline, text, start);
+	const value = inline.code;
 
 	if (value === undefined) {
 		inline.slot(RUN, start, end);

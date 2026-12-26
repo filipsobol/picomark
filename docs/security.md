@@ -35,7 +35,7 @@ If you trust all the Markdown and HTML that you convert, such as your own docs, 
 
 ### Limiting resources
 
-Input that is specially written to be slow can still use far more time and memory than a normal document. In the most extreme cases, converting 1 MB of such Markdown can take about 1 GB of memory and a second. To protect your app:
+Input that is specially written to be slow can still use far more time and memory than a normal document. In the most extreme cases, converting 1 MB of such Markdown can take about 700 MB of memory and up to a second. To protect your app:
 
 - Limit the size of the input.
 - Run the conversion in a separate process or worker, with a time and memory limit.

@@ -1,4 +1,4 @@
-import { Hast, ROOT, TEXT } from '@picomark/core/html-lite';
+import { Hast, ROOT, TEXT, spendElement } from '@picomark/core/html-lite';
 import type { Budget } from '@picomark/core/html-lite';
 
 // DOM node types, as numbers: the `Node` global is missing where there's no DOM.
@@ -57,7 +57,7 @@ function readNode(hast: Hast, node: Node, budget: Budget, parsed: boolean): void
 			const length = addAttributes(hast, attributes);
 
 			if (parsed) {
-				budget.spendElement(length);
+				spendElement(budget, length);
 			} else {
 				budget.grow(1 + name.length + attributes.length + length);
 			}

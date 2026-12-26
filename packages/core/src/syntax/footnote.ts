@@ -71,8 +71,8 @@ export function parseFootnoteReference(inline: Inline, text: string, i: number, 
 	return stop;
 }
 
-export function renderFootnoteReference(notes: FootnoteRefs, key: string, alt: number): string {
-	const link = notes.link(key);
+export function renderFootnoteReference(notes: FootnoteIds, key: string, alt: number): string {
+	const link = footnoteLink(notes, key);
 
 	return alt === 0 ? '<sup>' + link + '</sup>' : '';
 }
@@ -85,13 +85,14 @@ export function renderFootnoteReferenceNode(renderer: HtmlRenderer, n: number): 
 		return '';
 	}
 
-	return renderer.open(n, '<sup>') + renderer.notes.link(key) + renderer.close(n, '</sup>');
+	return renderer.open(n, '<sup>') + footnoteLink(renderer.notes, key) + renderer.close(n, '</sup>');
 }
 
 export function renderFootnoteSectionNode(renderer: HtmlRenderer): string {
 	const document = renderer.document;
 
-	return renderer.notes.section(
+	return footnoteSection(
+		renderer.notes,
 		(key) => {
 			renderer.html = '';
 			renderer.children(document.footnotes.get(key)!);
@@ -120,53 +121,53 @@ export class FootnoteIds {
 	readonly order: string[] = [];
 	readonly ids: string[] = [];
 	readonly references: number[][] = [];
-	private readonly numbers = new Map<string, number>();
+	readonly #numbers = new Map<string, number>();
 	// The ids of all footnotes, and those with a number that are given out.
-	private readonly taken: Set<string>;
+	readonly #taken: Set<string>;
 	// The next number to try for each id that a footnote has. Searches resume there, so many labels with one id take
 	// linear time.
-	private readonly next = new Map<string, number>();
+	readonly #next = new Map<string, number>();
 
 	// `defined` has the key of every footnote.
 	constructor(defined: ReadonlyMap<string, unknown>) {
-		this.taken = new Set(Array.from(defined.keys(), footnoteId));
+		this.#taken = new Set(Array.from(defined.keys(), footnoteId));
 	}
 
 	add(key: string): { number: number; id: string; count: number } {
-		let number = this.numbers.get(key);
+		let number = this.#numbers.get(key);
 		let count = 1;
 
 		if (number === undefined) {
 			const id = footnoteId(key);
 
 			number = this.order.push(key);
-			this.numbers.set(key, number);
+			this.#numbers.set(key, number);
 
-			if (this.next.has(id)) {
-				this.ids.push(id + '-' + this.suffix(id));
+			if (this.#next.has(id)) {
+				this.ids.push(id + '-' + this.#suffix(id));
 			} else {
 				this.ids.push(id);
-				this.next.set(id, 2);
+				this.#next.set(id, 2);
 			}
 
 			this.references.push([1]);
 		} else {
-			count = this.suffix(this.ids[number - 1]);
+			count = this.#suffix(this.ids[number - 1]);
 			this.references[number - 1].push(count);
 		}
 
 		return { number, id: this.ids[number - 1], count };
 	}
 
-	private suffix(id: string): number {
-		let number = this.next.get(id) ?? 2;
+	#suffix(id: string): number {
+		let number = this.#next.get(id) ?? 2;
 
-		while (this.taken.has(id + '-' + number)) {
+		while (this.#taken.has(id + '-' + number)) {
 			number++;
 		}
 
-		this.taken.add(id + '-' + number);
-		this.next.set(id, number + 1);
+		this.#taken.add(id + '-' + number);
+		this.#next.set(id, number + 1);
 
 		return number;
 	}
@@ -195,50 +196,44 @@ export function backReferenceLabel(number: number, n: number): string {
 const FOOTNOTES_START =
 	'<section data-footnotes class="footnotes"><h2 class="sr-only" id="footnote-label">Footnotes</h2>\n<ol>\n';
 
-export class FootnoteRefs {
-	private readonly defined: ReadonlyMap<string, unknown>;
-	private notes: FootnoteIds | undefined;
+// The link from a reference to the footnote with `key`.
+export function footnoteLink(notes: FootnoteIds, key: string): string {
+	const { number, id, count } = notes.add(key);
+	const safeId = escapeHtml(id);
 
-	constructor(defined: ReadonlyMap<string, unknown>) {
-		this.defined = defined;
+	return `<a href="#${noteAnchor(safeId)}" id="${referenceAnchor(safeId, count)}" data-footnote-ref aria-describedby="footnote-label">${number}</a>`;
+}
+
+// Matches the footnote section of remark-gfm with remark-rehype and rehype-stringify, or is empty without references.
+// `render` renders the content of a definition. Back references join its final paragraph if `inParagraph`, or follow
+// the content on their own lines.
+export function footnoteSection(
+	{ order, ids, references }: FootnoteIds,
+	render: (key: string) => string,
+	inParagraph: (key: string) => boolean,
+	budget: Budget,
+): string {
+	if (order.length === 0) {
+		return '';
 	}
 
-	link(key: string): string {
-		this.notes ??= new FootnoteIds(this.defined);
+	// Definitions may reference further footnotes, which extends the order while rendering.
+	const contents: string[] = [];
+	let size = 0;
 
-		const { number, id, count } = this.notes.add(key);
-		const safeId = escapeHtml(id);
-
-		return `<a href="#${noteAnchor(safeId)}" id="${referenceAnchor(safeId, count)}" data-footnote-ref aria-describedby="footnote-label">${number}</a>`;
+	for (let i = 0; i < order.length; i++) {
+		contents.push(render(order[i]));
+		size += contents[i].length;
+		budget.fit(size);
 	}
 
-	// Matches the footnote section of remark-gfm with remark-rehype and rehype-stringify, or is empty without references.
-	// `render` renders the content of a definition. Back references join its final paragraph if `inParagraph`, or follow
-	// the content on their own lines.
-	section(render: (key: string) => string, inParagraph: (key: string) => boolean, budget: Budget): string {
-		if (this.notes === undefined) {
-			return '';
-		}
+	let html = FOOTNOTES_START;
 
-		const { order, ids, references } = this.notes;
-		// Definitions may reference further footnotes, which extends the order while rendering.
-		const contents: string[] = [];
-		let size = 0;
-
-		for (let i = 0; i < order.length; i++) {
-			contents.push(render(order[i]));
-			size += contents[i].length;
-			budget.fit(size);
-		}
-
-		let html = FOOTNOTES_START;
-
-		for (let i = 0; i < order.length; i++) {
-			html += footnoteItem(escapeHtml(ids[i]), i, references[i], contents[i], inParagraph(order[i]));
-		}
-
-		return html + '</ol>\n</section>\n';
+	for (let i = 0; i < order.length; i++) {
+		html += footnoteItem(escapeHtml(ids[i]), i, references[i], contents[i], inParagraph(order[i]));
 	}
+
+	return html + '</ol>\n</section>\n';
 }
 
 function footnoteItem(id: string, i: number, numbers: number[], content: string, inParagraph: boolean): string {

@@ -142,7 +142,7 @@ export function resolveEmailLiterals(inline: Inline, text: string): void {
 		) {
 			slotFrom[open] = slotFrom[open + 1] = slotTo[before] = slotFrom[before];
 			value[open + 1] = unescapeMarkdown(text.slice(slotFrom[open], slotTo[open]));
-			value[open] = 'mailto:' + value[open + 1];
+			inline.links[open]!.destination = 'mailto:' + value[open + 1];
 		}
 	}
 }

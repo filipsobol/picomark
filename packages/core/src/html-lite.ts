@@ -14,7 +14,7 @@ import type { MarkdownStyle } from './markdown/options.ts';
 import type { Document } from './tree/build.ts';
 
 export { Hast, ROOT, TEXT } from './html/hast.ts';
-export type { Budget } from './common/budget.ts';
+export { spendElement, type Budget } from './common/budget.ts';
 export type { MarkdownStyle } from './markdown/options.ts';
 
 /** Options of `htmlToMarkdown` from `/html/lite`: the formatting options of `markdownToMarkdown`, and `syntax`. */

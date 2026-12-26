@@ -387,7 +387,7 @@ export class Converter {
 	text(value: string): number {
 		this.#shown++;
 
-		return this.tree.make(TEXT, 0, value, null, null, -1, -1);
+		return this.tree.make(TEXT, 0, value);
 	}
 
 	#image(url: string, title: string | null, alt: string, from: number): number {

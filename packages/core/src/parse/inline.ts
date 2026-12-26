@@ -43,7 +43,6 @@ import {
 	lastDelimiter,
 } from './inline-delimiters.ts';
 import {
-	InlineScan,
 	delimiterFlags,
 	specialFor,
 	CLOSE,
@@ -56,6 +55,7 @@ import {
 	VALUE,
 } from './inline-scan.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
+import type { Reference } from '../syntax/link.ts';
 import type { Tree } from '../tree/arena.ts';
 import type { Blocks } from './block.ts';
 
@@ -72,13 +72,26 @@ export class Inline {
 	tree: Tree | undefined;
 	readonly footnotes: Map<string, number>;
 	readonly syntax: SyntaxHooks | undefined;
-	private readonly breaks: boolean;
+	readonly #breaks: boolean;
 	readonly special: RegExp;
-	readonly scan: InlineScan;
+	readonly gfm: boolean;
+	readonly refs: Map<string, Reference>;
+	// Set by `scanCodeSpan`: the content of the code span, or `undefined` if nothing closes it.
+	code: string | undefined = undefined;
+	// Set by `resolveLink`: the end of the link, and for references the raw label and the type
+	// (0 shortcut, 1 collapsed, 2 full). `linkLabel` is null for inline links.
+	linkEnd = 0;
+	linkLabel: string | null = null;
+	referenceType = 0;
+	// The last offset of each length of backtick and dollar runs, as `$2`, from the first failed code span or math on.
+	runs: Map<string, number> | undefined = undefined;
+	// Bits of the `HTML_END` terminators known to be missing from the rest of the text.
+	missingHtmlEnd = 0;
 
 	// The string fields of slots; inline-delimiters.ts has the others.
 	readonly value: string[] = [];
-	readonly extra: (string | null)[] = [];
+	// The URLs and titles of links and images, or null for references in a tree.
+	readonly links: (Reference | null)[] = [];
 	readonly label: (string | null)[] = [];
 	slots = 0;
 
@@ -87,47 +100,54 @@ export class Inline {
 	skipped = 0;
 	// What the second scan reads URLs in brackets from (see `maskText`). Empty in the first scan.
 	masked = '';
-	private lastBracket = -1;
-	private lastLink = -1;
+	#lastBracket = -1;
+	#lastLink = -1;
 	// Opening slots of email literals inside brackets, unlinked when a bracket around them becomes a link.
-	private readonly bracketLiterals: number[] = [];
+	readonly #bracketLiterals: number[] = [];
 	readonly emails: number[] = [];
 	// Slots of soft breaks (the `breaks` option), which are text again when a bracket around them becomes an image.
-	private readonly softBreaks: number[] = [];
+	readonly #softBreaks: number[] = [];
 
 	constructor(blocks: Blocks, tree?: Tree) {
 		this.tree = tree;
 		this.footnotes = blocks.footnotes;
 		this.syntax = blocks.syntax;
-		this.breaks = blocks.breaks;
+		this.#breaks = blocks.breaks;
 		this.special = specialFor(blocks);
-		this.scan = new InlineScan(blocks.gfm, blocks.refs);
+		this.gfm = blocks.gfm;
+		this.refs = blocks.refs;
 	}
 
-	private reset(): void {
+	// Forgets what searches of the last text found.
+	startText(): void {
+		this.runs = undefined;
+		this.missingHtmlEnd = 0;
+	}
+
+	#reset(): void {
 		this.slots = this.bracketCount = this.skipped = 0;
-		this.lastBracket = this.lastLink = -1;
+		this.#lastBracket = this.#lastLink = -1;
 
 		// Setting `length` takes a slow path even on an empty array, and this runs once per inline run.
-		if (this.bracketLiterals.length !== 0) {
-			this.bracketLiterals.length = 0;
+		if (this.#bracketLiterals.length !== 0) {
+			this.#bracketLiterals.length = 0;
 		}
 
 		if (this.emails.length !== 0) {
 			this.emails.length = 0;
 		}
 
-		if (this.softBreaks.length !== 0) {
-			this.softBreaks.length = 0;
+		if (this.#softBreaks.length !== 0) {
+			this.#softBreaks.length = 0;
 		}
 
-		this.scan.reset();
+		this.startText();
 		resetDelimiters();
 	}
 
 	// The HTML renderer may have written a prefix already. Resume at the match it found, with text pending from `from`.
 	collect(text: string, from: number = skipSpace(text, 0), first: number = matchEnd(this.special, text, from)): void {
-		this.reset();
+		this.#reset();
 
 		const end = text.length;
 		let begin = from;
@@ -143,7 +163,7 @@ export class Inline {
 			if (code === FULL_STOP || code === COLON || code === COMMERCIAL_AT || code === LINE_FEED) {
 				const stop =
 					code === LINE_FEED
-						? this.lineEnding(text, begin, i)
+						? this.#lineEnding(text, begin, i)
 						: parseLiteralAutolink(this, text, i, begin, code);
 
 				if (stop === -1) {
@@ -174,16 +194,16 @@ export class Inline {
 			switch (code) {
 				case EXCLAMATION_MARK:
 				case LEFT_SQUARE_BRACKET:
-					i = this.openBracket(text, i, code);
+					i = this.#openBracket(text, i, code);
 					break;
 				case RIGHT_SQUARE_BRACKET:
-					i = this.closeBracket(text, i);
+					i = this.#closeBracket(text, i);
 					break;
 				case GRAVE_ACCENT:
 					i = parseCodeSpan(this, text, i, INLINE_CODE);
 					break;
 				default:
-					i = this.rare(text, i, code);
+					i = this.#rare(text, i, code);
 			}
 
 			begin = i;
@@ -207,7 +227,7 @@ export class Inline {
 	}
 
 	delimiterRun(text: string, begin: number, start: number, end: number, code: number): boolean {
-		let flags = delimiterFlags(text, start, end, code, this.scan.gfm);
+		let flags = delimiterFlags(text, start, end, code, this.gfm);
 
 		if (flags === 0) {
 			return false;
@@ -228,8 +248,8 @@ export class Inline {
 
 	// Returns where scanning goes on, or -1 if the line ending at `i` stays in the pending text. With spaces around it, or
 	// with `breaks`, it gets a slot of its own.
-	private lineEnding(text: string, begin: number, i: number): number {
-		if (!this.breaks && !isSpace(text.charCodeAt(i - 1)) && !isSpace(text.charCodeAt(i + 1))) {
+	#lineEnding(text: string, begin: number, i: number): number {
+		if (!this.#breaks && !isSpace(text.charCodeAt(i - 1)) && !isSpace(text.charCodeAt(i + 1))) {
 			return -1;
 		}
 
@@ -245,8 +265,8 @@ export class Inline {
 
 		if (text.charCodeAt(i - 1) === SPACE && text.charCodeAt(i - 2) === SPACE) {
 			this.leaf(BREAK, cut, i + 1, '');
-		} else if (this.breaks) {
-			this.softBreaks.push(this.slots);
+		} else if (this.#breaks) {
+			this.#softBreaks.push(this.slots);
 			this.leaf(BREAK, i, i + 1, '');
 		} else {
 			this.slot(RUN, i, i + 1);
@@ -255,7 +275,7 @@ export class Inline {
 		return skipSpace(text, i + 1);
 	}
 
-	private openBracket(text: string, i: number, code: number): number {
+	#openBracket(text: string, i: number, code: number): number {
 		const image = code === EXCLAMATION_MARK;
 
 		if (image && (i + 1 === text.length || text.charCodeAt(i + 1) !== LEFT_SQUARE_BRACKET)) {
@@ -276,21 +296,21 @@ export class Inline {
 
 		const b = this.bracketCount++;
 
-		this.lastBracket = start;
+		this.#lastBracket = start;
 		bracketBottom[b] = lastDelimiter;
 
 		const slot = (bracketSlot[b] = this.slot(RUN, i, start + 1));
 
 		// Brackets close in reverse order. Writing the fields of a link now keeps the arrays dense (see `slot`).
 		this.value[slot] = '';
-		this.extra[slot] = this.label[slot] = null;
+		this.links[slot] = this.label[slot] = null;
 
 		return start + 1;
 	}
 
 	// The characters that `collect` stops at less often, behind one call site that its common characters keep fed, so that
 	// the first use of one deoptimizes this function and not `collect`.
-	private rare(text: string, i: number, code: number): number {
+	#rare(text: string, i: number, code: number): number {
 		switch (code) {
 			case DOLLAR_SIGN:
 				// The scanner stops here only with math syntax.
@@ -299,7 +319,7 @@ export class Inline {
 				const found = entity(text, i);
 
 				if (found) {
-					this.text(i, found.end, found.value);
+					this.#text(i, found.end, found.value);
 
 					return found.end;
 				}
@@ -334,21 +354,21 @@ export class Inline {
 					return i + 1;
 				}
 
-				this.text(i, i + 2, text[i + 1]);
+				this.#text(i, i + 2, text[i + 1]);
 
 				return i + 2;
 			}
 		}
 
 		// `"`, `>`, or an `&` or `<` that starts nothing.
-		this.text(i, i + 1, text[i]);
+		this.#text(i, i + 1, text[i]);
 
 		return i + 1;
 	}
 
 	pushLiteral(url: string, value: string, from: number, stop: number): number {
 		if (this.bracketCount !== 0) {
-			this.bracketLiterals.push(this.slots);
+			this.#bracketLiterals.push(this.slots);
 		}
 
 		return this.autolink(url, value, from, stop, 0);
@@ -371,7 +391,7 @@ export class Inline {
 		return slot;
 	}
 
-	private text(from: number, to: number, value: string): void {
+	#text(from: number, to: number, value: string): void {
 		this.value[this.slot(VALUE, from, to)] = value;
 	}
 
@@ -389,17 +409,17 @@ export class Inline {
 		const open = this.slot(OPEN_NODE, from, to);
 
 		nodeKind[open] = LINK;
-		this.value[open] = destination;
-		this.extra[open] = this.label[open] = null;
+		this.links[open] = { destination, title: null };
+		this.label[open] = null;
 		nodeFlags[open] = 0;
-		this.text(from + inset, to - inset, value);
+		this.#text(from + inset, to - inset, value);
 		this.slot(CLOSE_NODE, to, to);
 
 		return open;
 	}
 
-	private closeBracket(text: string, close: number): number {
-		const next = this.bracketCount === 0 ? -1 : this.link(text, close);
+	#closeBracket(text: string, close: number): number {
+		const next = this.bracketCount === 0 ? -1 : this.#link(text, close);
 
 		if (next !== -1) {
 			return next;
@@ -410,18 +430,17 @@ export class Inline {
 		return close + 1;
 	}
 
-	private link(text: string, close: number): number {
+	#link(text: string, close: number): number {
 		const b = --this.bracketCount;
 		const slot = bracketSlot[b];
 		const start = slotTo[slot] - 1;
 		const image = start !== slotFrom[slot];
 
-		if (!image && start <= this.lastLink) {
+		if (!image && start <= this.#lastLink) {
 			return -1;
 		}
 
-		const scan = this.scan;
-		const ref = resolveLink(scan, text, start, close, this.lastBracket === start);
+		const ref = resolveLink(this, text, start, close, this.#lastBracket === start);
 
 		if (!ref) {
 			return -1;
@@ -430,16 +449,14 @@ export class Inline {
 		resolveDelimiters(bracketBottom[b]);
 
 		// Without a tree, references are resolved here.
-		const direct = scan.label === null || this.tree === undefined;
-		const next = scan.linkEnd;
+		const direct = this.linkLabel === null || this.tree === undefined;
+		const next = this.linkEnd;
 
 		slotKind[slot] = OPEN_NODE;
 		nodeKind[slot] = linkKind(image, !direct);
-		this.value[slot] = direct ? ref.destination : '';
-
-		this.extra[slot] = direct ? ref.title : null;
-		this.label[slot] = scan.label;
-		nodeFlags[slot] = direct ? 0 : scan.referenceType;
+		this.links[slot] = direct ? ref : null;
+		this.label[slot] = this.linkLabel;
+		nodeFlags[slot] = direct ? 0 : this.referenceType;
 		slotTo[slot] = next;
 
 		if (this.skipped > start) {
@@ -447,15 +464,15 @@ export class Inline {
 		}
 
 		if (image) {
-			const breaks = this.softBreaks;
+			const breaks = this.#softBreaks;
 
 			while (breaks.length !== 0 && breaks[breaks.length - 1] > slot) {
 				slotKind[breaks.pop()!] = RUN;
 			}
 		} else {
-			this.lastLink = close;
+			this.#lastLink = close;
 
-			const literals = this.bracketLiterals;
+			const literals = this.#bracketLiterals;
 
 			while (literals.length !== 0 && literals[literals.length - 1] > slot) {
 				this.unlink(literals.pop()!);

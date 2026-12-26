@@ -1,8 +1,14 @@
-import { DOLLAR_SIGN, GREATER_THAN_SIGN } from '../common/chars.ts';
+import {
+	ASCII_SIZE,
+	CIRCUMFLEX_ACCENT,
+	GRAVE_ACCENT,
+	GREATER_THAN_SIGN,
+	LEFT_SQUARE_BRACKET,
+} from '../common/chars.ts';
 import { CODE, DIRECTIVE, FENCE, FOOTNOTE, HTML, ITEM, LIST, PARAGRAPH, QUOTE, TABLE } from '../common/kinds.ts';
 import { isFenceEnd } from '../syntax/code.ts';
 import { HTML_BLOCK_TAG, HTML_END } from '../syntax/raw-html.ts';
-import { MIN_FENCE_LENGTH, MIN_MATH_FENCE_LENGTH, isSpace, letter, TAB_WIDTH } from '../syntax/shared.ts';
+import { MIN_MATH_FENCE_LENGTH, isSpace, TAB_WIDTH } from '../syntax/shared.ts';
 import type { KindOf } from '../common/kinds.ts';
 import type { Block } from './block-data.ts';
 import type { Blocks } from './block.ts';
@@ -131,10 +137,8 @@ export function skipLines(blocks: Blocks, start: number): number {
 	let end = '';
 
 	if (kind === FENCE && data.indent(block) === 0) {
-		const marker = data.marker(block);
-
-		// The shortest fence: `line` checks the length.
-		end = String.fromCharCode(marker).repeat(marker === DOLLAR_SIGN ? MIN_MATH_FENCE_LENGTH : MIN_FENCE_LENGTH);
+		// The start of the opening fence, as short as the shortest one: `line` checks the length.
+		end = source.slice(data.start(block), data.start(block) + MIN_MATH_FENCE_LENGTH);
 	} else if (kind === HTML) {
 		end = HTML_END[data.count(block)];
 	}
@@ -153,13 +157,37 @@ export function skipLines(blocks: Blocks, start: number): number {
 	return stop;
 }
 
-// Only lines that start with a letter, as no block that can end a paragraph does.
+const BLOCK_START: Uint8Array = /* @__PURE__ */ blockStarts();
+
+function blockStarts(): Uint8Array {
+	const starts = new Uint8Array(ASCII_SIZE);
+
+	for (const character of ' \t\n>#`~$<:=*_+-0123456789[|') {
+		starts[character.charCodeAt(0)] = 1;
+	}
+
+	return starts;
+}
+
+// Whether a line whose content starts at `first` can do anything but add text to a paragraph, or start one.
+function mayStartBlock(source: string, first: number): boolean {
+	const code = source.charCodeAt(first);
+
+	return (
+		code < ASCII_SIZE &&
+		BLOCK_START[code] === 1 &&
+		(code !== GRAVE_ACCENT || source.startsWith('```', first)) &&
+		(code !== LEFT_SQUARE_BRACKET || source.charCodeAt(first + 1) === CIRCUMFLEX_ACCENT)
+	);
+}
+
+// Only lines that can't start a block, which could end the paragraph.
 function skipParagraphLines(blocks: Blocks, paragraph: Block, start: number): number {
 	const source = blocks.source;
 	let last = start;
 	let stop = start;
 
-	while (stop < source.length && letter(source.charCodeAt(stop))) {
+	while (stop < source.length && !mayStartBlock(source, stop)) {
 		const end = source.indexOf('\n', stop);
 
 		if (end === -1) {

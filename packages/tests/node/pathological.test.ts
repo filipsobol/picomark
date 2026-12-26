@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect, test, vi } from 'vitest';
 import { markdownToHast, markdownToHtml, markdownToMarkdown, markdownToMdast } from '@picomark/node';
 import { htmlToMarkdown, htmlToMdast } from '@picomark/node/html';
@@ -443,6 +444,33 @@ test.each<[string, (input: string) => string, (n: number) => string, number]>([
 	['nested quote prefixes', markdownToMarkdown, (n) => '> '.repeat(n) + 'a\n' + 'b\n'.repeat(n), 1000],
 ])('output that grows faster than the input throws in linear time: %s', { retry: 2 }, (_, render, make, n) => {
 	expectLinear((input) => expect(() => render(input)).toThrow(TOO_LARGE), make, n);
+});
+
+// Encoding and escaping again for each reference, or adding up empty cells, takes several hundred megabytes before the limit
+// throws, and running out of memory ends the process, so these run in one with a small heap. With the second plugin, the
+// tree has the references and the rows, and `HtmlRenderer` writes them.
+test.each([
+	['URLs', "'[a]: </' + '&'.repeat(30_000) + '>\\n\\n' + '*[a]* ~ '.repeat(34_000)"],
+	['encoded URLs', "'[a]: </' + '%20'.repeat(10_000) + '>\\n\\n' + '[a] '.repeat(240_000)"],
+	['titles', "'[a]: / \"' + '&'.repeat(30_000) + '\"\\n\\n' + '[a] '.repeat(68_000)"],
+	['short table rows', "'|a'.repeat(500) + '\\n' + '|-'.repeat(500) + '\\n' + 'x\\n'.repeat(150_000)"],
+])('output that throws for its size takes little memory: %s', (_, markdown) => {
+	const script = `
+		import { markdownToHtml } from ${JSON.stringify(import.meta.resolve('../../core/src/index.ts'))};
+
+		for (const plugins of [[], [{ name: 'noop', heading() {} }], [{ name: 'noop', linkReference() {}, tableRow() {} }]]) {
+			try {
+				markdownToHtml(${markdown}, { plugins }, () => undefined);
+			} catch (error) {
+				console.log(error.message);
+			}
+		}
+	`;
+	// Node.js 22.12 only reads TypeScript with this flag.
+	const flags = ['--max-old-space-size=160', '--experimental-strip-types', '--input-type=module'];
+	const output = execFileSync(process.execPath, [...flags, '-e', script], { encoding: 'utf8', stdio: 'pipe' });
+
+	expect(output).toBe(`${TOO_LARGE.message}\n`.repeat(3));
 });
 
 test('linear on references whose URL and title a plugin replaces', { retry: 2 }, () => {

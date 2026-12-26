@@ -2,8 +2,8 @@ import { attributeHtml } from '../common/attributes.ts';
 import { describe } from '../common/describe.ts';
 import { renderCodeSpanNode } from '../syntax/code-span.ts';
 import { renderCodeNode } from '../syntax/code.ts';
-import { FootnoteRefs, renderFootnoteReferenceNode, renderFootnoteSectionNode } from '../syntax/footnote.ts';
-import { linkTarget, titleAttribute, urlHtml } from '../syntax/link.ts';
+import { FootnoteIds, renderFootnoteReferenceNode, renderFootnoteSectionNode } from '../syntax/footnote.ts';
+import { linkHtml, linkTarget } from '../syntax/link.ts';
 import { listAttributes } from '../syntax/list-item.ts';
 import { renderHtmlNode } from '../syntax/raw-html.ts';
 import { escapeHtml } from '../syntax/shared.ts';
@@ -53,6 +53,7 @@ import { refreshDefinitions, taskList, textContent } from '../tree/mdast.ts';
 import { CLOSE_TAGS, InlineRenderer, OPEN_TAGS } from './inline.ts';
 import type { NodeSyntax } from '../common/syntax.ts';
 import type { LiteOptions } from '../lite.ts';
+import type { Reference } from '../syntax/link.ts';
 import type { Attribute, KindOf, Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 
@@ -102,10 +103,12 @@ export class HtmlRenderer {
 	readonly columns: number[] = [];
 	// The checkbox of a task item, until its first paragraph takes it.
 	#checkbox = '';
-	readonly notes: FootnoteRefs;
+	readonly notes: FootnoteIds;
 	readonly #inline: InlineRenderer | undefined;
 	// Normalized reference labels, as documents often reference the same label many times.
 	readonly #keys = new Map<string, string>();
+	// By the definition that references share, which plugins no longer change here.
+	readonly #links = new Map<number, Reference>();
 	// `data.hName` of nodes; plugins have run, so it no longer changes.
 	readonly names: Map<number, string> | undefined;
 
@@ -124,7 +127,7 @@ export class HtmlRenderer {
 			this.#inline = new InlineRenderer(lazy.inline.direct(), document.tree.budget, options);
 		}
 
-		this.notes = this.#inline?.notes ?? new FootnoteRefs(document.footnotes);
+		this.notes = this.#inline?.notes ?? new FootnoteIds(document.footnotes);
 	}
 
 	render(): string {
@@ -436,13 +439,19 @@ export class HtmlRenderer {
 	// The URL and title that a plugin replaced aren't written, as a reference would write its definition's again for
 	// nothing.
 	#destination(n: number, target: number, name: string, alt: string): string {
-		const tree = this.tree;
+		let link = this.#links.get(target);
 
-		return (
-			(this.sets(n, name) ? '' : ' ' + name + '="' + urlHtml(tree.value(target)) + '"') +
-			alt +
-			(this.sets(n, 'title') ? '' : titleAttribute(tree.extra(target)))
-		);
+		if (link === undefined) {
+			link = { destination: this.tree.value(target), title: this.tree.extra(target) };
+
+			if (target !== n) {
+				this.#links.set(target, link);
+			}
+		}
+
+		const { url, title } = linkHtml(link)!;
+
+		return (this.sets(n, name) ? '' : ' ' + name + '="' + url + '"') + alt + (this.sets(n, 'title') ? '' : title);
 	}
 
 	// `start`, a start tag and what may follow it, with the built-in `attributes`, the ones that plugins set, and the

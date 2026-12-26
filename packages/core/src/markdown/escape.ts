@@ -103,12 +103,12 @@ const FRONTMATTER = [pattern('+', { atBreak: true, after: '\\+' })];
 type Scope = { any: RegExp; some: RegExp; start: RegExp };
 
 export class Unsafe {
-	private readonly patterns: Pattern[];
+	readonly #patterns: Pattern[];
 	// Built once per mask, as `safe` runs for every text.
-	private readonly scopes = new Map<number, Scope>();
+	readonly #scopes = new Map<number, Scope>();
 
 	constructor(gfm: boolean, frontmatter: boolean, syntax?: SyntaxHooks) {
-		this.patterns = [
+		this.#patterns = [
 			...BASE,
 			...(gfm ? GFM : []),
 			...(frontmatter ? FRONTMATTER : []),
@@ -117,14 +117,14 @@ export class Unsafe {
 		];
 	}
 
-	private scope(active: number): Scope {
-		let scope = this.scopes.get(active);
+	#scope(active: number): Scope {
+		let scope = this.#scopes.get(active);
 
 		if (scope) {
 			return scope;
 		}
 
-		const patterns = this.patterns.filter(
+		const patterns = this.#patterns.filter(
 			(p) => (p.inside === -1 || (p.inside & active) !== 0) && (p.outside & active) === 0,
 		);
 
@@ -137,7 +137,7 @@ export class Unsafe {
 			),
 			start: new RegExp(`^(?:[\\t ]|\\d*${characterClass(patterns.filter((p) => p.atBreak))})`),
 		};
-		this.scopes.set(active, scope);
+		this.#scopes.set(active, scope);
 
 		return scope;
 	}
@@ -148,7 +148,7 @@ export class Unsafe {
 	 * that has it.
 	 */
 	safe(active: number, input: string, before: string, after: string): string {
-		const scope = this.scope(active);
+		const scope = this.#scope(active);
 
 		if (
 			!scope.some.test(input) &&

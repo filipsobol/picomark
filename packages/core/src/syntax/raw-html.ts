@@ -2,7 +2,6 @@ import { HTML, NEWLINE, TRUSTED, holdsBlocks } from '../common/kinds.ts';
 import { escapeHtml, letter, matchEnd, skipSpace } from './shared.ts';
 import { filterTags } from './tag-filter.ts';
 import type { Blocks } from '../parse/block.ts';
-import type { InlineScan } from '../parse/inline-scan.ts';
 import type { Inline } from '../parse/inline.ts';
 import type { HtmlRenderer } from '../render/tree.ts';
 
@@ -28,7 +27,8 @@ const ATTRIBUTE =
 	/(?:[ \t]+(?:\n[ \t]*)?|\n[ \t]*)[a-zA-Z_:][\w.:-]*(?:[ \t]*(?:\n[ \t]*)?=[ \t]*(?:\n[ \t]*)?(?:"[^"]*"|'[^']*'|[^ \t\n"'<=>`]+))?/y;
 const TAG_END = /[ \t]*(?:\n[ \t]*)?\/?>/y;
 
-function htmlTag(text: string, start: number): number {
+// Never matches an autolink, which has a `:` or `@` before its first space, `/>` or `>`.
+export function htmlTag(text: string, start: number): number {
 	let end = matchEnd(TAG_NAME, text, start);
 
 	if (end === -1) {
@@ -42,7 +42,7 @@ function htmlTag(text: string, start: number): number {
 	return matchEnd(TAG_END, text, end);
 }
 
-export function inlineHtml(scan: Pick<InlineScan, 'missingHtmlEnd'>, text: string, start: number): number {
+export function inlineHtml(scan: Pick<Inline, 'missingHtmlEnd'>, text: string, start: number): number {
 	const type = declarationType(text, start);
 
 	if (type === 0) {
@@ -178,7 +178,7 @@ export function renderHtml(
 }
 
 export function parseRawHtml(inline: Inline, text: string, i: number): number {
-	let end = inlineHtml(inline.scan, text, i);
+	let end = inlineHtml(inline, text, i);
 
 	if (end !== -1) {
 		end = inline.syntax?.rawHtml?.inlineEnd(text, i, end) ?? end;

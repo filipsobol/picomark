@@ -15,6 +15,15 @@ test('email literals inside brackets are linked unless the brackets become a lin
 	});
 });
 
+test('autolinks that start like a declaration or an instruction are links', () => {
+	expect(renderBoth('See <!news@example.org>')).toBe(
+		'<p>See <a href="mailto:!news@example.org">!news@example.org</a></p>\n',
+	);
+	expect(renderBoth('See <?news@example.org> *today* <?end?>')).toBe(
+		'<p>See <a href="mailto:?news@example.org">?news@example.org</a> <em>today</em> &lt;?end?&gt;</p>\n',
+	);
+});
+
 test('a code span after an unmatched longer backtick run is found, as in the spec', () => {
 	expect(renderBoth('`` `x` `y`')).toBe('<p>`` <code>x</code> <code>y</code></p>\n');
 });
@@ -96,6 +105,8 @@ test('email literals bind tighter than emphasis, except for `_` runs around them
 	);
 	// A run before the local part joins it if it stays text.
 	expect(renderBoth('x _b@c.de')).toBe('<p>x <a href="mailto:_b@c.de">_b@c.de</a></p>\n');
+	expect(renderBoth('_a_-x@b.co')).toBe('<p><em>a</em>-x@b.co</p>\n');
+	expect(renderBoth('_a_\\_@b.co')).toBe('<p><a href="mailto:_a__@b.co">_a__@b.co</a></p>\n');
 	expect(renderBoth('_a@b.co is mine_')).toBe('<p><em><a href="mailto:a@b.co">a@b.co</a> is mine</em></p>\n');
 	// Runs inside the local part are part of it, also escaped.
 	expect(renderBoth('_by jane_ john_@b.co first\\_last@b.co _a\\_b@c.de')).toBe(

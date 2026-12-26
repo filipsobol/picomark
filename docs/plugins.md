@@ -53,7 +53,8 @@ Syntax plugins add new Markdown syntax, or change how existing syntax works. Pas
 
 | Package | What it does |
 | --- | --- |
-| [`@picomark/plugin-math`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-math#readme) | Lets you write math formulas in text (`$x^2$`) or as blocks between `$$` lines. KaTeX or MathJax then displays them. Also keeps Markdown out of formulas in `<math>` elements (MathML). |
+| [`@picomark/plugin-math`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-math#readme) | Lets you write math formulas in text (`$x^2$`) or as blocks between `$$` lines. KaTeX or MathJax then displays them. |
+| [`mathml` in `@picomark/plugin-math`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-math#mathml) | Keeps formulas in `<math>` elements (MathML) as they're written. |
 | [`@picomark/plugin-directives`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-directives#readme) | Adds custom blocks, such as notes and warnings, between `:::note` and `:::` lines. You choose the HTML for each. |
 | [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-cjk#readme) | Makes bold, italic and strikethrough work next to punctuation in Chinese, Japanese and Korean text, as in `**この文は重要です。**次`. |
 

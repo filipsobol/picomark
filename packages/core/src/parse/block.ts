@@ -8,6 +8,7 @@ import {
 	HYPHEN_MINUS,
 	LEFT_SQUARE_BRACKET,
 	LESS_THAN_SIGN,
+	LINE_FEED,
 	LOW_LINE,
 	NUMBER_SIGN,
 	SPACE,
@@ -17,6 +18,7 @@ import {
 } from '../common/chars.ts';
 import {
 	CODE,
+	DEFINITION,
 	DIRECTIVE,
 	FENCE,
 	HTML,
@@ -167,7 +169,7 @@ export class Blocks {
 		}
 
 		// Only definitions: the block stays for loose lists, as in remark, and for the place of its definitions in trees.
-		data.setDefinitions(block);
+		data.setKind(block, DEFINITION);
 	}
 
 	// Only after consuming more than the last indentation: `first` stays right until then.
@@ -447,23 +449,30 @@ export class Blocks {
 		const cr = source.includes('\r');
 		let start = from;
 
-		for (let pos = lineEnd(source, from, cr); pos !== -1; pos = lineEnd(source, start, cr)) {
-			let end = pos;
+		while (start < source.length) {
+			// A shortcut for blank lines at the top level. Trees need the position of every line.
+			if (
+				source.charCodeAt(start) === LINE_FEED &&
+				this.tree === undefined &&
+				(this.stack.length === 1 || (this.stack.length === 2 && this.tipKind === PARAGRAPH))
+			) {
+				this.close(1);
+				start++;
+				continue;
+			}
 
-			this.line(start, pos);
-			start = nextLineStart(source, pos);
+			const pos = lineEnd(source, start, cr);
+			let end = pos === -1 ? source.length : pos;
 
-			if (this.stack.length === 2 && !cr) {
+			this.line(start, end);
+			start = nextLineStart(source, end);
+
+			if (pos !== -1 && this.stack.length === 2 && !cr) {
 				start = skipLines(this, start);
 				end = start - 1;
 			}
 
 			this.tree?.stamp(this, end);
-		}
-
-		if (start < source.length) {
-			this.line(start, source.length);
-			this.tree?.stamp(this, source.length);
 		}
 
 		this.tree?.end(this);

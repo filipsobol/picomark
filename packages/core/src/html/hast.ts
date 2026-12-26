@@ -118,8 +118,8 @@ export class Hast {
 	size = 1;
 	// Whether any node has a position, which gives the root one as in hast-util-from-parse5.
 	located = false;
-	private current = 0;
-	private depth = 0;
+	#current = 0;
+	#depth = 0;
 
 	// Building, in document order: nodes are added as the last child of the entered node.
 
@@ -142,10 +142,10 @@ export class Hast {
 		data[at + END] = end;
 		data[at + ATTRS] = this.attrNames.length;
 
-		if (this.current) {
-			data[at + PARENT] = this.current;
-			this.join(this.current, this.last(this.current), n);
-			this.join(this.current, n, 0);
+		if (this.#current) {
+			data[at + PARENT] = this.#current;
+			this.#join(this.#current, this.last(this.#current), n);
+			this.#join(this.#current, n, 0);
 		}
 
 		this.values[n] = value;
@@ -158,7 +158,7 @@ export class Hast {
 	}
 
 	element(tag: string, start: number, end: number, endTag: boolean): number {
-		if (this.depth === MAX_DEPTH) {
+		if (this.#depth === MAX_DEPTH) {
 			throw new RangeError('picomark: the HTML is nested too deeply to convert');
 		}
 
@@ -179,13 +179,13 @@ export class Hast {
 
 	enter(n: number): void {
 		if (this.kind(n) === ELEMENT) {
-			this.depth++;
+			this.#depth++;
 		}
 
-		this.current = n;
+		this.#current = n;
 	}
 
-	private join(parent: number, prev: number, next: number): void {
+	#join(parent: number, prev: number, next: number): void {
 		const data = this.data;
 
 		data[prev ? prev * STRIDE + NEXT : parent * STRIDE + FIRST] = next;
@@ -195,15 +195,15 @@ export class Hast {
 	// Leaves the entered element. One without an end tag ends where its last child ends (hast-util-from-parse5).
 	exit(): void {
 		const data = this.data;
-		const at = this.current * STRIDE;
+		const at = this.#current * STRIDE;
 		const last = data[at + LAST];
 
 		if (!(data[at + INFO] & END_TAG) && data[at + START] >= 0 && last && this.start(last) >= 0) {
 			data[at + END] = this.end(last);
 		}
 
-		this.depth--;
-		this.current = data[at + PARENT];
+		this.#depth--;
+		this.#current = data[at + PARENT];
 	}
 
 	kind(n: number): number {
@@ -273,7 +273,7 @@ export class Hast {
 
 	// Its own links stay.
 	detach(n: number): void {
-		this.join(this.parent(n), this.prev(n), this.next(n));
+		this.#join(this.parent(n), this.prev(n), this.next(n));
 	}
 }
 

@@ -62,7 +62,8 @@ export function setextHeading(blocks: Blocks, depth: number, code: number): bool
 	}
 
 	data.setStop(paragraph, blocks.end);
-	data.setHeading(paragraph, code === EQUALS_SIGN ? 1 : 2);
+	data.setKind(paragraph, HEADING);
+	data.setCount(paragraph, code === EQUALS_SIGN ? 1 : 2);
 	blocks.close(depth - 1);
 
 	return true;

@@ -180,13 +180,13 @@ class View {
 		for (const name of Object.keys(FIELDS)) {
 			Object.defineProperty(View.prototype, name, {
 				get(this: View) {
-					return this.field(name);
+					return this.#field(name);
 				},
 			});
 		}
 	}
 
-	private field(name: string): unknown {
+	#field(name: string): unknown {
 		const n = this.#walk.check(this);
 
 		if (this.#fields === undefined) {
@@ -306,7 +306,7 @@ class Walk {
 
 				if (NO_ELEMENT.has(this.tree.kind(n))) {
 					throw new TypeError(
-						`picomark: ${article(VIEW_TYPES[viewKind(this.tree, n)])} node has no element to set attribute ${describe(name)} on`,
+						`picomark: ${article(VIEW_TYPES[viewKind(this.tree, n)])} has no element to set attribute ${describe(name)} on`,
 					);
 				}
 
@@ -568,7 +568,7 @@ class Walk {
 		const kind = viewKind(tree, n);
 
 		if (kind !== LINK_REF && kind !== IMAGE_REF) {
-			throw new TypeError(`picomark: ${article(VIEW_TYPES[kind])} node has no definition`);
+			throw new TypeError(`picomark: ${article(VIEW_TYPES[kind])} has no definition`);
 		}
 
 		// Even `read(0)` throws once the limit is exceeded, and a plugin may have caught that error.
@@ -586,7 +586,7 @@ class Walk {
 		const kind = viewKind(this.tree, n);
 
 		if (!hasChildren(kind)) {
-			throw new TypeError(`picomark: ${article(VIEW_TYPES[kind])} node can't have children`);
+			throw new TypeError(`picomark: ${article(VIEW_TYPES[kind])} can't have children`);
 		}
 
 		return this.tree.pending(n) ? this.expand(n) : n;

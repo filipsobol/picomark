@@ -2,6 +2,9 @@
 	"compilerOptions": {
 		"target": "ES2024",
 		"module": "NodeNext",
+		// Makes bundles smaller. A field without a value then doesn't exist until it is set, so classes on the fast path must
+		// set all of their fields in the constructor.
+		"useDefineForClassFields": false,
 		"strict": true,
 		"noUnusedLocals": true,
 		"noUnusedParameters": true,

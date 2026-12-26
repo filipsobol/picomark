@@ -3,8 +3,8 @@
 //   the commit's tree listings, the root .gitattributes and .gitignore that git reads at checkout, and the Markdown
 //   files in the docs folder. git's object hashes cover the content, so checking the commit and a clean work tree is
 //   enough.
-// - `npm-readmes`: held out, never used to tune picomark. One README per package at a pinned version, downloaded from
-//   jsDelivr and checked against our sha256 of the file.
+// - `npm-readmes`: one README per package at a pinned version, downloaded from jsDelivr and checked against our sha256 of
+//   the file.
 // `node bench/lib/corpus.mjs` downloads the missing corpora and prints their sizes.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

@@ -130,12 +130,13 @@ export class InlineBuilder {
 					break;
 				case LEAF:
 					this.#flush(parent);
-					tree.append(parent, this.#node(slot, 0, null));
+					tree.append(parent, this.#node(slot, 0, inline.value[slot], null));
 					break;
 				case OPEN_NODE: {
 					this.#flush(parent);
 
-					const n = this.#node(slot, nodeFlags[slot], inline.extra[slot]);
+					const link = inline.links[slot];
+					const n = this.#node(slot, nodeFlags[slot], link?.destination ?? '', link?.title ?? null);
 
 					tree.append(parent, n);
 					parent = n;
@@ -163,13 +164,13 @@ export class InlineBuilder {
 		this.#flush(parent);
 	}
 
-	#node(slot: number, flags: number, extra: string | null): number {
+	#node(slot: number, flags: number, value: string, extra: string | null): number {
 		const inline = this.#inline;
 
 		return this.#tree.make(
 			nodeKind[slot] as Kind,
 			flags,
-			inline.value[slot],
+			value,
 			extra,
 			inline.label[slot],
 			this.#src(slotFrom[slot]),

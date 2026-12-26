@@ -42,6 +42,7 @@ import {
 	definitionKind,
 	hasChildren,
 	positionOf,
+	LITERALS,
 } from './arena.ts';
 import type { SyntaxKind } from '../common/syntax.ts';
 import type { KindOf, NodeType, Tree, Position } from './arena.ts';
@@ -110,16 +111,7 @@ export function textContent(tree: Tree, n: number, comments = true, breaks = '')
 			text += breaks;
 		} else if (kind === INLINE_CODE && breaks) {
 			text += spaces(tree.value(node));
-		} else if (
-			kind === TEXT ||
-			kind === INLINE_CODE ||
-			kind === HTML ||
-			kind === CODE ||
-			kind === INLINE_MATH ||
-			kind === MATH ||
-			kind === YAML ||
-			kind === TOML
-		) {
+		} else if (LITERALS.includes(kind)) {
 			text += kind === HTML && !comments ? htmlText(tree.value(node)) : tree.value(node);
 		}
 	}
@@ -376,7 +368,7 @@ export type Content =
 export const VIEW_ID: unique symbol = Symbol('picomark node');
 
 export function article(type: string): string {
-	return (/^[aeiou]/.test(type) ? 'an ' : 'a ') + type;
+	return (/^[aeiou]/.test(type) ? 'an ' : 'a ') + type + ' node';
 }
 
 // Like remark-rehype, an item without a boolean `spread` is loose when it has more than one child.

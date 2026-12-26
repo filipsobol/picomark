@@ -16,7 +16,10 @@ The parser works in two steps. First, the block parser finds the structure of th
 
 Step 1 doesn't close the blocks that the line doesn't belong to, because the line may still continue a paragraph inside them. Plain text after a paragraph in a quote or a list item belongs to that paragraph, even without the `>` or the indentation. The CommonMark spec calls this _lazy continuation_. Otherwise, those blocks are closed before the line adds anything.
 
-Running these steps for every line of a long code block would waste time. `skipLines` jumps over lines that can't change anything, for example all lines before the next possible closing fence.
+Running these steps for every line would waste time, so there are two shortcuts:
+
+- `skipLines` jumps over lines that can't change anything, for example all lines before the next possible closing fence.
+- At the top level, `Blocks.parse` handles blank lines itself. It only does so without a tree, as it doesn't record source positions. It must give the same blocks as the three steps.
 
 ### How blocks are stored
 
@@ -55,7 +58,7 @@ The result is a list of _slots_. A slot is a piece of the text, with a note on w
 
 Two classes read slots. `InlineRenderer` writes HTML from them, and `InlineBuilder` (`tree/inline-tree.ts`) makes tree nodes from them. So one parser serves both paths.
 
-`InlineRenderer.render` writes plain text and code spans at the start of a block straight to HTML, without slots. This makes headings, table cells and API docs faster, as many of them have nothing else. At the first other construct, `Inline.collect` takes over from that position.
+`InlineRenderer.render` writes plain text, code spans, HTML tags, and simple links and emphasis straight to HTML, without slots. Links and emphasis are simple if they only have plain text, code spans and HTML tags inside. This makes most paragraphs, headings and table cells faster, as many of them have nothing else. At the first other construct, `Inline.collect` takes over from that position.
 
 Slots never move. The parser only knows whether a `*` is emphasis once it finds the matching `*`. A `[` is only a link if the right text follows its `]`. When the parser finds out, it adds a note to the slots that already exist. Nothing has to be inserted.
 
@@ -100,6 +103,6 @@ The text of a block isn't always one range of the source, because the parser cut
 - **Parsing takes linear time, on any input.** Each search either moves forward, or remembers that it failed. For example, when a code span has no closing backticks, the parser remembers that there are none. Otherwise, a thousand unclosed code spans would each search the rest of the text. A new search needs the same care.
 - **No recursion for nesting.** Markdown can nest thousands of levels deep, and recursion would overflow the stack. Use the stack of open blocks, or a loop. Directives are the exception: they may use recursion, because the plugin limits how deep they nest.
 - **One inline scan at a time.** All calls share the arrays behind the slots, so that each paragraph doesn't allocate its own. Finish reading the slots of one text before you scan the next one.
-- **The fast path and the tree path read the same slots.** If a new construct needs a different value in the tree, check `inline.tree`, as `parseCodeSpan` does. The exception is plain text and code spans at the start of a block, which `InlineRenderer.render` writes without slots. Make changes to code spans in `scanCodeSpan` or `renderCodeSpan`, which it uses too.
+- **The fast path and the tree path read the same slots.** If a new construct needs a different value in the tree, check `inline.tree`, as `parseCodeSpan` does. The exception is simple text, which `InlineRenderer.render` writes without slots. It uses the same functions as the parser, such as `scanCodeSpan` and `resolveLink`, so make changes there.
 
 The [Rules for hot paths](development.md#rules-for-hot-paths) section of the development guide explains how to keep this code fast.

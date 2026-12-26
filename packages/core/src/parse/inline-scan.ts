@@ -1,7 +1,6 @@
 import { ASCII_SIZE, LAST_BMP_CODE_POINT, LOW_LINE, SPACE, TILDE } from '../common/chars.ts';
 import { INLINE_MATH } from '../common/kinds.ts';
 import { isPunctuation, unicodePunctuation, whitespace } from '../syntax/shared.ts';
-import type { Reference } from '../syntax/link.ts';
 import type { Blocks } from './block.ts';
 
 const SPECIALS = new Map<string, RegExp>();
@@ -91,30 +90,4 @@ export function delimiterFlags(text: string, start: number, end: number, code: n
 
 	// A `_` run flanking both sides opens only after punctuation and closes only before it.
 	return (left && (!right || beforePunct) ? OPEN : 0) | (right && (!left || afterPunct) ? CLOSE : 0);
-}
-
-export class InlineScan {
-	readonly gfm: boolean;
-	readonly refs: Map<string, Reference>;
-	// Set by `scanCodeSpan`: the content of the code span, or `undefined` if nothing closes it.
-	code: string | undefined;
-	// Set by `resolveLink`: the end of the link, and for references the raw label and the type
-	// (0 shortcut, 1 collapsed, 2 full). `label` is null for inline links.
-	linkEnd = 0;
-	label: string | null = null;
-	referenceType = 0;
-	// The last offset of each length of backtick and dollar runs, as `$2`, from the first failed code span or math on.
-	runs: Map<string, number> | undefined;
-	// Bits of the `HTML_END` terminators known to be missing from the rest of the text.
-	missingHtmlEnd = 0;
-
-	constructor(gfm: boolean, refs: Map<string, Reference>) {
-		this.gfm = gfm;
-		this.refs = refs;
-	}
-
-	reset(): void {
-		this.runs = undefined;
-		this.missingHtmlEnd = 0;
-	}
 }

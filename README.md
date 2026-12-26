@@ -39,7 +39,7 @@ picomark is new, and its API may still change before 1.0.
 
 picomark is fast because it's [designed to do no unnecessary work](https://picomark.dev/docs/performance). Without plugins, for example, it writes HTML straight from the parser instead of building a syntax tree first. The chart shows the result: how long each library takes to load and render all of the Node.js docs. The [benchmarks](https://picomark.dev/docs/benchmarks) also cover servers, memory and bundle size.
 
-![Static site build: Node.js docs (ms, lower is better): md4x (Zig) 25, Sätteri (Rust) 31, picomark lite 56, picomark 58, tanstack-markdown 152, markdown-exit 168, markdown-it 217, marked 265, unified + picomark 292, comark 342, unified 2030](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
+![Static site build: Node.js docs (ms, lower is better): md4x (Zig) 25, Sätteri (Rust) 31, picomark lite 54, picomark 56, tanstack-markdown 158, markdown-exit 170, markdown-it 220, marked 264, unified + picomark 296, comark 343, unified 2044](https://raw.githubusercontent.com/filipsobol/picomark/main/docs/public/benchmarks/static-build-node.svg)
 
 ## License
 

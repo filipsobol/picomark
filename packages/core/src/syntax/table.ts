@@ -90,22 +90,25 @@ function tableRow(inline: InlineRenderer, before: string, table: string, aligns:
 	let pos = rowStart(text, 0);
 
 	for (let column = 0; column < aligns.length; column++) {
-		inline.budget.fit(html.length);
-		html += tags[aligns[column]];
-
-		if (pos < text.length) {
-			const pipe = escaped ? cellEnd(text, pos, text.length) : text.indexOf('|', pos);
-			const stop = pipe < 0 ? text.length : pipe;
-			const cell = text.slice(pos, trimEnd(text, pos, stop));
-
-			html = inline.render(html, escaped ? cell.replaceAll('\\|', '|') : cell);
-			pos = stop + 1;
+		if (pos >= text.length) {
+			html += emptyCells(aligns, column, tags);
+			break;
 		}
 
-		html += tags.end;
+		const pipe = escaped ? cellEnd(text, pos, text.length) : text.indexOf('|', pos);
+		const stop = pipe < 0 ? text.length : pipe;
+		const cell = text.slice(pos, trimEnd(text, pos, stop));
+
+		html = inline.render(html + tags[aligns[column]], escaped ? cell.replaceAll('\\|', '|') : cell) + tags.end;
+		pos = stop + 1;
 	}
 
 	return html + '</tr>\n';
+}
+
+// The cells that a short row lacks from `column` on, as one flat string: adding them up takes much more memory.
+function emptyCells(aligns: string, column: number, tags: typeof TH): string {
+	return aligns.slice(column).replaceAll(/./g, (align) => tags[align] + tags.end);
 }
 
 export function tableStart(blocks: Blocks, start: number, end: number): boolean {
@@ -229,11 +232,7 @@ export function exitRow(renderer: HtmlRenderer, n: number): void {
 	const aligns = rowAligns(tree, n) ?? '';
 	const tags = cellTags(tree, n);
 
-	for (let column = renderer.columns.pop()!; column < aligns.length; column++) {
-		renderer.html += tags[aligns[column]] + tags.end;
-	}
-
-	renderer.html += renderer.close(n, '</tr>\n');
+	renderer.html += emptyCells(aligns, renderer.columns.pop()!, tags) + renderer.close(n, '</tr>\n');
 }
 
 export function exitCell(renderer: HtmlRenderer, n: number): void {
