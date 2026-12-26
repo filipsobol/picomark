@@ -316,7 +316,7 @@ class Walk {
 				const n = this.check(node);
 				const html = attributeName(name);
 
-				return this.tree.attributes?.get(n)?.get(html);
+				return this.tree.attributes?.get(n)?.get(html)?.value;
 			},
 		};
 	}

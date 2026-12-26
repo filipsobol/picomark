@@ -8,7 +8,6 @@ import type { Reference } from './link.ts';
 
 export type DefinitionFields = {
 	label: string;
-	key: string;
 	url: string;
 	title: string | null;
 	end: number;
@@ -68,7 +67,7 @@ function definition(text: string, start: number, refs: Map<string, Reference>): 
 		refs.set(key, { destination: url, title });
 	}
 
-	return { label, key, url, title, end };
+	return { label, url, title, end };
 }
 
 export function stripDefinitions(blocks: Blocks, block: Block): void {

@@ -37,6 +37,10 @@ type Point = { line: number; column: number; offset: number };
 /** Where a node is in the source, as in unist: `line` and `column` count from 1, `offset` from 0. */
 export type Position = { start: Point; end: Point };
 
+// An attribute that a plugin set. `value: false` removes it from the rendered element, including one that picomark renders
+// itself. `property` is the hast property name the plugin gave, if any.
+export type Attribute = { readonly value: AttributeValue; readonly property: string | undefined };
+
 /**
  * A linked tree in one typed array: child, sibling and parent indices, source offsets and numeric kinds. No object per
  * node, so building and walking a tree leaves little for the garbage collector.
@@ -51,8 +55,7 @@ export class Tree {
 	values: string[] = [''];
 	extras: (string | null)[] = [null];
 	labels: (string | null)[] = [null];
-	attributes: Map<number, Map<string, AttributeValue>> | undefined;
-	propertyNames: Map<number, Map<string, string>> | undefined;
+	attributes: Map<number, Map<string, Attribute>> | undefined;
 	// Inserted references and definitions: their `label` as given, as `labels` holds their identifier.
 	insertedLabels: Map<number, string | null> | undefined;
 	hNames: Map<number, string> | undefined;
@@ -311,34 +314,6 @@ export function unwrap(tree: Tree, n: number): void {
 
 	data[at + FIRST] = data[at + LAST] = 0;
 	data[at + PASS] = REMOVED;
-}
-
-// `false` removes the attribute from the rendered element, including attributes picomark renders itself.
-// `property` is the hast property name the plugin gave, if any.
-export function addAttribute(tree: Tree, n: number, name: string, value: AttributeValue, property?: string): void {
-	tree.attributes ??= new Map();
-
-	let map = tree.attributes.get(n);
-
-	if (!map) {
-		tree.attributes.set(n, (map = new Map()));
-	}
-
-	map.set(name, value);
-
-	if (property !== undefined) {
-		tree.propertyNames ??= new Map();
-
-		let names = tree.propertyNames.get(n);
-
-		if (!names) {
-			tree.propertyNames.set(n, (names = new Map()));
-		}
-
-		names.set(name, property);
-	} else {
-		tree.propertyNames?.get(n)?.delete(name);
-	}
 }
 
 function point(tree: Tree, offset: number): Point {

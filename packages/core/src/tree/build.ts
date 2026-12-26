@@ -7,7 +7,6 @@ import { Blocks } from '../parse/block.ts';
 import { scanFrontmatter } from '../parse/frontmatter.ts';
 import { Inline } from '../parse/inline.ts';
 import { firstWord, fenceMeta } from '../syntax/code.ts';
-import { footnoteKey } from '../syntax/footnote.ts';
 import { isOrdered } from '../syntax/list-item.ts';
 import { cleanSource } from '../syntax/shared.ts';
 import { buildTable, renderTable } from '../syntax/table.ts';
@@ -38,6 +37,7 @@ import {
 	TOML,
 } from './arena.ts';
 import { InlineBuilder } from './inline-tree.ts';
+import { indexDefinitions } from './mdast.ts';
 import type { SyntaxOptions } from '../lite.ts';
 import type { Block, BlockData } from '../parse/block-data.ts';
 import type { Definition } from '../parse/block-tree.ts';
@@ -97,6 +97,10 @@ export function parse(markdown: string, options: SyntaxOptions | undefined, lazy
 
 	buildBlocks(document, blocks, blockTree.definitions, inline);
 
+	if (blockTree.definitions.length !== 0 || blocks.footnotes.size !== 0) {
+		indexDefinitions(document);
+	}
+
 	if (!lazy) {
 		blocks.data.release();
 	}
@@ -120,7 +124,9 @@ function buildBlocks(document: Document, blocks: Blocks, definitions: Definition
 
 		// Definitions go where their paragraph was. They're in source order, like the blocks here.
 		for (; definitions[next]?.block === block; next++) {
-			addDefinition(document, definitions[next], parent);
+			const { label, url, title, start, end } = definitions[next];
+
+			tree.append(parent, tree.make(DEFINITION, 0, url, title, label, start, end));
 		}
 
 		if (data.kind(block) === DEFINITION) {
@@ -133,8 +139,6 @@ function buildBlocks(document: Document, blocks: Blocks, definitions: Definition
 
 		switch (data.kind(block)) {
 			case FOOTNOTE:
-				addFootnote(document, data.text(block), n);
-			// falls through
 			case QUOTE:
 			case LIST:
 			case ITEM:
@@ -161,25 +165,6 @@ function buildBlocks(document: Document, blocks: Blocks, definitions: Definition
 
 				break;
 		}
-	}
-}
-
-function addDefinition(document: Document, definition: Definition, parent: number): void {
-	const { label, key, url, title, start, end } = definition;
-	const n = document.tree.make(DEFINITION, 0, url, title, label, start, end);
-
-	document.tree.append(parent, n);
-
-	if (!document.definitions.has(key)) {
-		document.definitions.set(key, n);
-	}
-}
-
-function addFootnote(document: Document, label: string, n: number): void {
-	const key = footnoteKey(label);
-
-	if (!document.footnotes.has(key)) {
-		document.footnotes.set(key, n);
 	}
 }
 

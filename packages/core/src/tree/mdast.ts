@@ -224,11 +224,8 @@ export function nodeData(tree: Tree, n: number): MdastNode['data'] {
 	}
 
 	const hProperties: Record<string, unknown> = {};
-	const names = tree.propertyNames?.get(n);
 
-	for (const [name, value] of attributes) {
-		const property = names?.get(name) ?? propertyName(name);
-
+	for (const [name, { value, property = propertyName(name) }] of attributes) {
 		if (Array.isArray(value)) {
 			hProperties[property] = [...value];
 		} else if (property === 'className' && typeof value === 'string') {
@@ -248,7 +245,7 @@ export function nodeData(tree: Tree, n: number): MdastNode['data'] {
 export function dataUnits(tree: Tree, n: number): number {
 	let units = 0;
 
-	for (const [name, value] of tree.attributes?.get(n) ?? []) {
+	for (const [name, { value }] of tree.attributes?.get(n) ?? []) {
 		units += 1 + (Array.isArray(value) || name === 'class' ? String(value).length >> 1 : 0);
 	}
 

@@ -5,8 +5,8 @@ import { renderCodeNode } from '../syntax/code.ts';
 import { FootnoteRefs, renderFootnoteReferenceNode, renderFootnoteSectionNode } from '../syntax/footnote.ts';
 import { normalizeLabel, titleAttribute, unsafeUrl, urlHtml } from '../syntax/link.ts';
 import { listAttributes } from '../syntax/list-item.ts';
-import { htmlText, renderHtmlNode } from '../syntax/raw-html.ts';
-import { escapeHtml, spaces } from '../syntax/shared.ts';
+import { renderHtmlNode } from '../syntax/raw-html.ts';
+import { escapeHtml } from '../syntax/shared.ts';
 import { enterCell, enterRow, enterTable, exitCell, exitRow, exitTable } from '../syntax/table.ts';
 import { TASK_ITEM_CLASS, rendered, taskInput } from '../syntax/task-list.ts';
 import {
@@ -34,7 +34,6 @@ import {
 	IMAGE_REF,
 	FOOTNOTE_REF,
 	BREAK,
-	INLINE_MATH,
 	YAML,
 	TOML,
 	ORDERED,
@@ -47,12 +46,11 @@ import {
 	looseList,
 } from '../tree/arena.ts';
 import { renderPending } from '../tree/build.ts';
-import { indexDefinitions } from '../tree/mdast.ts';
+import { indexDefinitions, textContent } from '../tree/mdast.ts';
 import { CLOSE_TAGS, InlineRenderer, OPEN_TAGS } from './inline.ts';
-import type { AttributeValue } from '../common/attributes.ts';
 import type { NodeSyntax, SyntaxKind } from '../common/syntax.ts';
 import type { LiteOptions } from '../lite.ts';
-import type { Tree } from '../tree/arena.ts';
+import type { Attribute, Tree } from '../tree/arena.ts';
 import type { Document } from '../tree/build.ts';
 
 // Each attribute that a syntax plugin writes (see `NodeSyntax`).
@@ -517,40 +515,24 @@ export class HtmlRenderer {
 		return name === undefined ? content : this.open(n, '<' + name + '>') + content + '</' + name + '>';
 	}
 
-	// Image descriptions render as plain text, as in the direct renderer.
+	// Image descriptions render as plain text, as in the direct renderer. Footnote references in them still count.
 	#alt(image: number): string {
 		const tree = this.tree;
-		let alt = '';
 
 		for (let n = tree.first(image); n; n = tree.following(n, image, true)) {
-			switch (tree.kind(n)) {
-				case INLINE_CODE:
-					alt += spaces(tree.value(n));
-					break;
-				case HTML:
-					alt += this.dangerous ? tree.value(n) : htmlText(tree.value(n));
-					break;
-				case TEXT:
-				case INLINE_MATH:
-					alt += tree.value(n);
-					break;
-				case BREAK:
-					alt += ' ';
-					break;
-				case FOOTNOTE_REF:
-					renderFootnoteReferenceNode(this, n);
-					break;
+			if (tree.kind(n) === FOOTNOTE_REF) {
+				renderFootnoteReferenceNode(this, n);
 			}
 		}
 
-		return alt;
+		return textContent(tree, image, this.dangerous, ' ');
 	}
 }
 
-function pluginAttributes(extra: Map<string, AttributeValue>): string {
+function pluginAttributes(extra: Map<string, Attribute>): string {
 	let result = '';
 
-	for (const [name, value] of extra) {
+	for (const [name, { value }] of extra) {
 		result += attributeHtml(name, value);
 	}
 

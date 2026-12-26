@@ -28,7 +28,7 @@ function nodeWeight(document: Document, n: number): number {
 	let sum = fieldsWeight(document, n);
 
 	if (attributes !== undefined) {
-		for (const [name, value] of attributes) {
+		for (const [name, { value }] of attributes) {
 			sum += attributeWeight(name, value);
 		}
 	}

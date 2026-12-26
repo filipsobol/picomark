@@ -40,7 +40,6 @@ import {
 	hasChildren,
 	holdsBlocks,
 	syntaxKind,
-	addAttribute,
 } from './arena.ts';
 import { ALIGN, VIEW_ID, article, itemLoose } from './mdast.ts';
 import { attributeWeight } from './weight.ts';
@@ -343,11 +342,16 @@ export function checkedFlag(checked: unknown): number {
 export function setAttribute(tree: Tree, n: number, name: string, value: unknown): number {
 	const html = attributeName(name);
 	const property = /^[a-z]+[A-Z]/.test(name) && propertyName(html) !== name ? name : undefined;
-	const before = tree.attributes?.get(n)?.get(html);
 	// Frozen, as `getAttribute` returns it.
 	const after = Object.freeze(attributeValue(name, value));
+	const attributes = tree.attributes?.get(n);
+	const before = attributes?.get(html)?.value;
 
-	addAttribute(tree, n, html, after, property);
+	if (attributes) {
+		attributes.set(html, { value: after, property });
+	} else {
+		(tree.attributes ??= new Map()).set(n, new Map([[html, { value: after, property }]]));
+	}
 
 	return attributeWeight(html, after) - (before === undefined ? 0 : attributeWeight(html, before));
 }
@@ -406,29 +410,23 @@ function clone(document: Document, n: number): number {
 		tree.end(n),
 	);
 
-	if (tree.starts.has(n)) {
-		tree.starts.set(c, tree.starts.get(n)!);
-	}
-
-	const hName = tree.hNames?.get(n);
-
-	if (hName !== undefined) {
-		tree.hNames!.set(c, hName);
-	}
-
 	const attributes = tree.attributes?.get(n);
 
 	if (attributes) {
-		const names = tree.propertyNames?.get(n);
-
-		for (const [name, value] of attributes) {
-			addAttribute(tree, c, name, value, names?.get(name));
-		}
+		tree.attributes!.set(c, new Map(attributes));
 	}
 
-	if (tree.insertedLabels?.has(n)) {
-		tree.insertedLabels.set(c, tree.insertedLabels.get(n) ?? null);
-	}
+	copyEntry(tree.starts, n, c);
+	copyEntry(tree.hNames, n, c);
+	copyEntry(tree.insertedLabels, n, c);
 
 	return c;
+}
+
+function copyEntry<T>(map: Map<number, T> | undefined, from: number, to: number): void {
+	const value = map?.get(from);
+
+	if (value !== undefined) {
+		map!.set(to, value);
+	}
 }
