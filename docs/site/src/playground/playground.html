@@ -25,11 +25,16 @@
 					<label>
 						<code>frontmatter</code> <input type="checkbox" name="frontmatter" data-option checked />
 					</label>
-					<label> <code>breaks</code> <input type="checkbox" name="breaks" data-option /> </label>
-					<label>
+					<label data-since="0.4.0">
+						<code>breaks</code> <input type="checkbox" name="breaks" data-option />
+					</label>
+					<label data-since="0.5.0">
 						<code>allowDangerousHtml</code>
 						<input type="checkbox" name="allowDangerousHtml" data-option />
 					</label>
+					<p class="mb-2 hidden text-xs text-muted [label:has(:disabled)+&]:block">
+						Versions before 0.5.0 always keep raw HTML.
+					</p>
 					<label> <code>tagFilter</code> <input type="checkbox" name="tagFilter" data-option /> </label>
 					<label> <code>position</code> <input type="checkbox" name="position" data-option checked /> </label>
 				</fieldset>
@@ -125,10 +130,18 @@
 						</label>
 					</div>
 					<label> <code>alerts</code> <input type="checkbox" name="alerts" data-plugin /> </label>
-					<label> <code>math</code> <input type="checkbox" name="math" data-plugin /> </label>
-					<label> <code>mathml</code> <input type="checkbox" name="mathml" data-plugin /> </label>
-					<label> <code>directives</code> <input type="checkbox" name="directives" data-plugin /> </label>
-					<label> <code>cjk</code> <input type="checkbox" name="cjk" data-plugin /> </label>
+					<label data-since="0.3.0">
+						<code>math</code> <input type="checkbox" name="math" data-plugin />
+					</label>
+					<label data-since="0.5.0">
+						<code>mathml</code> <input type="checkbox" name="mathml" data-plugin />
+					</label>
+					<label data-since="0.3.0">
+						<code>directives</code> <input type="checkbox" name="directives" data-plugin />
+					</label>
+					<label data-since="0.5.1">
+						<code>cjk</code> <input type="checkbox" name="cjk" data-plugin />
+					</label>
 				</fieldset>
 				<fieldset>
 					<legend>Markdown output</legend>

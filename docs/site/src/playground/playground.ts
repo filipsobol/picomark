@@ -172,8 +172,17 @@ function run(): void {
 	worker.postMessage(request);
 }
 
-// Only some outputs exist for HTML input.
-function updateOutputs(): void {
+function updateControls(): void {
+	const version = (form.elements.namedItem('version') as HTMLSelectElement).value;
+
+	// `unreleased` sorts after every version.
+	form.querySelectorAll<HTMLLabelElement>('label[data-since]').forEach((label) => {
+		const isAvailable = version.localeCompare(label.dataset.since!, 'en', { numeric: true }) >= 0;
+
+		(label.control as HTMLInputElement).disabled = !isAvailable;
+	});
+
+	// Only some outputs exist for HTML input.
 	const fromHtml = (form.elements.namedItem('from') as HTMLSelectElement).value === 'html';
 	const outputs = [...form.querySelectorAll<HTMLInputElement>('[name=output]')];
 
@@ -196,7 +205,7 @@ function open(): void {
 
 	stop();
 	readParams(form, params);
-	updateOutputs();
+	updateControls();
 
 	if (location.hash.length > 1) {
 		// Anyone can make a link, so its content waits for a click.
@@ -214,7 +223,7 @@ function open(): void {
 form.addEventListener('submit', (event) => event.preventDefault());
 
 form.addEventListener('input', (event) => {
-	updateOutputs();
+	updateControls();
 
 	if (!shared.hidden) {
 		return;

@@ -87,9 +87,11 @@ function readPluginOptions(form: HTMLFormElement, plugin: string): Record<string
 	return Object.fromEntries(options);
 }
 
+/** What to run. Leaves out disabled controls, which keep their value for when the user picks a version that has them. */
 export function readControls(form: HTMLFormElement): Request {
+	const controls = controlsOf(form).filter((control) => !control.disabled);
 	const data = Object.fromEntries(new FormData(form)) as Pick<Request, 'version' | 'from' | 'output' | 'input'>;
-	const options = controlsOf(form)
+	const options = controls
 		.filter((control) => 'option' in control.dataset)
 		.map((control) => [control.name, isCheckbox(control) ? control.checked : control.value])
 		.filter(([, value]) => value !== '');
@@ -102,7 +104,7 @@ export function readControls(form: HTMLFormElement): Request {
 		input: (form.elements.namedItem('input') as HTMLTextAreaElement).value,
 		options: Object.fromEntries(options),
 		plugins: Object.fromEntries(
-			controlsOf(form)
+			controls
 				.filter((control) => 'plugin' in control.dataset && (control as HTMLInputElement).checked)
 				.map((control) => [control.name, readPluginOptions(form, control.name)]),
 		),
