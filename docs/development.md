@@ -32,7 +32,7 @@ When priorities conflict, the higher one usually wins. A small gain in one isn't
 - **Security review:** changes to escaping, URLs, the Markdown writer, output limits, HTML parsing or plugin reads need a separate security review. It tries hostile input, checks how GitHub and remark read picomark's Markdown, and runs inputs of size n, 4n and 16n to check for linear time.
 - **HTML → Markdown stability:** if an editor opens the Markdown as HTML and saves it again, the Markdown must not change. `packages/tests/fixtures/round-trip.ts` checks this, and its list of unstable inputs must only shrink.
 - **Architecture docs:** if a change breaks something that an [architecture page](architecture.md) says, update the page.
-- **Changelog:** add every change that users can notice, such as new features, changed output or behaviour, fixes and breaking changes. Write a short line for users in the `## Unreleased` section at the top of [changelog.md](changelog.md). Refactors, tests and internal changes don't go there.
+- **Changelog:** add every change that users can notice, such as new features, changed output or behaviour, fixes and breaking changes. Write a short line for users in the `## Unreleased` section at the top of [changelog.md](changelog.md). If there's no such section, as after a release, add it above the latest version. Refactors, tests and internal changes don't go there.
 
 ## Repository and package layout
 
