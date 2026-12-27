@@ -184,7 +184,8 @@ describe.concurrent.each([
 		const page = await open({ input: HOSTILE });
 
 		// Nothing happens before the click, even when the options or the theme change.
-		await page.locator('[name=version]').selectOption({ index: 1 });
+		// 0.4.1 is the last release that keeps raw HTML by default.
+		await page.locator('[name=version]').selectOption('0.4.1');
 		await page.locator('#theme').click();
 		await page.waitForTimeout(300);
 		expect(await page.locator('iframe').count()).toBe(0);

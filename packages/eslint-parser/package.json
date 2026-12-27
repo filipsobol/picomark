@@ -1,6 +1,6 @@
 {
 	"name": "@picomark/eslint-parser",
-	"version": "0.5.0",
+	"version": "0.5.1",
 	"description": "Lint Markdown faster: use picomark as the parser of @eslint/markdown.",
 	"keywords": [
 		"eslint",
