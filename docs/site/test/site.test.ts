@@ -99,7 +99,7 @@ test('links to docs and packages on GitHub lead to pages of the site instead', (
 		.filter((file) => file.endsWith('.html'))
 		.flatMap((page) => attributes(join('docs', page), ['href']))
 		.filter((link) =>
-			/^https:\/\/github\.com\/filipsobol\/picomark\/(blob|tree)\/main\/(docs|packages\/(plugin-|vite))/.test(
+			/^https:\/\/github\.com\/filipsobol\/picomark\/(blob|tree)\/main\/(docs|packages\/(?!(core|node|browser|tests)([/#]|$)))/.test(
 				link,
 			),
 		);

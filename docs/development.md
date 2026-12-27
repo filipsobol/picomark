@@ -46,6 +46,7 @@ For how the code works and where to make a change, see [Architecture](architectu
 | `@picomark/plugin-math`, `@picomark/plugin-directives`, `@picomark/plugin-cjk` | Extra Markdown syntax that users turn on with the `syntax` option. | `@picomark/core` |
 | Other `@picomark/plugin-*` | Ready-made document plugins, one per package. | `@picomark/core`. `plugin-toc` also needs `@picomark/plugin-heading-ids`. |
 | `@picomark/vite` | Vite plugin that imports Markdown files. Also builds [picomark.dev](https://picomark.dev). | `@picomark/node` |
+| `@picomark/eslint-parser` | Parser for `@eslint/markdown`. | `@picomark/node`, `@picomark/plugin-math` |
 | `@picomark/tests` | Private test suite. | — |
 | `bench/` | Private benchmarks. | — |
 | `docs/site/` | Private package that builds [picomark.dev](https://picomark.dev) from `docs/*.md`. | — |
@@ -106,7 +107,7 @@ pnpm --filter picomark-docs dev
 pnpm --filter picomark-docs build
 ```
 
-- **Pages:** every `docs/*.md` file and the READMEs of every plugin and of `@picomark/vite` are pages and must be listed in `docs/site/src/navigation.ts`. Link to other docs with relative paths, so the links also work on GitHub, and to those READMEs with GitHub URLs. The build turns both into site links and fails if a file doesn't exist.
+- **Pages:** every `docs/*.md` file and the READMEs of all packages except `@picomark/core`, `@picomark/node` and `@picomark/browser` are pages and must be listed in `docs/site/src/navigation.ts`. Link to other docs with relative paths, so the links also work on GitHub, and to those READMEs with GitHub URLs. The build turns both into site links and fails if a file doesn't exist.
 - **Playground:** its input is untrusted, as anyone can share a link to it. picomark runs in a worker with a time limit. The output is shown as text, or in an `<iframe sandbox>` that must never get `allow-scripts` or `allow-same-origin`. The content security policy in `docs/site/src/headers.ts` is the second layer. Changes to any of this need a security review.
 - **Dev server:** restart it after you add a page, or change `docs/site/vite.config.ts` or `docs/site/plugins/`. It reloads other changes by itself.
 

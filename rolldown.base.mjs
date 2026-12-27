@@ -3,13 +3,17 @@ import { basename, join } from 'node:path';
 import { defineConfig } from 'rolldown';
 import { isolatedDeclarationPlugin } from 'rolldown/experimental';
 
-// The build of the package in `dir`: its `exports` are the entries, and its `dependencies` stay external.
+// The build of the package in `dir`: its `exports` are the entries, and its `dependencies` and `peerDependencies` stay
+// external.
 export function packageConfig(dir) {
 	const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
 	const input = Object.fromEntries(
 		Object.values(pkg.exports).map((entry) => [basename(entry.import, '.js'), entry['@picomark/source']]),
 	);
-	const dependencies = Object.keys(pkg.dependencies ?? {});
+	const dependencies = Object.keys({
+		...pkg.dependencies,
+		...pkg.peerDependencies,
+	});
 
 	return defineConfig({
 		cwd: dir,

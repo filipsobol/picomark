@@ -10,6 +10,16 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 
 The new [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/main/packages/plugin-cjk#readme) makes bold, italic and strikethrough work next to punctuation in Chinese, Japanese and Korean text, as in `**この文は重要です。**次`.
 
+### New `@picomark/eslint-parser` package
+
+The new [`@picomark/eslint-parser`](https://github.com/filipsobol/picomark/tree/main/packages/eslint-parser#readme) makes ESLint lint Markdown files faster, by using picomark as the parser of [`@eslint/markdown`](https://github.com/eslint/markdown):
+
+```ts
+plugins: { markdown: withPicomark(markdown) }
+```
+
+Lint results are the same except in rare cases, such as a reference link with a blank label (`[foo][ ]`). See the [known differences](https://github.com/filipsobol/picomark/tree/main/packages/eslint-parser#known-differences).
+
 ### Performance
 
 - `markdownToHtml` without document plugins is about 9–15% faster on servers and in static site builds with many files.

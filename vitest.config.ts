@@ -17,7 +17,10 @@ const config: ViteUserConfig = {
 				extends: true,
 				test: {
 					name: 'node',
-					include: ['packages/tests/node/**/*.test.ts', 'packages/{plugin-*,vite}/test/node/**/*.test.ts'],
+					include: [
+						'packages/tests/node/**/*.test.ts',
+						'packages/{plugin-*,vite,eslint-parser}/test/node/**/*.test.ts',
+					],
 					exclude: [...configDefaults.exclude, PATHOLOGICAL],
 				},
 			},

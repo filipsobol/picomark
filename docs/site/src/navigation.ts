@@ -28,6 +28,11 @@ export const NAVIGATION: { title: string; plugins?: true; pages: (Page | Link)[]
 				description: 'Import Markdown files as HTML and frontmatter, and export what plugins find in them.',
 			},
 			{
+				slug: 'eslint-parser',
+				title: 'Using with ESLint',
+				description: 'Lint Markdown files faster by using picomark in @eslint/markdown.',
+			},
+			{
 				slug: 'migrating',
 				title: 'Migrating from unified',
 				description: 'Move from remark and rehype to picomark in two steps.',

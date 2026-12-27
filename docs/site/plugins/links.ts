@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs';
+import { NAVIGATION } from '../src/navigation.ts';
 import type { Plugin } from '@picomark/node';
 
 const ROOT = new URL('../../../', import.meta.url);
 const REPOSITORY = 'https://github.com/filipsobol/picomark/';
-const PACKAGE = /^packages\/(plugin-[^/]+|vite)(\/README\.md)?$/;
+const PACKAGE = /^packages\/([^/]+)(\/README\.md)?$/;
+const PAGES = new Set(NAVIGATION.flatMap(({ pages }) => pages.map(({ slug }) => slug)));
 
 // The docs link to each other as files, so that the links also work on GitHub. Links from and to the READMEs of packages
 // are GitHub URLs, so that they also work on npm. `extension` is that of the pages to link to, as each page is also
@@ -16,9 +18,9 @@ export function siteLinks(extension: '' | '.md'): Plugin {
 
 		const target = new URL(url, `${REPOSITORY}blob/main/docs/`);
 		const path = target.pathname.replace(/^\/filipsobol\/picomark\/(blob|tree)\/main\//, '');
-		const packageName = PACKAGE.exec(path)?.[1];
+		const folder = PACKAGE.exec(path)?.[1];
 
-		if (!packageName && !path.startsWith('docs/')) {
+		if (!folder && !path.startsWith('docs/')) {
 			return target.href;
 		}
 
@@ -26,11 +28,15 @@ export function siteLinks(extension: '' | '.md'): Plugin {
 			throw new Error(`Broken link in the docs: ${url}`);
 		}
 
+		if (folder && !PAGES.has(folder)) {
+			return target.href;
+		}
+
 		if (path.startsWith('docs/public/')) {
 			return path.slice('docs/public'.length);
 		}
 
-		const page = packageName ?? path.slice('docs/'.length).replace(/\.md$/, '');
+		const page = folder ?? path.slice('docs/'.length).replace(/\.md$/, '');
 		// On GitHub, `#readme` leads to the README below the list of files.
 		const hash = target.hash === '#readme' ? '' : target.hash;
 

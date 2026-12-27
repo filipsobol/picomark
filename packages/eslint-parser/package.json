@@ -1,0 +1,57 @@
+{
+	"name": "@picomark/eslint-parser",
+	"version": "0.5.0",
+	"description": "Lint Markdown faster: use picomark as the parser of @eslint/markdown.",
+	"keywords": [
+		"eslint",
+		"eslint-markdown",
+		"lint",
+		"markdown",
+		"mdast",
+		"parser",
+		"picomark"
+	],
+	"homepage": "https://picomark.dev",
+	"bugs": {
+		"url": "https://github.com/filipsobol/picomark/issues"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/filipsobol/picomark.git",
+		"directory": "packages/eslint-parser"
+	},
+	"files": [
+		"dist/"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"@picomark/source": "./src/index.ts",
+			"types": "./dist/src/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "rolldown -c ../../rolldown.base.mjs",
+		"prepack": "pnpm run build"
+	},
+	"dependencies": {
+		"@picomark/node": "workspace:*",
+		"@picomark/plugin-math": "workspace:*"
+	},
+	"devDependencies": {
+		"@eslint/markdown": "9.1.0",
+		"eslint": "10.16.0"
+	},
+	"peerDependencies": {
+		"@eslint/markdown": "^9.0.0"
+	},
+	"engines": {
+		"node": ">=22.12"
+	}
+}

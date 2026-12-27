@@ -18,14 +18,20 @@ import type { Link, Page } from './navigation.ts';
 const DESCRIPTION =
 	"Turn Markdown into HTML that's safe by default, customize it with plugins, or convert HTML back to Markdown.";
 
-const rendered = import.meta.glob<MarkdownPage>(['../../*.md', '../../../packages/{plugin-*,vite}/README.md'], {
-	eager: true,
-});
-const sources = import.meta.glob<string>(['../../*.md', '../../../packages/{plugin-*,vite}/README.md'], {
-	eager: true,
-	query: '?raw',
-	import: 'default',
-});
+const rendered = import.meta.glob<MarkdownPage>(
+	['../../*.md', '../../../packages/*/README.md', '!../../../packages/{core,node,browser}/README.md'],
+	{
+		eager: true,
+	},
+);
+const sources = import.meta.glob<string>(
+	['../../*.md', '../../../packages/*/README.md', '!../../../packages/{core,node,browser}/README.md'],
+	{
+		eager: true,
+		query: '?raw',
+		import: 'default',
+	},
+);
 
 const isPage = (page: Page | Link): page is Page => !('link' in page);
 const docs = NAVIGATION.flatMap(({ pages }) => pages.filter(isPage));
