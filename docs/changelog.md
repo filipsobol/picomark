@@ -4,7 +4,7 @@ picomark is new, and its API may still change before 1.0.
 
 All packages share one version. Changes go under "Unreleased" until the next release, and the release workflow copies each version's section into its GitHub release.
 
-## Unreleased
+## 0.5.1
 
 ### New `@picomark/plugin-cjk` package
 
