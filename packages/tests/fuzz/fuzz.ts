@@ -1408,7 +1408,7 @@ ESCAPE.push(
 	'[t](&#32;javascript:x)',
 	'![t](data:image/svg+xml,x)',
 );
-ESCAPE.push('[t](a&#10;b)', '[t]("&#x22;" "")', '![\n](u)', '- [x] t\n', '| a |\n| :-: |\n| "<> |\n');
+ESCAPE.push('[t](a&#10;b)', '[t]("&#x22;" "")', '![\n](u)', '![a[^&]](u)', '- [x] t\n', '| a |\n| :-: |\n| "<> |\n');
 
 const HOSTILE = ['\ud800', '\udc00', '\uFFFF', '\uFFFE', '%zz', 'İ', 'ı', 'ß', '__proto__', 'constructor'];
 

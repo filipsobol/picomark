@@ -14,13 +14,14 @@ The new [`@picomark/plugin-cjk`](https://github.com/filipsobol/picomark/tree/mai
 
 - `markdownToHtml` without document plugins is about 9–15% faster on servers and in static site builds with many files.
 - `@picomark/plugin-toc` is faster for documents without a `<!-- toc -->` comment, unless you use its `heading` or `onEntries` option.
-- Browser bundles are smaller: about 2–3% for `markdownToHtml` and 4% for `htmlToMarkdown` (minified and gzipped).
+- Browser bundles are smaller: about 2–3% for `markdownToHtml` and 5% for `htmlToMarkdown` (minified and gzipped).
 
 ### Fixes
 
 - **Memory use:** `markdownToHtml` now needs much less memory for some documents written to overload it, such as those with a huge, mostly empty table or thousands of links to the same very long URL. The size of the output was already limited, but creating it could take about 1 GB of memory for 1 MB of Markdown, which could crash a process with little memory.
 - **Tables in lists:** `markdownToMarkdown` and `htmlToMarkdown` no longer add blank lines around a table in a list item, unless Markdown needs them. When rendered, these blank lines added space between the items of the list. With `setext: true`, a heading right after such a table now starts with `#`.
 - **Line breaks in image descriptions:** `markdownToMarkdown` and `markdownToHast` now replace a hard line break in the description of an image with a space. Before, they joined the words around it, so `one` and `two` on separate lines became `onetwo`. `markdownToHtml` was already correct.
+- **Footnotes in image descriptions:** `markdownToHtml` now ignores footnote references in image descriptions, as in `![photo[^1]](photo.jpg)`. Before, they added a link from the footnote back to the text, and that link didn't work. `markdownToHast` was already correct.
 - **Code blocks with one empty line:** `markdownToMarkdown` and `markdownToHast` now keep the line if it's the only one in the code block. Before, the code block was empty.
 - **Obsolete HTML elements:** `htmlToMarkdown` and `htmlToMdast` now keep the text of obsolete elements that browsers still show, such as `<menuitem>`. Before, they removed it.
 - **Plugins that change tables:** `markdownToHtml` no longer loses the text of table rows that a plugin wraps in another element, such as `<tfoot>`. It also no longer throws an error for rows in a link, or loses cells if a plugin adds a table to a table cell.

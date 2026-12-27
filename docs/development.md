@@ -141,6 +141,7 @@ Every hot-path optimization must be backed by measurements. Less code is worth s
 - If much of a file is copied or translated from another project, start the file with a `Derived from X` comment, and credit the project in the `LICENSE` of the package. Code that only behaves the same, or shares a few lines, needs neither.
 - Character codes live in `packages/core/src/common/chars.ts`, and use their Unicode names. Give other numbers with a special meaning a name in the file that uses them.
 - Use a class only for code that keeps state, such as the parsers and writers. Use plain functions for everything else, and no inheritance.
+- Use `#name` for class members that only their own class uses, not TypeScript's `private`.
 - Errors start with `picomark:`, state what is wrong, and format values with `describe()`. Internal errors name the function and node type.
 
 ### Comments

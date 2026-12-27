@@ -215,11 +215,11 @@ class HastBuilder {
 	}
 
 	// An element that the tree has no node for, which spends as one.
-	#extra(tagName: string, properties: Record<string, unknown>, children: HastNode[]): HastNode {
+	#extra(tagName: string, children: HastNode[], properties: Record<string, unknown> = {}): HastNode {
 		this.#budget.spend(ELEMENT_COST);
 		this.#spendProperties(properties);
 
-		return element(tagName, properties, children);
+		return element(tagName, children, properties);
 	}
 
 	#spendProperties(properties: Record<string, unknown>): void {
@@ -228,12 +228,12 @@ class HastBuilder {
 		}
 	}
 
-	#element(n: number, tagName: string, properties: Record<string, unknown>, children: HastNode[]): HastNode {
+	#element(n: number, tagName: string, children: HastNode[], properties: Record<string, unknown> = {}): HastNode {
 		this.#spendProperties(properties);
 
 		const position = this.#positions ? positionOf(this.#tree, n) : undefined;
 
-		return applyData(mdastData(this.#tree, n), element(tagName, properties, children, position));
+		return applyData(mdastData(this.#tree, n), element(tagName, children, properties, position));
 	}
 
 	#handle({ n, results }: Frame, outer: Frame | undefined): Result {
@@ -244,23 +244,23 @@ class HastBuilder {
 			case ROOT:
 				return this.#patch(n, { type: 'root', children: this.#wrap(results, false) });
 			case QUOTE:
-				return this.#element(n, 'blockquote', {}, this.#wrap(results, true));
+				return this.#element(n, 'blockquote', this.#wrap(results, true));
 			case BREAK:
-				return [this.#element(n, 'br', {}, []), this.#text('\n')];
+				return [this.#element(n, 'br', []), this.#text('\n')];
 			case CODE:
 				return this.#code(n);
 			case DELETE:
-				return this.#element(n, 'del', {}, results);
+				return this.#element(n, 'del', results);
 			case EMPHASIS:
-				return this.#element(n, 'em', {}, results);
+				return this.#element(n, 'em', results);
 			case STRONG:
-				return this.#element(n, 'strong', {}, results);
+				return this.#element(n, 'strong', results);
 			case PARAGRAPH:
-				return this.#element(n, 'p', {}, results);
+				return this.#element(n, 'p', results);
 			case HEADING:
-				return this.#element(n, 'h' + tree.flags(n), {}, results);
+				return this.#element(n, 'h' + tree.flags(n), results);
 			case RULE:
-				return this.#element(n, 'hr', {}, []);
+				return this.#element(n, 'hr', []);
 			case FOOTNOTE_REF:
 				return this.#footnoteReference(n);
 			case HTML:
@@ -273,7 +273,7 @@ class HastBuilder {
 			case INLINE_CODE: {
 				const text = this.#text(own(spaces(tree.value(n))));
 
-				return this.#element(n, 'code', {}, [this.#patch(n, text)]);
+				return this.#element(n, 'code', [this.#patch(n, text)]);
 			}
 			case LIST:
 				return this.#list(n, results);
@@ -285,7 +285,7 @@ class HastBuilder {
 				return this.#tableRow(n);
 			case CELL:
 				// Only for cells outside rows, which build their cells.
-				return this.#element(n, 'td', {}, results);
+				return this.#element(n, 'td', results);
 			case TEXT:
 				return this.#finish(n, { type: 'text', value: trimLines(own(tree.value(n))) });
 			case DEFINITION:
@@ -301,10 +301,10 @@ class HastBuilder {
 				this.#budget.spend(2 * ELEMENT_COST + tree.value(n).length);
 
 				// `applyData` adds the name and properties.
-				return this.#element(n, 'div', {}, content);
+				return this.#element(n, 'div', content);
 			}
 			case DIRECTIVE:
-				return this.#element(n, 'div', {}, this.#wrap(results, true));
+				return this.#element(n, 'div', this.#wrap(results, true));
 			default:
 				throw new Error(
 					`picomark: internal error, markdownToHast can't handle a ${describe(TYPES[kind satisfies never])} node here.`,
@@ -324,21 +324,21 @@ class HastBuilder {
 		const text = htmlText(value);
 		const nodes = (block ? text.trim() : text)
 			.split(BR)
-			.map((part, i) => (i % 2 ? this.#extra('br', {}, []) : this.#text(own(part))))
+			.map((part, i) => (i % 2 ? this.#extra('br', []) : this.#text(own(part))))
 			.filter((node) => node.value !== '');
 
 		const name = mdastData(tree, n)?.hName;
 		let result = nodes;
 
 		if (block && nodes.length > 0) {
-			result = [this.#extra('p', {}, nodes)];
+			result = [this.#extra('p', nodes)];
 			this.#blocks.add(result[0]);
 		}
 
 		result.forEach((node) => this.#patch(n, node));
 
 		// Like in the HTML, `hName` wraps the paragraph of a block instead of renaming it.
-		return typeof name === 'string' ? this.#element(n, name, {}, result) : result;
+		return typeof name === 'string' ? this.#element(n, name, result) : result;
 	}
 
 	// Whether `node` is from a paragraph, and not from a block of raw HTML.
@@ -362,13 +362,13 @@ class HastBuilder {
 			properties.className = ['language-' + own(lang).split(/\s+/)[0]];
 		}
 
-		const code = this.#extra('code', properties, [this.#text(value)]);
+		const code = this.#extra('code', [this.#text(value)], properties);
 
 		if (meta) {
 			code.data = { meta: own(meta) };
 		}
 
-		return this.#patch(n, element('pre', {}, [this.#finish(n, code)]));
+		return this.#patch(n, element('pre', [this.#finish(n, code)]));
 	}
 
 	// Without a definition or with an unsafe URL, renders as its text.
@@ -384,7 +384,7 @@ class HastBuilder {
 
 		const properties = this.#resourceProperties(n, target, image, alt);
 
-		return this.#element(n, image ? 'img' : 'a', properties, image ? [] : results);
+		return this.#element(n, image ? 'img' : 'a', image ? [] : results, properties);
 	}
 
 	#resourceProperties(n: number, target: number, image: boolean, alt: string | undefined): Record<string, unknown> {
@@ -428,7 +428,7 @@ class HastBuilder {
 			properties.className = [TASK_LIST_CLASS];
 		}
 
-		return this.#element(n, ordered ? 'ol' : 'ul', properties, this.#wrap(results, true));
+		return this.#element(n, ordered ? 'ol' : 'ul', this.#wrap(results, true), properties);
 	}
 
 	// A footnote reference, or nothing if a plugin removed the footnote.
@@ -446,9 +446,9 @@ class HastBuilder {
 			dataFootnoteRef: true,
 			ariaDescribedBy: ['footnote-label'],
 		};
-		const link = this.#patch(n, this.#extra('a', properties, [this.#text(String(counter))]));
+		const link = this.#patch(n, this.#extra('a', [this.#text(String(counter))], properties));
 
-		return this.#element(n, 'sup', {}, [link]);
+		return this.#element(n, 'sup', [link]);
 	}
 
 	#listItem(n: number, results: HastNode[], loose: boolean): HastNode {
@@ -458,7 +458,7 @@ class HastBuilder {
 
 		if (state) {
 			if (!this.#paragraph(results[0])) {
-				results.unshift(this.#extra('p', {}, []));
+				results.unshift(this.#extra('p', []));
 			}
 
 			const content = results[0].children!;
@@ -467,35 +467,28 @@ class HastBuilder {
 				content.unshift(this.#text(' '));
 			}
 
-			const input = this.#extra('input', { type: 'checkbox', checked: state === CHECKED, disabled: true }, []);
-
-			content.unshift(input);
+			content.unshift(this.#extra('input', [], { type: 'checkbox', checked: state === CHECKED, disabled: true }));
 			properties.className = [TASK_CLASS];
 		}
 
-		for (let i = 0; i < results.length; i++) {
-			const child = results[i];
+		// Whether the last child is a paragraph without its `p` element.
+		let tight = true;
 
-			if (loose || i !== 0 || !this.#paragraph(child)) {
+		for (const [i, child] of results.entries()) {
+			tight = !loose && this.#paragraph(child);
+
+			if (!tight || i !== 0) {
 				children.push(this.#text('\n'));
 			}
 
-			if (this.#paragraph(child) && !loose) {
-				for (const item of child.children!) {
-					children.push(item);
-				}
-			} else {
-				children.push(child);
-			}
+			add(children, tight ? child.children! : child);
 		}
 
-		const tail = results[results.length - 1];
-
-		if (tail && (loose || !this.#paragraph(tail))) {
+		if (!tight) {
 			children.push(this.#text('\n'));
 		}
 
-		return this.#element(n, 'li', properties, children);
+		return this.#element(n, 'li', children, properties);
 	}
 
 	#table(n: number, rows: HastNode[]): HastNode {
@@ -505,11 +498,11 @@ class HastBuilder {
 		const content: HastNode[] = [];
 
 		if (first) {
-			content.push(this.#patch(head, this.#extra('thead', {}, this.#wrap([first], true))));
+			content.push(this.#patch(head, this.#extra('thead', this.#wrap([first], true))));
 		}
 
 		if (rows.length > 0) {
-			const body = this.#extra('tbody', {}, this.#wrap(rows, true));
+			const body = this.#extra('tbody', this.#wrap(rows, true));
 			const start = this.#positions && positionOf(tree, tree.next(head));
 			const end = this.#positions && positionOf(tree, tree.last(n));
 
@@ -520,7 +513,7 @@ class HastBuilder {
 			content.push(body);
 		}
 
-		return this.#element(n, 'table', {}, this.#wrap(content, true));
+		return this.#element(n, 'table', this.#wrap(content, true));
 	}
 
 	#tableRow(n: number): HastNode {
@@ -539,41 +532,42 @@ class HastBuilder {
 			}
 
 			if (cell) {
-				out.push(this.#element(cell, tagName, properties, this.#all(cell)));
+				out.push(this.#element(cell, tagName, this.#all(cell), properties));
 				cell = tree.next(cell);
 			} else {
 				// Short rows are padded to the delimiter row.
-				out.push(this.#extra(tagName, properties, []));
+				out.push(this.#extra(tagName, [], properties));
 			}
 		}
 
-		return this.#element(n, 'tr', {}, this.#wrap(out, true));
+		return this.#element(n, 'tr', this.#wrap(out, true));
 	}
 
 	#footer(): HastNode | undefined {
-		const found: { definition: number; content: HastNode[]; i: number }[] = [];
+		const contents: HastNode[][] = [];
 
 		// Definitions may reference further footnotes, which extends the order while this loop runs.
-		for (const [i, key] of this.#notes.order.entries()) {
-			const definition = this.#document.footnotes.get(key)!;
-
-			found.push({ definition, content: this.#all(definition), i });
+		for (const key of this.#notes.order) {
+			contents.push(this.#all(this.#document.footnotes.get(key)!));
 		}
 
-		if (found.length === 0) {
+		if (contents.length === 0) {
 			return undefined;
 		}
 
 		// Only now are all references known, which the items link back to.
-		const items = found.map(({ definition, content, i }) => this.#footnote(definition, content, i));
-		const heading = this.#extra('h2', { className: ['sr-only'], id: 'footnote-label' }, [this.#text('Footnotes')]);
-		const list = this.#extra('ol', {}, this.#wrap(items, true));
-		const properties = { dataFootnotes: true, className: ['footnotes'] };
+		const items = contents.map((content, i) => this.#footnote(content, i));
+		const heading = this.#extra('h2', [this.#text('Footnotes')], { className: ['sr-only'], id: 'footnote-label' });
+		const list = this.#extra('ol', this.#wrap(items, true));
 
-		return this.#extra('section', properties, [heading, this.#text('\n'), list, this.#text('\n')]);
+		return this.#extra('section', [heading, this.#text('\n'), list, this.#text('\n')], {
+			dataFootnotes: true,
+			className: ['footnotes'],
+		});
 	}
 
-	#footnote(definition: number, content: HastNode[], i: number): HastNode {
+	#footnote(content: HastNode[], i: number): HastNode {
+		const { order, ids, references } = this.#notes;
 		const tail = content[content.length - 1];
 		let target = content;
 
@@ -590,49 +584,34 @@ class HastBuilder {
 			}
 		}
 
-		for (const item of this.#backReferences(i)) {
-			target.push(item);
-		}
-
-		const id = noteAnchor(this.#notes.ids[i]);
-
-		return this.#patch(definition, this.#extra('li', { id }, this.#wrap(content, true)));
-	}
-
-	#backReferences(i: number): HastNode[] {
-		const safeId = this.#notes.ids[i];
-		const numbers = this.#notes.references[i];
-		const backReferences: HastNode[] = [];
-
-		for (let count = 1; count <= numbers.length; count++) {
-			if (backReferences.length > 0) {
-				backReferences.push(this.#text(' '));
-			}
-
+		for (const [index, reuse] of references[i].entries()) {
 			const children = [this.#text('↩')];
 
-			if (count > 1) {
-				children.push(this.#extra('sup', {}, [this.#text(String(count))]));
+			if (index > 0) {
+				target.push(this.#text(' '));
+				children.push(this.#extra('sup', [this.#text(String(index + 1))]));
 			}
 
-			const properties = {
-				href: '#' + referenceAnchor(safeId, numbers[count - 1]),
-				dataFootnoteBackref: '',
-				ariaLabel: backReferenceLabel(i + 1, count),
-				className: ['data-footnote-backref'],
-			};
-
-			backReferences.push(this.#extra('a', properties, children));
+			target.push(
+				this.#extra('a', children, {
+					href: '#' + referenceAnchor(ids[i], reuse),
+					dataFootnoteBackref: '',
+					ariaLabel: backReferenceLabel(i + 1, index + 1),
+					className: ['data-footnote-backref'],
+				}),
+			);
 		}
 
-		return backReferences;
+		const item = this.#extra('li', this.#wrap(content, true), { id: noteAnchor(ids[i]) });
+
+		return this.#patch(this.#document.footnotes.get(order[i])!, item);
 	}
 }
 
 function element(
 	tagName: string,
-	properties: Record<string, unknown>,
 	content: HastNode[],
+	properties: Record<string, unknown> = {},
 	position?: Position,
 ): HastNode {
 	// A copy of their exact size, as pushing leaves most arrays with 17 slots.
@@ -666,7 +645,7 @@ function applyData(data: ReturnType<typeof mdastData>, to: HastNode): HastNode {
 		if (result.type === 'element') {
 			result.tagName = own(data.hName);
 		} else {
-			result = element(own(data.hName), {}, [result]);
+			result = element(own(data.hName), [result]);
 		}
 	}
 

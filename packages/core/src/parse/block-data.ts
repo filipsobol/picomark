@@ -56,35 +56,35 @@ let spare: Int32Array<ArrayBuffer> | undefined;
 export class BlockData {
 	readonly source: string;
 	size: Block = ROOT_BLOCK;
-	private fields: Int32Array<ArrayBuffer> = NO_FIELDS;
-	private readonly strings: string[] = [''];
-	private readonly maps: Anchors[] = [[]];
+	#fields: Int32Array<ArrayBuffer> = NO_FIELDS;
+	readonly #strings: string[] = [''];
+	readonly #maps: Anchors[] = [[]];
 
 	constructor(source: string) {
 		this.source = source;
-		this.fields = spare ?? new Int32Array(INITIAL_BLOCKS * STRIDE);
+		this.#fields = spare ?? new Int32Array(INITIAL_BLOCKS * STRIDE);
 		spare = undefined;
 		this.add(ROOT, 0, ROOT_BLOCK);
 	}
 
 	// The blocks mustn't be used afterwards.
 	release(): void {
-		if (this.fields.length <= SPARE_BLOCKS * STRIDE) {
-			spare = this.fields.fill(0, 0, this.size);
+		if (this.#fields.length <= SPARE_BLOCKS * STRIDE) {
+			spare = this.#fields.fill(0, 0, this.size);
 		}
 	}
 
 	add(kind: BlockKind, start: number, parent: Block): Block {
 		const block = this.size;
 
-		if (block === this.fields.length) {
+		if (block === this.#fields.length) {
 			const grown = new Int32Array(block * 2);
 
-			grown.set(this.fields);
-			this.fields = grown;
+			grown.set(this.#fields);
+			this.#fields = grown;
 		}
 
-		const fields = this.fields;
+		const fields = this.#fields;
 
 		this.size = this.next(block);
 		fields[block + KIND] = kind;
@@ -102,29 +102,29 @@ export class BlockData {
 	}
 	// The block after the last descendant, or 0 while the block is open.
 	end(block: Block): Block {
-		return this.fields[block + END] as Block;
+		return this.#fields[block + END] as Block;
 	}
 	close(block: Block): void {
-		this.fields[block + END] = this.size;
+		this.#fields[block + END] = this.size;
 	}
 	last(block: Block): Block | 0 {
-		return this.fields[block + LAST] as Block | 0;
+		return this.#fields[block + LAST] as Block | 0;
 	}
 	prev(block: Block): Block | 0 {
-		return this.fields[block + PREV] as Block | 0;
+		return this.#fields[block + PREV] as Block | 0;
 	}
 
 	kind(block: Block): BlockKind {
-		return this.fields[block + KIND] as BlockKind;
+		return this.#fields[block + KIND] as BlockKind;
 	}
 	flags(block: Block): number {
-		return this.fields[block + FLAGS];
+		return this.#fields[block + FLAGS];
 	}
 	hasFlag(block: Block, flag: number): boolean {
-		return (this.fields[block + FLAGS] & flag) !== 0;
+		return (this.#fields[block + FLAGS] & flag) !== 0;
 	}
 	setFlag(block: Block, flag: number): void {
-		this.fields[block + FLAGS] |= flag;
+		this.#fields[block + FLAGS] |= flag;
 	}
 
 	// remark splits CommonMark looseness: blank lines between items spread the list, blank lines between children spread the
@@ -141,119 +141,119 @@ export class BlockData {
 	}
 
 	lastLineSource(paragraph: Block): number {
-		return this.fields[paragraph + LINE];
+		return this.#fields[paragraph + LINE];
 	}
 	appendParagraphLine(paragraph: Block, from: number, end: number): void {
-		this.fields[paragraph + COUNT] = this.textLength(paragraph);
-		this.fields[paragraph + LINE] = from;
+		this.#fields[paragraph + COUNT] = this.textLength(paragraph);
+		this.#fields[paragraph + LINE] = from;
 		this.appendLine(paragraph, from, end);
 	}
 	marker(block: Block): number {
-		return this.fields[block + MARKER];
+		return this.#fields[block + MARKER];
 	}
 	setMarker(block: Block, marker: number): void {
-		this.fields[block + MARKER] = marker;
+		this.#fields[block + MARKER] = marker;
 	}
 	count(block: Block): number {
-		return this.fields[block + COUNT];
+		return this.#fields[block + COUNT];
 	}
 	setCount(block: Block, count: number): void {
-		this.fields[block + COUNT] = count;
+		this.#fields[block + COUNT] = count;
 	}
 	indent(block: Block): number {
-		return this.fields[block + INDENT];
+		return this.#fields[block + INDENT];
 	}
 	setIndent(block: Block, indent: number): void {
-		this.fields[block + INDENT] = indent;
+		this.#fields[block + INDENT] = indent;
 	}
 	setList(list: Block, marker: number, number: number): void {
-		this.fields[list + MARKER] = marker;
-		this.fields[list + COUNT] = number;
+		this.#fields[list + MARKER] = marker;
+		this.#fields[list + COUNT] = number;
 	}
 
 	setKind(block: Block, kind: BlockKind): void {
-		this.fields[block + KIND] = kind;
+		this.#fields[block + KIND] = kind;
 	}
 
 	info(code: Block): string {
-		return this.strings[this.fields[code + INFO]];
+		return this.#strings[this.#fields[code + INFO]];
 	}
 	setFence(fence: Block, marker: number, length: number, indent: number, info: string): void {
-		this.fields[fence + MARKER] = marker;
-		this.fields[fence + COUNT] = length;
-		this.fields[fence + INDENT] = indent;
-		this.fields[fence + INFO] = this.strings.push(info) - 1;
+		this.#fields[fence + MARKER] = marker;
+		this.#fields[fence + COUNT] = length;
+		this.#fields[fence + INDENT] = indent;
+		this.#fields[fence + INFO] = this.#strings.push(info) - 1;
 	}
 
 	setTable(block: Block, start: number, aligns: string): void {
-		this.fields[block + KIND] = TABLE;
-		this.fields[block + START] = start;
-		this.fields[block + INFO] = this.strings.push(aligns) - 1;
+		this.#fields[block + KIND] = TABLE;
+		this.#fields[block + START] = start;
+		this.#fields[block + INFO] = this.#strings.push(aligns) - 1;
 	}
 
 	// The rest up to `setAnchors` is used only with a tree. Source range; `stop` is the end of the last line with content.
 	start(block: Block): number {
-		return this.fields[block + START];
+		return this.#fields[block + START];
 	}
 	setStart(block: Block, start: number): void {
-		this.fields[block + START] = start;
+		this.#fields[block + START] = start;
 	}
 	stop(block: Block): number {
-		return this.fields[block + STOP];
+		return this.#fields[block + STOP];
 	}
 	setStop(block: Block, stop: number): void {
-		this.fields[block + STOP] = stop;
+		this.#fields[block + STOP] = stop;
 	}
 	// Inline text offset of the text's start before definitions, task markers or table headers were cut off.
 	base(block: Block): number {
-		return this.fields[block + BASE];
+		return this.#fields[block + BASE];
 	}
 	setBase(block: Block, base: number): void {
-		this.fields[block + BASE] = base;
+		this.#fields[block + BASE] = base;
 	}
 	anchors(block: Block): Anchors {
-		return this.maps[this.fields[block + ANCHORS]];
+		return this.#maps[this.#fields[block + ANCHORS]];
 	}
 	// TODO(0.6.0): accept only the array. `@picomark/plugin-directives` 0.5.0 passes an object.
 	setAnchors(block: Block, value: Anchors | { anchors: Anchors }): void {
-		this.fields[block + ANCHORS] = this.maps.push('anchors' in value ? value.anchors : value) - 1;
+		this.#fields[block + ANCHORS] = this.#maps.push('anchors' in value ? value.anchors : value) - 1;
 	}
 
 	text(block: Block): string {
-		const from = this.fields[block + FROM];
-		const to = this.fields[block + TO];
+		const from = this.#fields[block + FROM];
+		const to = this.#fields[block + TO];
 
-		return from === BUILT ? this.strings[to] : this.source.slice(from, to);
+		return from === BUILT ? this.#strings[to] : this.source.slice(from, to);
 	}
 
 	inlineText(block: Block): string {
 		const source = this.source;
-		const from = this.fields[block + FROM];
-		const to = this.fields[block + TO];
+		const from = this.#fields[block + FROM];
+		const to = this.#fields[block + TO];
 
-		return from === BUILT ? trimInline(this.strings[to]) : source.slice(from, inlineEnd(source, from, to));
+		return from === BUILT ? trimInline(this.#strings[to]) : source.slice(from, inlineEnd(source, from, to));
 	}
 
 	textLength(block: Block): number {
-		const from = this.fields[block + FROM];
-		const to = this.fields[block + TO];
+		const from = this.#fields[block + FROM];
+		const to = this.#fields[block + TO];
 
-		return from === BUILT ? this.strings[to].length : to - from;
+		return from === BUILT ? this.#strings[to].length : to - from;
 	}
 
 	// For empty text, the result means nothing.
 	startsWith(block: Block, code: number): boolean {
-		const from = this.fields[block + FROM];
+		const from = this.#fields[block + FROM];
 
 		return (from === BUILT ? this.text(block).charCodeAt(0) : this.source.charCodeAt(from)) === code;
 	}
 
 	cutText(block: Block, start: number, end: number): void {
-		const fields = this.fields;
+		const fields = this.#fields;
 		const from = fields[block + FROM];
 
 		if (from === BUILT) {
-			this.strings[fields[block + TO]] = this.strings[fields[block + TO]].slice(start, end);
+			this.#strings[fields[block + TO]] = this.#strings[fields[block + TO]].slice(start, end);
 		} else {
 			fields[block + FROM] = from + start;
 			fields[block + TO] = from + end;
@@ -262,7 +262,7 @@ export class BlockData {
 
 	// Returns false if the text wouldn't stay one slice of the source. Always succeeds on empty text.
 	extendText(block: Block, from: number, to: number): boolean {
-		const fields = this.fields;
+		const fields = this.#fields;
 
 		if (fields[block + FROM] === fields[block + TO]) {
 			fields[block + FROM] = from;
@@ -284,12 +284,12 @@ export class BlockData {
 	}
 
 	appendText(block: Block, text: string): void {
-		const fields = this.fields;
+		const fields = this.#fields;
 
 		if (fields[block + FROM] === BUILT) {
-			this.strings[fields[block + TO]] += text;
+			this.#strings[fields[block + TO]] += text;
 		} else {
-			fields[block + TO] = this.strings.push(this.text(block) + text) - 1;
+			fields[block + TO] = this.#strings.push(this.text(block) + text) - 1;
 			fields[block + FROM] = BUILT;
 		}
 	}

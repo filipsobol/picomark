@@ -105,14 +105,14 @@ Document each new option on the [Options](options.md) page, each new limit on th
 To add new inline syntax:
 
 1. Add its first character to `specialFor` in `parse/inline-scan.ts`, so that the scanner stops at that character.
-2. Handle the character in `Inline.collect` or `Inline.rare` in `parse/inline.ts`. Put the code for the syntax in a module in `syntax/`.
+2. Handle the character in `Inline.collect` or `Inline.#rare` in `parse/inline.ts`. Put the code for the syntax in a module in `syntax/`.
 3. Add a [node type](#new-node-type).
 
 ### New block syntax
 
 To add new block syntax:
 
-1. Start the block in `Blocks.leafStart` or `Blocks.openBlocks` in `parse/block.ts`. Put the code for the syntax in a module in `syntax/`. Add its first character to `BLOCK_START` in `parse/block-continue.ts`, so that `skipLines` stops there.
+1. Start the block in `Blocks.#leafStart` or `Blocks.#openBlocks` in `parse/block.ts`. Put the code for the syntax in a module in `syntax/`. Add its first character to `BLOCK_START` in `parse/block-continue.ts`, so that `skipLines` stops there.
 2. Continue the block on the next lines in `continueContainers` in `parse/block-continue.ts`.
 3. Turn the block into a node in `blockNode` in `tree/build.ts`, and add what's in the block in `buildBlocks`.
 4. Add a [node type](#new-node-type).

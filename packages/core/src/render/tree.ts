@@ -110,14 +110,14 @@ export class HtmlRenderer {
 	// By the definition that references share, which plugins no longer change here.
 	readonly #links = new Map<number, Reference>();
 	// `data.hName` of nodes; plugins have run, so it no longer changes.
-	readonly names: Map<number, string> | undefined;
+	readonly #names: Map<number, string> | undefined;
 
 	constructor(document: Document, options: LiteOptions | undefined) {
 		this.tree = document.tree;
 		this.document = document;
 		this.tagFilter = options?.tagFilter ?? false;
 		this.dangerous = options?.allowDangerousHtml === true;
-		this.names = document.tree.hNames;
+		this.#names = document.tree.hNames;
 
 		refreshDefinitions(document);
 
@@ -306,7 +306,7 @@ export class HtmlRenderer {
 
 	#image(n: number): string {
 		const target = this.#target(n);
-		const alt = escapeHtml(this.#alt(n));
+		const alt = escapeHtml(textContent(this.tree, n, this.dangerous, ' '));
 
 		if (!target) {
 			return alt;
@@ -429,7 +429,7 @@ export class HtmlRenderer {
 
 	// Whether `n` renders as a `p` element, which remark-rehype treats specially in list items and footnotes.
 	paragraph(n: number): boolean {
-		return this.tree.kind(n) === PARAGRAPH && (this.names === undefined || (this.names.get(n) ?? 'p') === 'p');
+		return this.tree.kind(n) === PARAGRAPH && (this.#names === undefined || (this.#names.get(n) ?? 'p') === 'p');
 	}
 
 	#target(n: number): number {
@@ -459,7 +459,7 @@ export class HtmlRenderer {
 	// Taking the whole literal, here and in `close`, avoids building tag strings while rendering.
 	open(n: number, start: string, attributes = ''): string {
 		const extra = this.tree.attributes?.get(n);
-		const name = this.names?.get(n);
+		const name = this.#names?.get(n);
 
 		if (extra === undefined && name === undefined && attributes === '') {
 			return start;
@@ -482,35 +482,22 @@ export class HtmlRenderer {
 
 	// `end`, an end tag and what follows it, with the element named by `data.hName` if it's set.
 	close(n: number, end: string): string {
-		const name = this.names?.get(n);
+		const name = this.#names?.get(n);
 
 		return name === undefined ? end : '</' + name + end.slice(end.indexOf('>'));
 	}
 
 	#void(n: number, start: string, attributes?: string): string {
-		const name = this.names?.get(n);
+		const name = this.#names?.get(n);
 
 		return this.open(n, name === undefined || VOID_ELEMENTS.has(name) ? start : `<${name}></${name}>`, attributes);
 	}
 
 	// Like remark-rehype, `data.hName` on a node without an element wraps its content in one.
 	wrap(n: number, content: string): string {
-		const name = this.names?.get(n);
+		const name = this.#names?.get(n);
 
 		return name === undefined ? content : this.open(n, '<' + name + '>') + content + '</' + name + '>';
-	}
-
-	// Image descriptions render as plain text, as in the direct renderer. Footnote references in them still count.
-	#alt(image: number): string {
-		const tree = this.tree;
-
-		for (let n = tree.first(image); n; n = tree.following(n, image, true)) {
-			if (tree.kind(n) === FOOTNOTE_REF) {
-				renderFootnoteReferenceNode(this, n);
-			}
-		}
-
-		return textContent(tree, image, this.dangerous, ' ');
 	}
 }
 

@@ -1,7 +1,7 @@
 import { COLON, LEFT_SQUARE_BRACKET, LESS_THAN_SIGN, SPACE } from '../common/chars.ts';
 import { footnoteLabel } from '../syntax/footnote.ts';
 import { linkLabel } from '../syntax/link.ts';
-import { HTML_BLOCK_TAG, HTML_TAG, endsHtml, htmlType, inlineHtml } from '../syntax/raw-html.ts';
+import { HTML_BLOCK_TAG, endsHtml, htmlType, inlineHtml } from '../syntax/raw-html.ts';
 import { backslashesBefore, isLineEnding, isSpace, skipSpace } from '../syntax/shared.ts';
 import { encodeCharacterReference } from './escape.ts';
 import type { SyntaxHooks } from '../common/syntax.ts';
@@ -73,7 +73,7 @@ export function escapePipes(value: string): string {
 // Whether `line` after a line of a paragraph would end the paragraph or turn it into something else, at any indentation
 // and whatever is written after a space at its end: a blank line, an ATX heading, a block quote, a fence, a footnote
 // definition, an HTML block, a list item, or a thematic break, setext underline or table delimiter row.
-// Keep this in step with the block starts in block.ts (`leafStart`, list items, tables) when syntax is added.
+// Keep this in step with the block starts in block.ts (`#leafStart`, list items, tables) when syntax is added.
 export function interruptsParagraph(line: string, gfm: boolean, syntax: SyntaxHooks | undefined): boolean {
 	const i = skipSpace(line, 0);
 
@@ -123,7 +123,7 @@ export const AUTOLINK_URL: RegExp = /^[a-z][+.a-z-]{1,31}:[^\0- <>\x7f]*$/i;
 export function endsAtBlankLine(value: string): boolean {
 	const kind = htmlKind(value);
 
-	return kind === 0 || kind === HTML_BLOCK_TAG || kind === HTML_TAG;
+	return kind === 0 || kind >= HTML_BLOCK_TAG;
 }
 
 // Whether HTML `value` is a single HTML block, as from the parser: nothing follows the line or blank line that ends it.
@@ -152,7 +152,5 @@ export function inlineHtmlOnly(value: string, run: boolean): boolean {
 // The HTML block type (CommonMark's 1–7, or 0 for none) that the first line of `text` starts, as the parser reads it.
 export function htmlKind(text: string): number {
 	// Spaces and tabs before it keep a line an HTML block, or make it code, which needs the same care.
-	const start = skipSpace(text, 0);
-
-	return text.charCodeAt(start) === LESS_THAN_SIGN ? htmlType(text, start, lineEnd(text), false) : 0;
+	return htmlType(text, skipSpace(text, 0), lineEnd(text), false);
 }

@@ -77,7 +77,6 @@ import {
 	longestStreak,
 	needsEnclosing,
 } from './text.ts';
-import type { Budget } from '../common/budget.ts';
 import type { ColonLine } from '../common/syntax.ts';
 import type { SyntaxOptions } from '../lite.ts';
 import type { KindOf, Tree } from '../tree/arena.ts';
@@ -159,17 +158,14 @@ export function renderMarkdown(document: Document, settings: Settings, options?:
 
 class MarkdownWriter {
 	readonly #tree: Tree;
-	readonly #root: number;
+	readonly #document: Document;
 	readonly #gfm: boolean;
 	readonly #frontmatterNodes: boolean;
-	readonly #definitions: Map<string, number>;
-	readonly #footnotes: Map<string, number>;
 	readonly #settings: Settings;
 	readonly #unsafe: Unsafe;
 	readonly #spacing: Spacing;
 	#active = 0;
 	#bulletLastUsed = '';
-	readonly #budget: Budget;
 	// The lines that could end a directive around them.
 	readonly #colonLines: ColonLine[] = [];
 
@@ -178,19 +174,16 @@ class MarkdownWriter {
 		const frontmatter = options?.frontmatter ?? true;
 
 		this.#tree = document.tree;
-		this.#root = document.root;
-		this.#budget = document.tree.budget;
-
-		refreshDefinitions(document);
-
-		this.#definitions = document.definitions;
-		this.#footnotes = document.footnotes;
+		this.#document = document;
 		this.#gfm = gfm;
 		this.#frontmatterNodes = frontmatter;
 		this.#settings = settings;
 		this.#unsafe = this.#tree.syntax
 			? new Unsafe(gfm, frontmatter, this.#tree.syntax)
 			: (UNSAFE[(gfm ? 1 : 0) + (frontmatter ? 2 : 0)] ??= new Unsafe(gfm, frontmatter));
+
+		refreshDefinitions(document);
+
 		this.#spacing = {
 			tree: document.tree,
 			gfm,
@@ -202,16 +195,16 @@ class MarkdownWriter {
 	}
 
 	write(): string {
-		normalize(this.#tree, this.#root, this.#gfm);
+		normalize(this.#tree, this.#document.root, this.#gfm);
 
-		let result = this.#flow(this.#root);
+		let result = this.#flow(this.#document.root);
 
 		// Parsers drop a byte order mark, which would put what follows at the start of a line, unescaped for it.
 		if (result.charCodeAt(0) === ZERO_WIDTH_NO_BREAK_SPACE) {
 			result = encodeCharacterReference(ZERO_WIDTH_NO_BREAK_SPACE) + result.slice(1);
 		}
 
-		return result && !isLineEnding(result.charCodeAt(result.length - 1)) ? result + '\n' : result;
+		return result && result + '\n';
 	}
 
 	#safe(value: string, before: string, after: string, active = this.#active): string {
@@ -286,7 +279,7 @@ class MarkdownWriter {
 
 	#frontmatter(n: number, kind: number): string {
 		const value = frontmatterBlock(kind, this.#tree.value(n));
-		const first = n === this.#tree.first(this.#root);
+		const first = n === this.#tree.first(this.#document.root);
 
 		// Its value would read back as Markdown.
 		if (!first || scanFrontmatter(value)?.end !== value.length) {
@@ -300,7 +293,7 @@ class MarkdownWriter {
 
 	#rule(n: number): string {
 		// Unlike remark-stringify, `---` can't start the document, as it would open frontmatter.
-		return this.#settings.rule === '-' && n === this.#tree.first(this.#root)
+		return this.#settings.rule === '-' && n === this.#tree.first(this.#document.root)
 			? '***'
 			: this.#settings.rule.repeat(3);
 	}
@@ -317,12 +310,16 @@ class MarkdownWriter {
 				return this.#safe(lines, before, after);
 			}
 
-			return this.#active & C.TABLE_CELL ? escapePipes(lines) : lines;
+			return this.#cellPipes(lines);
 		}
 
 		// Unlike remark-stringify, which keeps up to 3 spaces before flow HTML: they could move it into a list before it,
 		// or make code in an item whose content is indented further than it needs to be.
 		return value.replace(/^[ \t]+/, '');
+	}
+
+	#cellPipes(value: string): string {
+		return this.#active & C.TABLE_CELL ? escapePipes(value) : value;
 	}
 
 	// The label of reference `n`, or '' when it reads back without its `definition`.
@@ -331,7 +328,7 @@ class MarkdownWriter {
 	}
 
 	#footnoteReference(n: number, before: string, after: string): string {
-		const label = this.#referenceLabel(n, this.#footnotes.get(footnoteKey(this.#tree.label(n)!)));
+		const label = this.#referenceLabel(n, this.#document.footnotes.get(footnoteKey(this.#tree.label(n)!)));
 
 		// Without a definition, the reference comes back as text, so it's escaped as text: remark-stringify writes
 		// `[^<b>]` as is, which comes back as HTML.
@@ -354,13 +351,10 @@ class MarkdownWriter {
 	// The first character that `n`, which isn't a span, serializes to, for what is written before it.
 	#peek(n: number): string {
 		switch (this.#tree.kind(n)) {
-			case HTML: {
+			case HTML:
 				// Unlike remark-stringify, the actual first character: text before ` <div>` that reads as a list item
 				// with it would put the HTML at the start of the item's line.
-				const value = this.#tree.value(n);
-
-				return value && value.charCodeAt(0) !== LESS_THAN_SIGN ? firstInCell(value) : '<';
-			}
+				return firstInCell(this.#tree.value(n));
 			case INLINE_CODE:
 			case CODE:
 				return '`';
@@ -569,7 +563,7 @@ class MarkdownWriter {
 
 		this.#append(outer, outer.separator);
 		outer.result += value;
-		this.#budget.fit(outer.result.length);
+		this.#tree.budget.fit(outer.result.length);
 	}
 
 	// Adds `text` to the output of `frame`, with the prefixes of the lines it starts.
@@ -589,7 +583,7 @@ class MarkdownWriter {
 			const blank = isLineEnding(text.charCodeAt(next));
 
 			frame.result += text.slice(start, next) + (blank ? frame.blankPrefix : frame.prefix);
-			this.#budget.fit(frame.result.length);
+			this.#tree.budget.fit(frame.result.length);
 			start = next;
 		}
 
@@ -685,7 +679,7 @@ class MarkdownWriter {
 		const preferred = strong ? this.#settings.strong : this.#settings.emphasis;
 		const last = !tree.next(n);
 		const taken = previous.startsWith(preferred) || (last && outer.startsWith(preferred));
-		const all = strong && last && !tree.prev(n) && outer.length === 1;
+		const all = strong && last && !tree.prev(n);
 		const other = preferred === '*' ? '_' : '*';
 
 		return (taken && !all ? other : preferred).repeat(strong ? 2 : 1);
@@ -769,25 +763,23 @@ class MarkdownWriter {
 		const raw = tree.value(n);
 
 		const sequence = marker.repeat(Math.max(longestStreak(raw, marker) + 1, MIN_FENCE_LENGTH));
-		const grave = marker === '`';
+		const fence = marker === '`' ? C.GRAVE_FENCE : 0;
 		const lang = tree.extra(n);
 		const meta = tree.label(n);
 		let info = '';
 
 		if (lang) {
-			info = this.#safe(lang, marker, ' ', this.#active | (grave ? C.LANG_GRAVE : C.LANG_TILDE));
+			info = this.#safe(lang, marker, ' ', C.LANG | fence);
 
 			// Unlike remark-stringify, a leading `~` of the info string after a tilde fence is encoded, as it would
 			// lengthen the fence.
-			if (!grave && info.charCodeAt(0) === TILDE) {
+			if (!fence && info.startsWith('~')) {
 				info = encodeCharacterReference(TILDE) + info.slice(1);
 			}
-		}
 
-		if (lang && meta) {
-			const active = this.#active | (grave ? C.META_GRAVE : C.META_TILDE);
-
-			info += ' ' + this.#safe(meta, ' ', '\n', active);
+			if (meta) {
+				info += ' ' + this.#safe(meta, ' ', '\n', C.META | fence);
+			}
 		}
 
 		// Unlike remark-stringify, code of one blank line keeps it.
@@ -892,9 +884,7 @@ class MarkdownWriter {
 			code = ' ' + code + ' ';
 		}
 
-		code = sequence + code + sequence;
-
-		return this.#active & C.TABLE_CELL ? escapePipes(code) : code;
+		return this.#cellPipes(sequence + code + sequence);
 	}
 
 	#math(n: number, kind: typeof INLINE_MATH | typeof MATH): string {
@@ -906,10 +896,9 @@ class MarkdownWriter {
 		}
 
 		const math = syntax[INLINE_MATH]!.markdown(value, null);
-		// With a line ending after it, `$$` would start a block at the start of a line.
-		const lines = this.#lines(math, !math.startsWith('$$'));
 
-		return this.#active & C.TABLE_CELL ? escapePipes(lines) : lines;
+		// With a line ending after it, `$$` would start a block at the start of a line.
+		return this.#cellPipes(this.#lines(math, !math.startsWith('$$')));
 	}
 
 	#autolink(n: number): boolean {
@@ -1013,7 +1002,7 @@ class MarkdownWriter {
 		const tree = this.#tree;
 		const image = tree.kind(n) === IMAGE_REF;
 		const type = REFERENCE_TYPES[tree.flags(n) & REFERENCE_TYPE];
-		const reference = this.#referenceLabel(n, this.#definitions.get(normalizeLabel(tree.label(n)!)));
+		const reference = this.#referenceLabel(n, this.#document.definitions.get(normalizeLabel(tree.label(n)!)));
 
 		// Unlike remark-stringify, a reference without a definition, which plugins can make, is escaped as text: it
 		// reads back as text anyway, and its brackets could pair with the ones around it. Its text and label are
@@ -1068,7 +1057,7 @@ class MarkdownWriter {
 			matrix.push(this.#rowCells(row));
 		}
 
-		return markdownTable(matrix, tree.value(n), this.#settings, this.#budget);
+		return markdownTable(matrix, tree.value(n), this.#settings, this.#tree.budget);
 	}
 
 	#rowCells(row: number): string[] {

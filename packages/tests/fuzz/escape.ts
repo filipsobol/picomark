@@ -115,9 +115,7 @@ export function checkEscaping(html: string, tree: MdastNode, dangerous: boolean)
 			const footnote =
 				attribute('data-footnote-ref') !== undefined || attribute('data-footnote-backref') !== undefined;
 
-			// Only calls: a back reference from a footnote called in an image description dangles, as on GitHub (see
-			// edge.test.ts).
-			if (attribute('data-footnote-ref') !== undefined) {
+			if (footnote) {
 				footnoteHrefs.push(attribute('href') ?? '');
 			}
 
@@ -144,7 +142,7 @@ export function checkEscaping(html: string, tree: MdastNode, dangerous: boolean)
 	visit(parseFragment(html), false);
 
 	if (!hasRaw) {
-		// Footnote calls point at ids in the same document.
+		// Links to and from footnotes point at ids in the same document.
 		for (const href of footnoteHrefs) {
 			if (!href.startsWith('#') || !ids.has(href.slice(1))) {
 				problems.push('footnote href ' + href);

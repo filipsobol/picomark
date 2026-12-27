@@ -20,9 +20,6 @@ import {
 	CELL,
 	BREAK,
 	TEXT,
-	EMPHASIS,
-	STRONG,
-	DELETE,
 	INLINE_CODE,
 	INLINE_MATH,
 	MATH,
@@ -35,6 +32,7 @@ import {
 	LINK_REF,
 	UNCHECKED,
 	CHECKED,
+	hasChildren,
 	holdsBlocks,
 	phrasingKind,
 	attentionKind,
@@ -44,8 +42,6 @@ import {
 } from '../tree/arena.ts';
 import { inlineHtmlOnly, unclosedHtml } from './text.ts';
 import type { Kind, Tree } from '../tree/arena.ts';
-
-const PHRASING_CONTEXTS = new Set<number>([PARAGRAPH, HEADING, CELL, EMPHASIS, STRONG, DELETE, LINK, LINK_REF]);
 
 export function normalize(tree: Tree, root: number, gfm: boolean): void {
 	const contexts = reshape(tree, root);
@@ -90,7 +86,7 @@ function reshape(tree: Tree, root: number): number[] {
 			);
 			wrapRuns(tree, n, (child) => tree.kind(child) === ITEM, LIST);
 			trimHtml(tree, n);
-		} else if (PHRASING_CONTEXTS.has(kind)) {
+		} else if (hasChildren(kind)) {
 			flatten(tree, n);
 			contexts.push(n);
 		}
@@ -127,11 +123,10 @@ function dropEmpty(tree: Tree, contexts: number[], gfm: boolean): void {
 	}
 }
 
-// Whether paragraph `n` gets the checkbox of a task item: only definitions come before it.
+// Whether paragraph `n` gets the checkbox of a task item: only definitions come before it. Other containers don't have
+// these flags.
 export function taskParagraph(tree: Tree, n: number): boolean {
-	const item = tree.parent(n);
-
-	if (tree.kind(item) !== ITEM || !(tree.flags(item) & (CHECKED | UNCHECKED))) {
+	if (!(tree.flags(tree.parent(n)) & (CHECKED | UNCHECKED))) {
 		return false;
 	}
 
@@ -238,7 +233,7 @@ function trimHtml(tree: Tree, parent: number): void {
 function trimBlankLinesAtEnd(value: string): string {
 	let end = value.length;
 
-	while (end > 0 && (isSpace(value.charCodeAt(end - 1)) || isLineEnding(value.charCodeAt(end - 1)))) {
+	while (isSpace(value.charCodeAt(end - 1)) || isLineEnding(value.charCodeAt(end - 1))) {
 		end--;
 	}
 

@@ -113,8 +113,8 @@ export class Hast {
 	data: Int32Array<ArrayBuffer> = new Int32Array(INITIAL_NODES * STRIDE);
 	// Per node: an element's tag name or a text's value.
 	values: string[] = [''];
-	attrNames: string[] = [];
-	attrValues: string[] = [];
+	#attrNames: string[] = [];
+	#attrValues: string[] = [];
 	size = 1;
 	// Whether any node has a position, which gives the root one as in hast-util-from-parse5.
 	located = false;
@@ -140,7 +140,7 @@ export class Hast {
 		data[at + INFO] = kind;
 		data[at + START] = start;
 		data[at + END] = end;
-		data[at + ATTRS] = this.attrNames.length;
+		data[at + ATTRS] = this.#attrNames.length;
 
 		if (this.#current) {
 			data[at + PARENT] = this.#current;
@@ -171,9 +171,9 @@ export class Hast {
 			return;
 		}
 
-		this.attrNames.push(name);
+		this.#attrNames.push(name);
 		// Input types match in any case.
-		this.attrValues.push(name === 'type' ? value.toLowerCase() : value);
+		this.#attrValues.push(name === 'type' ? value.toLowerCase() : value);
 		this.data[(this.size - 1) * STRIDE + ATTR_COUNT]++;
 	}
 
@@ -259,8 +259,8 @@ export class Hast {
 		const end = first + this.data[at + ATTR_COUNT];
 
 		for (let a = first; a < end; a++) {
-			if (this.attrNames[a] === name) {
-				return this.attrValues[a];
+			if (this.#attrNames[a] === name) {
+				return this.#attrValues[a];
 			}
 		}
 

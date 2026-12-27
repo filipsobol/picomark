@@ -11,8 +11,8 @@ The parser works in two steps. First, the block parser finds the structure of th
 `Blocks` in `parse/block.ts` reads one line at a time. It keeps a stack of the blocks that are still open, from the document down to the innermost block. For `> - a`, the stack holds the document, a quote, a list, a list item and a paragraph. Each line goes through three steps:
 
 1. **Continue:** `continueContainers` (`parse/block-continue.ts`) checks which open blocks the line belongs to. For example, a quote needs a `>`, and a list item needs enough indentation.
-2. **Open:** `openBlocks` looks at the rest of the line and opens new blocks, such as a heading or another list. Some blocks, such as a heading, take the whole line, so the line skips step 3.
-3. **Add:** `addLine` adds the rest of the line to the innermost block.
+2. **Open:** `#openBlocks` looks at the rest of the line and opens new blocks, such as a heading or another list. Some blocks, such as a heading, take the whole line, so the line skips step 3.
+3. **Add:** `#addLine` adds the rest of the line to the innermost block.
 
 Step 1 doesn't close the blocks that the line doesn't belong to, because the line may still continue a paragraph inside them. Plain text after a paragraph in a quote or a list item belongs to that paragraph, even without the `>` or the indentation. The CommonMark spec calls this _lazy continuation_. Otherwise, those blocks are closed before the line adds anything.
 

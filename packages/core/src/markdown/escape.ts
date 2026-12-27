@@ -14,14 +14,14 @@ export const DESTINATION_LITERAL = 2;
 export const DESTINATION_RAW = 4;
 export const TITLE_QUOTE = 8;
 export const TITLE_APOSTROPHE = 16;
-export const LANG_GRAVE = 32;
-export const LANG_TILDE = 64;
-export const META_GRAVE = 128;
-export const META_TILDE = 256;
-export const HEADING_ATX = 512;
-export const LABEL = 1024;
-export const TABLE_CELL = 2048;
-export const DIRECTIVE_LABEL = 4096;
+export const LANG = 32;
+export const META = 64;
+// With LANG or META, if the fence is made of backticks.
+export const GRAVE_FENCE = 128;
+export const HEADING_ATX = 256;
+export const LABEL = 512;
+export const TABLE_CELL = 1024;
+export const DIRECTIVE_LABEL = 2048;
 
 // `characters` are unsafe where `before` (after a line ending and white space, if `atBreak`) and `after`, as regex
 // sources, match around them, inside any construct of the mask `inside` (-1 for everywhere) and none of `outside`.
@@ -33,8 +33,7 @@ const EMAIL_LOCAL = "[\\w.!#$%&'*+/=?^`{|}~-]";
 const TITLE = TITLE_QUOTE | TITLE_APOSTROPHE;
 // The destination and title of a link or image.
 const RESOURCE = DESTINATION_LITERAL | DESTINATION_RAW | TITLE;
-const CODE_LANG = LANG_GRAVE | LANG_TILDE;
-const CODE_INFO = CODE_LANG | META_GRAVE | META_TILDE;
+const CODE_INFO = LANG | META;
 
 /* @__NO_SIDE_EFFECTS__ */
 function pattern(characters: string, options: Partial<Pattern>): Pattern {
@@ -44,7 +43,7 @@ function pattern(characters: string, options: Partial<Pattern>): Pattern {
 const BASE = [
 	pattern('\t ', { after: EOL, inside: PHRASING }),
 	pattern('\t ', { before: EOL, inside: PHRASING | TITLE }),
-	pattern('\t ', { inside: CODE_LANG }),
+	pattern('\t ', { inside: LANG }),
 	pattern('\r\n', { inside: CODE_INFO | DESTINATION_LITERAL | HEADING_ATX }),
 	pattern('\r', { inside: PHRASING | TITLE }),
 	pattern('\n', { before: LF, inside: PHRASING }),
@@ -80,7 +79,7 @@ const BASE = [
 	pattern('<', { before: '[( ]', inside: DESTINATION_RAW }),
 	pattern('[]', { inside: LABEL }),
 	pattern('\\', { after: EOL, inside: PHRASING }),
-	pattern('`', { inside: LANG_GRAVE | META_GRAVE }),
+	pattern('`', { inside: GRAVE_FENCE }),
 ];
 
 const AUTOLINK_LITERAL_OUTSIDE = RESOURCE | LABEL;
@@ -124,9 +123,7 @@ export class Unsafe {
 			return scope;
 		}
 
-		const patterns = this.#patterns.filter(
-			(p) => (p.inside === -1 || (p.inside & active) !== 0) && (p.outside & active) === 0,
-		);
+		const patterns = this.#patterns.filter((p) => p.inside & active && !(p.outside & active));
 
 		scope = {
 			// The character class first, as V8 then skips all other characters quickly.

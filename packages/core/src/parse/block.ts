@@ -51,7 +51,7 @@ import type { Reference } from '../syntax/link.ts';
 import type { Block } from './block-data.ts';
 import type { BlockTree } from './block-tree.ts';
 
-// How `openBlocks` goes on after `leafStart` found a block: the line is done, it continues in the new block, or a setext
+// How `#openBlocks` goes on after `#leafStart` found a block: the line is done, it continues in the new block, or a setext
 // underline found only definitions in the paragraph above.
 const LINE_DONE = 1;
 const LINE_STARTED = 2;
@@ -79,7 +79,7 @@ export class Blocks {
 	pos = 0;
 	end = 0;
 	col = 0;
-	partial = false;
+	#partial = false;
 	first = 0;
 	firstCol = 0;
 	// Where the last run of `-`, `*` or `_` that didn't make a thematic break ended.
@@ -92,7 +92,7 @@ export class Blocks {
 	readonly directives: number[] = [];
 	// After a blank line, the position on the stack of the innermost quote or directive, which keeps the blank line from
 	// spreading the lists around it, or 1, as the root isn't a list. `Infinity` after any other line.
-	blankDepth: number = Infinity;
+	#blankDepth: number = Infinity;
 	lineSpace = false;
 	lineBlocks: Block = ROOT_BLOCK;
 
@@ -117,7 +117,7 @@ export class Blocks {
 		const parent = this.tip;
 		const block = this.data.add(kind, start, parent);
 
-		if (this.stack.length > this.blankDepth && this.data.prev(block) !== 0) {
+		if (this.stack.length > this.#blankDepth && this.data.prev(block) !== 0) {
 			this.data.spread(parent, this.stack[this.stack.length - 2]);
 		}
 
@@ -143,7 +143,7 @@ export class Blocks {
 					this.directives.pop();
 					break;
 				case PARAGRAPH:
-					this.closeParagraph(block);
+					this.#closeParagraph(block);
 					break;
 				case CODE:
 					data.cutText(block, 0, data.count(block));
@@ -152,7 +152,7 @@ export class Blocks {
 		}
 	}
 
-	closeParagraph(block: Block): void {
+	#closeParagraph(block: Block): void {
 		const data = this.data;
 		const parent = this.tip;
 		const prev = data.prev(block);
@@ -198,7 +198,7 @@ export class Blocks {
 	skipIndent(): void {
 		this.pos = this.first;
 		this.col = this.firstCol;
-		this.partial = false;
+		this.#partial = false;
 	}
 
 	advance(columns: number): void {
@@ -208,14 +208,14 @@ export class Blocks {
 
 			if (width > left) {
 				this.col += left;
-				this.partial = true;
+				this.#partial = true;
 
 				return;
 			}
 
 			this.pos++;
 			this.col += width;
-			this.partial = false;
+			this.#partial = false;
 			left -= width;
 		}
 	}
@@ -233,8 +233,8 @@ export class Blocks {
 		this.tree?.paragraphLine(this, block);
 	}
 
-	appendRest(block: Block): void {
-		if (!this.partial) {
+	#appendRest(block: Block): void {
+		if (!this.#partial) {
 			this.data.appendLine(block, this.pos, this.end);
 
 			return;
@@ -250,7 +250,7 @@ export class Blocks {
 		this.pos = start;
 		this.end = end;
 		this.col = 0;
-		this.partial = false;
+		this.#partial = false;
 		this.scanIndent();
 
 		let depth = continueContainers(this);
@@ -261,22 +261,22 @@ export class Blocks {
 				this.close(depth);
 			}
 
-			depth = this.openBlocks(depth);
+			depth = this.#openBlocks(depth);
 		}
 
 		if (depth !== 0) {
-			this.addLine(depth);
+			this.#addLine(depth);
 		}
 
 		// A blank line in a fence is content, and an empty item starts with one that separates nothing.
-		this.blankDepth =
+		this.#blankDepth =
 			this.first === end && !this.emptyItem && this.tipKind !== FENCE
 				? Math.max(this.quotes.at(-1) ?? 1, this.directives.at(-1) ?? 1)
 				: Infinity;
 	}
 
 	// Returns the new depth, or 0 if the line is done.
-	openBlocks(from: number): number {
+	#openBlocks(from: number): number {
 		const source = this.source;
 		const end = this.end;
 		let depth = from;
@@ -295,7 +295,7 @@ export class Blocks {
 			const parentDepth = interrupt || kind === LIST || kind === TABLE ? depth - 1 : depth;
 
 			if (indent >= TAB_WIDTH) {
-				return this.indentedCodeStart(depth, parentDepth);
+				return this.#indentedCodeStart(depth, parentDepth);
 			}
 
 			if (code === GREATER_THAN_SIGN) {
@@ -308,7 +308,7 @@ export class Blocks {
 				continue;
 			}
 
-			const started = this.leafStart(depth, parentDepth, interrupt);
+			const started = this.#leafStart(depth, parentDepth, interrupt);
 
 			if (started === LINE_DONE) {
 				return 0;
@@ -343,7 +343,7 @@ export class Blocks {
 	}
 
 	// Indented code can't interrupt a paragraph, also not one this line would continue lazily.
-	indentedCodeStart(depth: number, parentDepth: number): number {
+	#indentedCodeStart(depth: number, parentDepth: number): number {
 		if (this.tipKind === PARAGRAPH) {
 			return depth;
 		}
@@ -351,7 +351,7 @@ export class Blocks {
 		this.close(parentDepth);
 
 		// Like remark, code starts after a tab that a container partly used.
-		const start = this.partial ? this.pos + 1 : this.pos;
+		const start = this.#partial ? this.pos + 1 : this.pos;
 
 		this.advance(TAB_WIDTH);
 		this.push(CODE, start);
@@ -359,9 +359,9 @@ export class Blocks {
 		return this.stack.length;
 	}
 
-	// Outside `openBlocks` so that the first block of each kind deoptimizes only this function. Returns 0 if nothing
-	// starts, or how `openBlocks` goes on.
-	leafStart(depth: number, parentDepth: number, interrupt: boolean): number {
+	// Outside `#openBlocks` so that the first block of each kind deoptimizes only this function. Returns 0 if nothing
+	// starts, or how `#openBlocks` goes on.
+	#leafStart(depth: number, parentDepth: number, interrupt: boolean): number {
 		const source = this.source;
 		const first = this.first;
 		const end = this.end;
@@ -396,7 +396,7 @@ export class Blocks {
 		}
 	}
 
-	addLine(depth: number): void {
+	#addLine(depth: number): void {
 		const end = this.end;
 		const blank = this.first === end;
 
@@ -414,7 +414,7 @@ export class Blocks {
 
 		switch (kind) {
 			case CODE:
-				this.appendRest(block);
+				this.#appendRest(block);
 
 				if (!blank) {
 					data.setCount(block, data.textLength(block));
@@ -422,10 +422,10 @@ export class Blocks {
 
 				break;
 			case FENCE:
-				this.appendRest(block);
+				this.#appendRest(block);
 				break;
 			case HTML:
-				this.appendRest(block);
+				this.#appendRest(block);
 
 				if (endsHtml(data.count(block), this.source, this.pos, end)) {
 					data.setStop(block, end);

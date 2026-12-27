@@ -72,9 +72,7 @@ export function parseFootnoteReference(inline: Inline, text: string, i: number, 
 }
 
 export function renderFootnoteReference(notes: FootnoteIds, key: string, alt: number): string {
-	const link = footnoteLink(notes, key);
-
-	return alt === 0 ? '<sup>' + link + '</sup>' : '';
+	return alt === 0 ? '<sup>' + footnoteLink(notes, key) + '</sup>' : '';
 }
 
 // Nothing if a plugin removed the footnote.

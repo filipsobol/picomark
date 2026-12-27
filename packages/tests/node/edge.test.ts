@@ -117,13 +117,11 @@ test('reference and footnote labels keep dotless i apart from i, like cmark', ()
 	expect(notes).not.toContain('"value":"b "');
 });
 
-test('a footnote reference in an image description adds the footnotes section, as on GitHub', () => {
+// Unlike on GitHub, where the footnote links back to a reference that isn't on the page.
+test('a footnote reference in an image description is ignored, as in remark-rehype', () => {
 	const input = '![a[^1]](x.png)\n\n[^1]: note\n';
 
-	expect(markdownToHtml(input)).toMatch(
-		/^<p><img src="x.png" alt="a" \/><\/p>\n<section data-footnotes class="footnotes">/,
-	);
-	// markdownToHast follows remark-rehype, which leaves the section out.
+	expect(renderBoth(input)).toBe('<p><img src="x.png" alt="a" /></p>\n');
 	expect(markdownToHast(input).children).toHaveLength(1);
 });
 
