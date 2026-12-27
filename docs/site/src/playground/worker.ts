@@ -33,19 +33,10 @@ function load(version: string): Promise<Library> {
 		: import(/* @vite-ignore */ new URL(`/releases/${version}.js`, location.origin).href);
 }
 
-function createPlugins(
-	release: Library,
-	names: readonly (keyof Library)[],
-	enabled: Request['plugins'],
-	version: string,
-) {
+function createPlugins(release: Library, names: readonly (keyof Library)[], enabled: Request['plugins']) {
 	return names
 		.filter((name) => name in enabled)
 		.map((name) => {
-			if (!(name in release)) {
-				throw new Error(`picomark ${version} doesn't have the ${name} plugin`);
-			}
-
 			try {
 				return (release[name] as (options: object) => never)(enabled[name]);
 			} catch (error) {
@@ -64,8 +55,8 @@ async function convert({ version, from, output, input, options, plugins }: Reque
 	const run = release[functions[output]!] as (input: string, options: object) => unknown;
 	const allOptions = {
 		...options,
-		plugins: createPlugins(release, PLUGINS.plugins, plugins, version),
-		syntax: createPlugins(release, PLUGINS.syntax, plugins, version),
+		plugins: createPlugins(release, PLUGINS.plugins, plugins),
+		syntax: createPlugins(release, PLUGINS.syntax, plugins),
 	};
 	const start = performance.now();
 	const result = run(input, allOptions);

@@ -162,6 +162,19 @@
 
 		& label {
 			@apply flex min-h-8 items-center justify-between gap-3 text-muted;
+
+			&[data-since]:has(:disabled) {
+				@apply opacity-60;
+
+				&::after {
+					@apply -order-1 ml-auto text-xs;
+					content: attr(data-since) '+';
+				}
+
+				& code {
+					@apply -order-2;
+				}
+			}
 		}
 
 		& code {

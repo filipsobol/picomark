@@ -180,6 +180,37 @@ describe.concurrent.each([
 		}
 	});
 
+	test('enables only the plugins and options that the version has', async ({ expect }) => {
+		const page = await open({ input: 'a\nb', output: 'html', version: '0.2.0', breaks: '1', cjk: '1' });
+		const version = page.locator('[name=version]');
+		const output = () => page.locator('#text').textContent();
+
+		await page.locator('#run').click();
+		await expect.poll(output).toBe('<p>a\nb</p>\n');
+		expect(await page.locator('[name=breaks]').isDisabled()).toBe(true);
+		expect(await page.getByText('always keep raw HTML').isVisible()).toBe(true);
+
+		// The choice comes back with a version that has it.
+		await version.selectOption('0.4.0');
+		await expect.poll(output).toBe('<p>a<br />\nb</p>\n');
+
+		await version.selectOption('0.5.0');
+		expect(await page.getByText('always keep raw HTML').isVisible()).toBe(false);
+
+		const releases = readdirSync(join(DIST, 'releases')).map((file) => file.replace('.js', ''));
+
+		for (const release of releases) {
+			await version.selectOption(release);
+
+			const library: object = await import(join(DIST, 'releases', `${release}.js`));
+			const plugins = await page
+				.locator('[data-plugin]')
+				.evaluateAll((inputs) => (inputs as HTMLInputElement[]).map(({ name, disabled }) => [name, !disabled]));
+
+			expect(plugins).toEqual(plugins.map(([name]) => [name, (name as string) in library]));
+		}
+	});
+
 	test('keeps hostile links contained', async ({ expect }) => {
 		const page = await open({ input: HOSTILE });
 
