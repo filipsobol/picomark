@@ -32,7 +32,7 @@ frontmatter?: boolean; // Default: true
 
 Frontmatter is a block of metadata at the start of a document, between `---` lines for YAML or `+++` lines for TOML:
 
-```
+```md
 ---
 title: Hello
 ---

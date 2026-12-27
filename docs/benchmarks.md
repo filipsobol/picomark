@@ -59,7 +59,7 @@ A new Node.js process imports the library and renders one file, as a command-lin
 
 Medians of 20 runs. † varied by more than 5% between runs.
 
-#### `diagnostics_channel.md` from the Node.js docs (40 kB)
+**`diagnostics_channel.md` from the Node.js docs (40 kB)**
 
 | Library | Import (ms) | First render (ms) | Total (ms) |
 | --- | ---: | ---: | ---: |
@@ -75,7 +75,7 @@ Medians of 20 runs. † varied by more than 5% between runs.
 | tanstack-markdown | 3.6 † | 12 † | 15 † |
 | unified | 59 | 60 | 120 |
 
-#### The inquirer 15.0.0 README (22 kB)
+**The inquirer 15.0.0 README (22 kB)**
 
 | Library | Import (ms) | First render (ms) | Total (ms) |
 | --- | ---: | ---: | ---: |
@@ -113,7 +113,7 @@ The charts show the most memory that the process of the static site build used, 
 
 Medians of 10 runs. † varied by more than 5% between runs.
 
-#### Node.js docs (3.9 MB)
+**Node.js docs (3.9 MB)**
 
 | Library | Total, import included (ms) | Import (ms) | Server pass (ms) | Server speed (MB/s) | Peak memory (MiB) | Held after build (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -129,7 +129,7 @@ Medians of 10 runs. † varied by more than 5% between runs.
 | tanstack-markdown | 158 | 3.4 † | 100 | 39 | 147 | 87 † |
 | unified | 2,044 | 59 † | 1,845 | 2.1 | 321 | 247 |
 
-#### npm READMEs (2.4 MB)
+**npm READMEs (2.4 MB)**
 
 | Library | Total, import included (ms) | Import (ms) | Server pass (ms) | Server speed (MB/s) | Peak memory (MiB) | Held after build (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

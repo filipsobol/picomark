@@ -197,7 +197,7 @@ function buildSections(builds, charts, cold) {
 		...details('Static build, server and memory details', [
 			`Medians of ${rounds(builds)} runs. ${VARIATION_NOTE}`,
 			...byCorpus.flatMap((own) => [
-				`#### ${corpusName(own)}\n`,
+				`**${corpusName(own)}**\n`,
 				detailTable(
 					own,
 					[
@@ -253,7 +253,7 @@ function coldSection(colds, charts) {
 		...details('Command-line tool details', [
 			`Medians of ${rounds(colds)} runs. ${VARIATION_NOTE}`,
 			...byCorpus.flatMap((own) => [
-				`#### ${coldFile(own)}\n`,
+				`**${coldFile(own)}**\n`,
 				detailTable(own, ['Import (ms)', 'First render (ms)', 'Total (ms)'], (runs) => [
 					medianOf(runs, (run) => run.importMs),
 					medianOf(runs, (run) => run.firstMs),

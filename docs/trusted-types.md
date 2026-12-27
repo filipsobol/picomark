@@ -2,7 +2,7 @@
 
 [Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API) is a browser feature that protects pages against cross-site scripting (XSS). Pages turn it on with a Content Security Policy (CSP):
 
-```
+```text
 Content-Security-Policy: require-trusted-types-for 'script'
 ```
 
@@ -22,7 +22,7 @@ On a page that enforces Trusted Types:
 
 A CSP can list which policies the page allows, with `trusted-types`. If yours does, add `picomark` to the list:
 
-```
+```text
 Content-Security-Policy: require-trusted-types-for 'script'; trusted-types my-app picomark
 ```
 

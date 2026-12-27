@@ -136,7 +136,7 @@ Every hot-path optimization must be backed by measurements. Less code is worth s
 
 ## Code style
 
-`oxfmt` and `oxlint` check the formatting, and how long and complex the code is. These rules aren't checked automatically:
+`oxfmt` and `oxlint` check the formatting, and how long and complex the code is. ESLint checks the Markdown files, with our own `@picomark/eslint-parser`. These rules aren't checked automatically:
 
 - Disable a limit on length or complexity only when splitting the code would measurably hurt speed or memory, or break up a class with shared state. When you disable any lint rule, give the reason: `// oxlint-disable-next-line max-params -- …`.
 - If much of a file is copied or translated from another project, start the file with a `Derived from X` comment, and credit the project in the `LICENSE` of the package. Code that only behaves the same, or shares a few lines, needs neither.
