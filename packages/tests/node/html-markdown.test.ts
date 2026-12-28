@@ -289,6 +289,15 @@ test('htmlToMarkdown takes the language of a pre from the first language class o
 	);
 });
 
+test.each([
+	['<pre data-language=js><code>a</code></pre>', 'js'],
+	['<pre><code data-lang="py x">a</code></pre>', 'py'],
+	['<pre data-language=js lang=en><code>a</code></pre>', 'js'],
+	['<pre data-lang=js><code class=language-ts>a</code></pre>', 'ts'],
+])('htmlToMarkdown takes the language of a pre from data attributes, if no class has it: %s', (html, lang) => {
+	expect(htmlToMarkdown(html)).toBe('```' + lang + '\na\n```\n');
+});
+
 test('htmlToMarkdown takes only the first word of the lang of a pre as its language', () => {
 	expect(htmlToMarkdown('<pre lang=" js&#10;x">a</pre>')).toBe('```js\na\n```\n');
 });

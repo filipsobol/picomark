@@ -327,13 +327,18 @@ export class Converter {
 	code(n: number): void {
 		const hast = this.hast;
 		const pre = hast.tag(n) === 'pre';
-		// Unlike hast-util-to-mdast, also `lang-x`, and on the `pre` or in its `lang`, as highlighters and GitHub write it,
-		// though `lang` normally names a natural language. Only its first word, as the rest would be read as meta.
+		// hast-util-to-mdast only reads `language-x` classes on the `code`. Highlighters and GitHub also write the language
+		// in the other places read here. Only the first word of an attribute counts, as the rest would become meta.
 		const elements = pre ? [...childList(hast, n).filter((child) => hast.is(child, 'code')), n] : [];
 		const classes = elements.flatMap((element) => spaceSeparated(hast.attribute(element, 'class') ?? ''));
 		const name = classes.find((value) => value.startsWith('language-') || value.startsWith('lang-'));
+		const attribute = elements
+			.flatMap((element) => [hast.attribute(element, 'data-language'), hast.attribute(element, 'data-lang')])
+			.find(Boolean);
 		const lang =
-			name?.slice(name.indexOf('-') + 1) || (pre && spaceSeparated(hast.attribute(n, 'lang') ?? '')[0]) || null;
+			name?.slice(name.indexOf('-') + 1) ||
+			spaceSeparated(attribute || (pre && hast.attribute(n, 'lang')) || '')[0] ||
+			null;
 		const value = trimTrailingLines(toText(hast, n));
 
 		this.out.push(this.make(CODE, codeFlags(value), value, lang, n));

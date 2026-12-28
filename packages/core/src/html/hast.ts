@@ -45,6 +45,8 @@ const ATTRIBUTES = new Set([
 	'checked',
 	'class',
 	'colspan',
+	'data-lang',
+	'data-language',
 	'data-mdast',
 	'disabled',
 	'hidden',
