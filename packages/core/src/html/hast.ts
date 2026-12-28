@@ -54,6 +54,7 @@ const ATTRIBUTES = new Set([
 	'multiple',
 	'open',
 	'poster',
+	'role',
 	'rowspan',
 	'selected',
 	'size',

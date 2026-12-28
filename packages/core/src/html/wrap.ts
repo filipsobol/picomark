@@ -1,6 +1,6 @@
 // Derived from hast-util-to-mdast 10.1.4 (MIT, © Titus Wormer, Seth Vincent); see LICENSE.
 
-import { BREAK, DELETE, LINK, LIST, PARAGRAPH, TEXT, hasChildren, moveChildren, phrasingKind } from '../tree/arena.ts';
+import { BREAK, LINK, LIST, PARAGRAPH, TEXT, attentionKind, hasChildren, phrasingKind } from '../tree/arena.ts';
 import { whitespace } from './text.ts';
 import type { Kind, Tree } from '../tree/arena.ts';
 import type { Hast } from './hast.ts';
@@ -84,8 +84,9 @@ export function specificContent(tree: Tree, nodes: number[], kind: Kind): number
 	return results;
 }
 
-// Whether a node is flow content or contains some. `known` remembers the answers for nested calls, which `wrap`
-// makes for each link or delete inside another. Recursion is bounded by the nesting limit of `Hast`.
+// Whether a node is flow content or contains some, other than empty elements, so that those don't split the text around
+// them. `known` remembers the answers for nested calls, which `wrap` makes for each link or formatting inside another.
+// Recursion is bounded by the nesting limit of `Hast`.
 export function hasFlow(tree: Tree, n: number, known?: Map<number, boolean>): boolean {
 	let found = known?.get(n);
 
@@ -95,7 +96,7 @@ export function hasFlow(tree: Tree, n: number, known?: Map<number, boolean>): bo
 
 		const kind = tree.kind(n);
 
-		found = !phrasingKind(kind);
+		found = !phrasingKind(kind) && (!hasChildren(kind) || tree.first(n) !== 0);
 
 		for (let child = hasChildren(kind) ? tree.first(n) : 0; child && !found; child = tree.next(child)) {
 			found = hasFlow(tree, child, known);
@@ -108,8 +109,8 @@ export function hasFlow(tree: Tree, n: number, known?: Map<number, boolean>): bo
 }
 
 // Implied paragraphs (hast-util-to-mdast's `wrap`): groups runs of phrasing content in paragraphs, or in copies of a
-// link or delete `parent`, which also go inside each flow child. A link or delete with flow inside is grouped first,
-// with itself as `parent`, and its parts then join the run around it.
+// link or formatting `parent`, which also go around the phrasing content in each flow child. A link or formatting with
+// flow inside is grouped first, with itself as `parent`, and its parts then join the run around it.
 export function wrap(tree: Tree, nodes: number[], parent = 0, flow: Map<number, boolean> = new Map()): number[] {
 	const result: number[] = [];
 	const queue: number[] = [];
@@ -117,10 +118,10 @@ export function wrap(tree: Tree, nodes: number[], parent = 0, flow: Map<number, 
 	for (const node of nodes) {
 		const kind = tree.kind(node);
 
-		if ((kind === DELETE || kind === LINK) && hasFlow(tree, node, flow)) {
+		if ((kind === LINK || attentionKind(kind)) && hasFlow(tree, node, flow)) {
 			const parts = wrap(tree, childList(tree, node), node, flow);
 
-			// The parts of a link or delete go through every level around it.
+			// The parts of a link or formatting go through every level around it.
 			tree.budget.spend(parts.length);
 
 			for (const part of parts) {
@@ -135,7 +136,21 @@ export function wrap(tree: Tree, nodes: number[], parent = 0, flow: Map<number, 
 		phrasingRun(tree, queue, result, parent);
 	}
 
-	return result;
+	if (!parent) {
+		return result;
+	}
+
+	return result.map((node) => {
+		if (phrasingKind(tree.kind(node)) || !hasChildren(tree.kind(node))) {
+			return node;
+		}
+
+		const copy = shallowCopy(tree, node);
+
+		append(tree, copy, wrap(tree, childList(tree, node), parent, flow));
+
+		return copy;
+	});
 }
 
 function addPart(tree: Tree, node: number, queue: number[], result: number[], parent: number): void {
@@ -150,26 +165,18 @@ function addPart(tree: Tree, node: number, queue: number[], result: number[], pa
 		queue.length = 0;
 	}
 
-	if (node === EDGE) {
-		return;
-	}
-
-	if (!parent || !hasChildren(tree.kind(node))) {
+	if (node !== EDGE) {
 		result.push(node);
-
-		return;
 	}
-
-	const copy = shallowCopy(tree, parent);
-	const child = shallowCopy(tree, node);
-
-	moveChildren(tree, node, copy);
-	tree.append(child, copy);
-	result.push(child);
 }
 
 function phrasingRun(tree: Tree, queue: number[], result: number[], parent: number): void {
 	if (parent) {
+		// Line breaks next to a block don't show.
+		if (queue.every((node) => tree.kind(node) === BREAK)) {
+			return;
+		}
+
 		const copy = shallowCopy(tree, parent);
 
 		append(tree, copy, queue);

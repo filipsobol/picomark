@@ -48,6 +48,10 @@ Other HTML gives you cleaner Markdown:
 | `one<br>two` in a table cell | `one two` | `one<br>two` |
 | `<a href="/x" aria-label="GitHub"><svg></svg></a>` | `[](/x)` | `[GitHub](/x)` |
 | `<p>a <menuitem>b</menuitem></p>`, and other obsolete elements whose text browsers show | `a` | `a b` |
+| `<b><p>one</p><p>two</p></b>` | `**one two**` | Two bold paragraphs |
+| Tables with `role="presentation"` or another table in them | A table with plain text | The content, without the table |
+| `<table>` with a `<caption>` | No caption | The caption as a paragraph before the table |
+| `<iframe src="/x">` without a `title` | Nothing | `[/x](/x)` |
 | Task lists from rich-text editors | `* \[x]`, with the text below it | `* [x] Done` |
 
 You can't add handlers for HTML elements, as you can in `rehype-remark`. Change the result with a [plugin](writing-plugins.md), or the HTML before you convert it.

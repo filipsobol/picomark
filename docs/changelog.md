@@ -4,6 +4,20 @@ picomark is new, and its API may still change before 1.0.
 
 All packages share one version. Changes go under "Unreleased" until the next release, and the release workflow copies each version's section into its GitHub release.
 
+## Unreleased
+
+### Fixes
+
+`htmlToMarkdown` and `htmlToMdast` now keep more of the page:
+
+- **Text from Google Docs:** pasted text is no longer all bold and in one paragraph.
+- **Blocks in bold or italic:** each block is now formatted on its own. Before, `<b><p>one</p><p>two</p></b>` became `**one two**`.
+- **Lists and tables in links, bold, italic or strikethrough:** they stay lists and tables. Before, their text ended up in one item, cell or line.
+- **Tables for layout:** tables with `role="presentation"` or `role="none"`, and tables that contain another table, are replaced by their content. Before, headings and lists in them became plain text.
+- **Table captions:** a `<caption>` is now a paragraph before the table. Before, it was lost.
+- **Frames:** an `<iframe>` without a `title` is now a link with its URL as the text. Before, it was lost. Frames with URLs such as `javascript:` are now left out.
+- **Images without a URL:** they are replaced by their `alt` text. Before, `<img alt="x">` became `![x]()`.
+
 ## 0.5.1
 
 ### New `@picomark/plugin-cjk` package

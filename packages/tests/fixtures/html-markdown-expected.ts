@@ -19,7 +19,8 @@ export const differences: Map<string, string> = new Map([
 	// Markdown output: phrasing in a list item becomes a paragraph, and list items outside a list get one.
 	['list content outside items', '* text\n\n  a\n\n  more\n\n1. **x**\n'],
 	['list items outside lists', '* a\n* b\n\n  c\n* d\n'],
-	['unclosed elements at end of file', '* **a b c**\n'],
+	// HTML to Markdown: formatting and links go into the blocks in them.
+	['unclosed elements at end of file', '* **a**\n  > **b**\n  >\n  > |       |\n  > | ----- |\n  > | **c** |\n'],
 	['table in paragraph, quirks', 'a b c\n'],
 	// Markdown output: blocks in table cells are written on lines of their own, with `<br>` between them.
 	['table cell content', '|        |   |      |\n| ------ | - | ---- |\n| a<br>b | x | a\\|b |\n'],
@@ -35,8 +36,13 @@ export const differences: Map<string, string> = new Map([
 	['links', '[rel](/x) [abs](https://e.com "t t") none [empty]() [space](a%20b)\n'],
 	['link and image urls', '[e](https://e.com/%E2%82%AC?q=a%20b) [pct](/%E2%82%AC) ![i](/a%20b.png) named\n'],
 	// HTML to Markdown: white space in text, inline code and table cells is collapsed as HTML shows it.
-	['table nested', '|        |     |\n| ------ | --- |\n| in x y | out |\n'],
 	['whitespace in cells', '|       |     |\n| ----- | --- |\n| `a b` | c d |\n'],
+	// HTML to Markdown: a table with a table in it gives way to its content, and captions are kept.
+	['table nested', '|    |   |\n| -- | - |\n| in | x |\n| y  |   |\n\nout\n'],
+	['table caption and colgroup', 'cap\n\n|   |\n| - |\n| x |\n'],
+	// HTML to Markdown: images without a URL become their description, and frames without a title show their URL.
+	['images', '![A b](a.png "T") ![](b.png) x\n'],
+	['iframe', '[Frame title](f.html) [f.html](f.html)\n'],
 	// HTML to Markdown: hidden elements are left out.
 	['hidden', 'ab c\n'],
 	['display none', 'a cd\n'],
@@ -61,6 +67,11 @@ export const treeDifferences: Set<string> = new Set([
 	'links',
 	'link and image urls',
 	'table nested',
+	'table caption and colgroup',
+	'images',
+	'iframe',
+	'link around flow',
+	'unclosed elements at end of file',
 	'whitespace in cells',
 	'hidden',
 	'display none',
