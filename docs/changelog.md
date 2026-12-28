@@ -16,6 +16,7 @@ All packages share one version. Changes go under "Unreleased" until the next rel
 - **Tables for layout:** tables with `role="presentation"` or `role="none"`, and tables that contain another table, are replaced by their content. Before, headings and lists in them became plain text.
 - **Table captions:** a `<caption>` is now a paragraph before the table. Before, it was lost.
 - **Frames:** an `<iframe>` without a `title` is now a link with its URL as the text. Before, it was lost. Frames with URLs such as `javascript:` are now left out.
+- **Code languages:** the language of a code block is now also read from `data-language` and `data-lang`, as some syntax highlighters write it.
 - **Images without a URL:** they are replaced by their `alt` text. Before, `<img alt="x">` became `![x]()`.
 
 ## 0.5.1
