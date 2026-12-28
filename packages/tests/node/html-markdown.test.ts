@@ -384,9 +384,39 @@ test.each([
 });
 
 test.each([
-	['<b><pre>\t</pre></b>', '**` `**\n'],
+	['<b><pre>\t</pre></b>', '```\n\t\n```\n'],
 	['<ul><li><blockquote>a</blockquote><blockquote>b</blockquote></li></ul>', '* > a\n\n  > b\n'],
 ])('htmlToMarkdown keeps blocks in formatting and items apart: %j', (html, markdown) => {
+	expect(htmlToMarkdown(html)).toBe(markdown);
+});
+
+test.each([
+	// As Google Docs copies it.
+	['<b style="font-weight:normal;"><h1>T</h1><p>a <b>b</b></p></b>', '# T\n\na **b**\n'],
+	['<b style="font-weight:400">a</b> <b style="font-weight:600">b</b>', 'a **b**\n'],
+	['<b><p>one</p><p>two</p></b>', '**one**\n\n**two**\n'],
+	['<b><p>one</p><br></b>two', '**one**\n\ntwo\n'],
+	['<a href=u><p>one</p><br></a>', '[one](u)\n'],
+	['<em><h2>a</h2>b</em>', '## *a*\n\n*b*\n'],
+	['<a href=u><ul><li>a<ul><li>b</ul><li>c</ul></a>', '* [a](u)\n  * [b](u)\n* [c](u)\n'],
+	['<del><ol start=3><li>a<li>b</ol></del>', '3. ~~a~~\n4. ~~b~~\n'],
+	['<b><table><tr><th>a<th>b<tr><td>c</table></b>', '| **a** | **b** |\n| ----- | ----- |\n| **c** |       |\n'],
+])('htmlToMarkdown keeps the blocks in links and formatting: %s', (html, markdown) => {
+	expect(htmlToMarkdown(html)).toBe(markdown);
+});
+
+test.each([
+	['<table role=presentation><tr><td><h1>a</h1><td>b<tr><td><ul><li>c</ul></table>', '# a\n\nb\n\n* c\n'],
+	['<table><tr><td><h1>a</h1><td><table><tr><th>b</table></table>', '# a\n\n| b |\n| - |\n'],
+	['<table><tr><th>a<tr><td><table hidden><tr><td>b</table>c</table>', '| a |\n| - |\n| c |\n'],
+])('htmlToMarkdown writes the content of tables for layout without the table: %s', (html, markdown) => {
+	expect(htmlToMarkdown(html)).toBe(markdown);
+});
+
+test.each([
+	['<table><caption><p>a <b>b</b></p></caption><tr><th>c</table>', 'a **b**\n\n| c |\n| - |\n'],
+	['<table><caption hidden>a</caption><tr><th>c</table>', '| c |\n| - |\n'],
+])('htmlToMarkdown writes the caption of a table before it: %s', (html, markdown) => {
 	expect(htmlToMarkdown(html)).toBe(markdown);
 });
 
@@ -427,12 +457,12 @@ test.each([
 	[
 		'a block quote in strong',
 		'<b><blockquote><code>a<br>b &lt;img src=x&gt;</code></blockquote></b>',
-		'**`a b <img src=x>`**\n',
+		'> **`a b <img src=x>`**\n',
 	],
 	[
 		'a block quote in a link',
 		'<a href="v" title="&lt;img src=x&gt;"><em>a<blockquote>b<br>c</blockquote></em></a>',
-		'[*a b\\\nc*](v "\\<img src=x>")\n',
+		'[*a*](v "\\<img src=x>")\n\n> [*b\\\n> c*](v "\\<img src=x>")\n',
 	],
 	['an empty code span before another', '<p><code></code><code>&lt;img src=x&gt;</code></p>', '`<img src=x>`\n'],
 	[
@@ -477,11 +507,7 @@ test.each([
 		'``<img src=x>`y``\n',
 	],
 	['an emptied element between ! and a link', '<div>!<u><dt></dt></u><a href="v">a</a></div>', '\\![a](v)\n'],
-	[
-		'an emptied element in a list item',
-		'<ul><li>&lt;<em><table></table></em>img src=x&gt;</li></ul>',
-		'* \\<img src=x>\n',
-	],
+	['an emptied element in a list item', '<ul><li>&lt;<em><ul></ul></em>img src=x&gt;</li></ul>', '* \\<img src=x>\n'],
 	[
 		'an emptied element in a table cell',
 		'<table><tr><td>&lt;<b><ul></ul></b>img src=x&gt;</td></tr></table>',
@@ -599,13 +625,18 @@ test('line breaks in table cells are written as <br>', () => {
 	expect(row('a&lt;img src=x<br>onerror=y>')).toBe('| a\\<img src=x<br>onerror=y> |');
 });
 
-test('htmlToMarkdown links media only to http, https and relative URLs', () => {
+test('htmlToMarkdown links media and frames only to http, https and relative URLs', () => {
 	expect(htmlToMarkdown('<video src=" java&#10;script:alert(1)">play <b>it</b></video>')).toBe('play **it**\n');
 	expect(htmlToMarkdown('<audio><source src="javascript:alert(1)">play</audio>')).toBe('play\n');
 	expect(htmlToMarkdown('<video src=httpx:a>play</video>')).toBe('play\n');
 	expect(htmlToMarkdown('<video src=//a/v.mp4>a</video> <audio src=HTTPS://a/b>b</audio>')).toBe(
 		'[a](//a/v.mp4) [b](HTTPS://a/b)\n',
 	);
+	expect(htmlToMarkdown('<iframe src="javascript:alert(1)" title=t></iframe><iframe src=about:blank></iframe>')).toBe(
+		'',
+	);
+	expect(htmlToMarkdown('<a href=u>a<iframe src=v></iframe></a>')).toBe('[a](u)\n');
+	expect(htmlToMarkdown('<iframe src=https://a.co/b></iframe>')).toBe('<https://a.co/b>\n');
 });
 
 test.each([

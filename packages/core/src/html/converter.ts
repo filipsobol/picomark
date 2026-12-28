@@ -27,7 +27,7 @@ import {
 import { textContent } from '../tree/mdast.ts';
 import { cleanup, collapseText } from './cleanup.ts';
 import { input, select, textarea } from './forms.ts';
-import { ELEMENT, ROOT as HAST_ROOT, TEXT as HAST_TEXT, hidden, spaceSeparated } from './hast.ts';
+import { ELEMENT, ROOT as HAST_ROOT, TEXT as HAST_TEXT, hidden, spaceSeparated, styleValue } from './hast.ts';
 import { dl, list, listItem } from './lists.ts';
 import { table } from './table.ts';
 import { VISIBLE, collapse, emptyLinkLabel, toText } from './text.ts';
@@ -41,16 +41,16 @@ type Handler = (state: Converter, n: number, inFlow: boolean) => void;
 // Other elements convert to their children.
 const HANDLER_GROUPS: [string, Handler][] = [
 	[
-		'applet area basefont bgsound caption col colgroup datalist dialog embed frame frameset keygen link math menu meta noembed noframes optgroup option param script source style svg template title track',
+		'applet area basefont bgsound col colgroup datalist dialog embed frame frameset keygen link math menu meta noembed noframes optgroup option param script source style svg template title track',
 		() => {},
 	],
 	[
-		'address article aside body center div fieldset figcaption figure form footer header hgroup html legend main multicol nav picture section',
+		'address article aside body caption center div fieldset figcaption figure form footer header hgroup html legend main multicol nav picture section',
 		(state, n, inFlow) => state.flow(n, inFlow),
 	],
 	['a', (state, n) => state.a(n)],
 	['audio video', (state, n) => state.media(n)],
-	['b strong', (state, n) => state.parent(STRONG, n, state.children(n))],
+	['b strong', (state, n) => state.bold(n)],
 	['base', (state, n) => state.setBase(n)],
 	['blockquote', (state, n) => state.parent(QUOTE, n, wrap(state.tree, state.children(n)))],
 	['br', (state, n) => state.leaf(BREAK, n)],
@@ -99,11 +99,11 @@ export class Converter {
 	readonly elements: Map<number, number> = new Map();
 	// The URL of the first `base`: undefined before it, empty if it isn't an http or https one.
 	#base: string | undefined;
-	#inTable = false;
 	#inLink = false;
 	// How many texts, codes and images that show something were made.
 	#shown = 0;
 	#links = 0;
+	#tables = 0;
 
 	constructor(hast: Hast, tree: Tree) {
 		this.hast = hast;
@@ -159,11 +159,24 @@ export class Converter {
 			if (handler) {
 				handler(this, n, inFlow);
 			} else {
-				// The nodes stay on `out` for the element around `n`, as taking them would copy them at every level.
-				for (let child = hast.first(n); child; child = hast.next(child)) {
-					this.#visit(child);
-				}
+				this.#contents(n);
 			}
+		}
+	}
+
+	// The nodes stay on `out` for the element around `n`, as taking them would copy them at every level.
+	#contents(n: number): void {
+		for (let child = this.hast.first(n); child; child = this.hast.next(child)) {
+			this.#visit(child);
+		}
+	}
+
+	bold(n: number): void {
+		// Google Docs puts everything it copies in a `<b style="font-weight:normal">`.
+		if (/^(?:normal|400)$/.test(styleValue(this.hast, n, 'font-weight'))) {
+			this.#contents(n);
+		} else {
+			this.parent(STRONG, n, this.children(n));
 		}
 	}
 
@@ -227,18 +240,26 @@ export class Converter {
 	}
 
 	table(n: number): void {
-		// A table in another becomes text.
-		if (this.#inTable) {
-			this.leaf(TEXT, n, toText(this.hast, n));
+		const hast = this.hast;
+		const tree = this.tree;
+		const parts = childList(hast, n);
+
+		pushAll(this.out, this.nodes(parts.filter((part) => hast.is(part, 'caption'))));
+
+		const tables = ++this.#tables;
+		const children = this.nodes(parts.filter((part) => !hast.is(part, 'caption')));
+
+		// Unlike in hast-util-to-mdast, a table for layout, such as one with a table in it, gives way to its content.
+		if (this.#tables !== tables || /^(?:none|presentation)$/i.test(hast.attribute(n, 'role') ?? '')) {
+			for (const row of specificContent(tree, children, ROW)) {
+				for (const cell of specificContent(tree, childList(tree, row), CELL)) {
+					pushAll(this.out, wrap(tree, childList(tree, cell)));
+				}
+			}
 
 			return;
 		}
 
-		this.#inTable = true;
-
-		const children = this.children(n);
-
-		this.#inTable = false;
 		table(this, n, children);
 	}
 
@@ -265,9 +286,10 @@ export class Converter {
 
 	iframe(n: number): void {
 		const source = this.hast.attribute(n, 'src') || '';
+		const url = this.#resolve(source);
 
-		if (source) {
-			this.#link(n, [], this.#resolve(source), this.#shown, [this.hast.attribute(n, 'title')]);
+		if (source && webUrl(url)) {
+			this.#link(n, [], url, this.#shown, [this.hast.attribute(n, 'title'), this.#inLink ? undefined : source]);
 		}
 	}
 
@@ -295,7 +317,7 @@ export class Converter {
 		const url = this.#resolve(source);
 
 		// Unlike in hast-util-to-mdast, only http, https and relative URLs get a link: media never run a `javascript:` one.
-		if (!source || !/^https?:$/.test(URL.parse(url, 'http://a')?.protocol ?? '')) {
+		if (!source || !webUrl(url)) {
 			return pushAll(this.out, nodes);
 		}
 
@@ -405,6 +427,10 @@ export class Converter {
 		const alt = collapse(this.hast.attribute(n, 'alt'));
 		const url = this.#resolve(this.hast.attribute(n, 'src'));
 
+		if (!url) {
+			return this.leaf(TEXT, n, alt);
+		}
+
 		this.out.push(this.#image(url, collapse(this.hast.attribute(n, 'title')) || null, alt, n));
 	}
 
@@ -422,6 +448,11 @@ export class Converter {
 
 		return URL.parse(url, this.#base)?.href ?? url;
 	}
+}
+
+// Whether a URL is an http, https or relative one.
+function webUrl(url: string): boolean {
+	return /^https?:$/.test(URL.parse(url, 'http://a')?.protocol ?? '');
 }
 
 function trimTrailingLines(value: string): string {

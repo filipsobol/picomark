@@ -153,8 +153,8 @@ test('htmlToMarkdown reads the content of a noscript in the page like the same H
 	expect(htmlToMarkdown(div)).toBe(htmlToMarkdown(html));
 
 	// Scripts can add elements to it.
-	div.querySelector('noscript')!.replaceChildren(Object.assign(new Image(), { alt: 'y' }));
-	expect(htmlToMarkdown(div)).toBe('a![y]()b\n');
+	div.querySelector('noscript')!.replaceChildren(Object.assign(new Image(), { alt: 'y', src: 'y.png' }));
+	expect(htmlToMarkdown(div)).toBe('a![y](y.png)b\n');
 });
 
 test('htmlToMarkdown leaves out what scripts add to elements without content in HTML', () => {
