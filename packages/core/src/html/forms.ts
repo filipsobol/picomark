@@ -50,9 +50,7 @@ export function select(state: Converter, n: number): void {
 		}
 	}
 
-	const text = selected
-		.map((option) => collapse(toText(hast, option)) || collapse(hast.attribute(option, 'label')))
-		.join(', ');
+	const text = selected.map((option) => collapse(hast.attribute(option, 'label') || toText(hast, option))).join(', ');
 
 	if (text) {
 		state.leaf(TEXT, n, text);

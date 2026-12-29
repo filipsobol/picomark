@@ -322,6 +322,8 @@ test.each([
 	['<select><option>a<option disabled selected>b</select>', 'b\n'],
 	['<select disabled><optgroup disabled><option>a</optgroup><option>b</select>', 'b\n'],
 	['<select><option label=a></select> <select size=3><option>s</select><select></select>', 'a\n'],
+	['<select><option label="New York">NY</option></select>', 'New York\n'],
+	['<select multiple><option selected label=Canada>CA<option selected label="">Mexico</select>', 'Canada, Mexico\n'],
 	['<select multiple><option selected>x<option selected>y<option>z</select>', 'x, y\n'],
 	['<select><div><span><option>&lt;b&gt;</option></span></div><option>c</select>', '\\<b>\n'],
 	['<p>a<textarea>\n\n\nfoo</textarea></p>', 'afoo\n'],
