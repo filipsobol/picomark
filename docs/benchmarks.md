@@ -159,7 +159,7 @@ This chart shows the same for a page that also turns HTML back into Markdown, as
 
 The last two charts show what npm installs, with all dependencies.
 
-![Install size (MB, lower is better): tanstack-markdown 0.21, picomark (browser) 0.23, markdown-exit 0.56, marked 0.75, picomark (Node.js) 0.96, comark 2.7, markdown-it 2.9, unified 3.1, md4x (Zig) 3.9, Sätteri (Rust) 4.9](public/benchmarks/install-size.svg)
+![Install size (MB, lower is better): tanstack-markdown 0.21, picomark (browser) 0.22, markdown-exit 0.56, marked 0.75, picomark (Node.js) 0.96, comark 2.7, markdown-it 2.9, unified 3.1, md4x (Zig) 3.9, Sätteri (Rust) 4.9](public/benchmarks/install-size.svg)
 
 ![Packages installed (lower is better): md4x (Zig) 1, tanstack-markdown 1, picomark (browser) 2, marked 2, picomark (Node.js) 4, Sätteri (Rust) 7, markdown-exit 9, markdown-it 10, comark 10, unified 85](public/benchmarks/packages.svg)
 
@@ -169,10 +169,10 @@ The last two charts show what npm installs, with all dependencies.
 
 | Library | Packages (core) | Packages (GFM setup) | Install size (GFM setup) | Bundle min (core) | Bundle min + gzip (core) | Bundle min + gzip (GFM setup) | Native binary |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| @picomark/node | 4 | 4 | 0.96 MB | 95.8 kB | 36.9 kB | 36.9 kB | none |
+| @picomark/node | 4 | 4 | 0.96 MB | 95.7 kB | 36.9 kB | 36.9 kB | none |
 | @picomark/node/lite | 4 | 4 | 0.96 MB | 60.5 kB | 25.5 kB | 25.5 kB | none |
-| @picomark/browser | 2 | 2 | 0.23 MB | 73.7 kB | 26.6 kB | 26.6 kB | none |
-| @picomark/browser/lite | 2 | 2 | 0.23 MB | 38.5 kB | 14.8 kB | 14.8 kB | none |
+| @picomark/browser | 2 | 2 | 0.22 MB | 73.6 kB | 26.5 kB | 26.5 kB | none |
+| @picomark/browser/lite | 2 | 2 | 0.22 MB | 38.4 kB | 14.8 kB | 14.8 kB | none |
 | satteri | 7 | 7 | 4.85 MB | 75.4 kB (JS only) | 22.1 kB (JS only) | 22.1 kB (JS only) | 4.35 MB |
 | md4x | 1 | 1 | 3.92 MB | 129.8 kB (with WASM) | 104.5 kB (with WASM) | 104.5 kB (with WASM) | 0.38 MB |
 | markdown-exit | 6 | 9 | 0.56 MB | 104.1 kB | 37.3 kB | 39.3 kB | none |
@@ -184,18 +184,18 @@ The last two charts show what npm installs, with all dependencies.
 
 | HTML → Markdown | Packages | Install size | Bundle min | Bundle min + gzip |
 | --- | ---: | ---: | ---: | ---: |
-| @picomark/node/html | 4 | 0.96 MB | 256.6 kB | 78.9 kB |
-| @picomark/node/html/lite | 4 | 0.96 MB | 215.7 kB | 62.0 kB |
-| @picomark/browser/html | 2 | 0.23 MB | 70.9 kB | 25.7 kB |
-| @picomark/browser/html/lite | 2 | 0.23 MB | 52.1 kB | 19.3 kB |
+| @picomark/node/html | 4 | 0.96 MB | 257.2 kB | 79.1 kB |
+| @picomark/node/html/lite | 4 | 0.96 MB | 216.3 kB | 62.2 kB |
+| @picomark/browser/html | 2 | 0.22 MB | 71.5 kB | 25.9 kB |
+| @picomark/browser/html/lite | 2 | 0.22 MB | 52.6 kB | 19.5 kB |
 | unified | 104 | 4.23 MB | 303.4 kB | 86.3 kB |
 | turndown | 2 | 7.93 MB | 10.9 kB | 4.2 kB |
 | node-html-markdown | 12 | 1.48 MB | 231.6 kB | 87.0 kB |
 
 | Markdown ↔ HTML | Packages | Install size | Bundle min | Bundle min + gzip |
 | --- | ---: | ---: | ---: | ---: |
-| @picomark/browser | 2 | 0.23 MB | 117.0 kB | 41.8 kB |
-| @picomark/browser/lite | 2 | 0.23 MB | 85.2 kB | 31.3 kB |
+| @picomark/browser | 2 | 0.22 MB | 117.4 kB | 42.0 kB |
+| @picomark/browser/lite | 2 | 0.22 MB | 85.8 kB | 31.5 kB |
 | unified | 106 | 4.30 MB | 383.2 kB | 109.4 kB |
 | marked + turndown | 5 | 8.70 MB | 72.9 kB | 22.8 kB |
 | markdown-it + turndown | 13 | 10.88 MB | 118.1 kB | 47.3 kB |

@@ -53,10 +53,10 @@ A bundle that uses only `markdownToHtml` or `htmlToMarkdown`, without plugins, h
 
 | Entry point | `@picomark/node` | `@picomark/browser` |
 | --- | ---: | ---: |
-| No suffix | ~37 kB | ~27 kB |
-| `/lite` | ~26 kB | ~15 kB |
-| `/html` | ~79 kB | ~26 kB |
-| `/html/lite` | ~62 kB | ~20 kB |
+| No suffix | 36.9 kB | 26.5 kB |
+| `/lite` | 25.5 kB | 14.8 kB |
+| `/html` | 79.1 kB | 25.9 kB |
+| `/html/lite` | 62.2 kB | 19.5 kB |
 
 ## Plugins
 
