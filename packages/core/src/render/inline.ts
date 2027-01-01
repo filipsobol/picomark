@@ -264,9 +264,11 @@ export class InlineRenderer {
 			case INLINE_CODE:
 				return renderCodeSpan(value, alt);
 			case HTML:
-				return alt === 0
-					? renderHtml(this, value, false)
-					: escapeHtml(this.dangerous ? value : htmlText(value));
+				if (alt === 0) {
+					return renderHtml(this, value, false);
+				}
+
+				return escapeHtml(this.dangerous ? value : htmlText(value));
 			case INLINE_MATH:
 				return alt === 0 ? '<' + this.syntax![INLINE_MATH]!.html(value).join('') : escapeHtml(value);
 			default:

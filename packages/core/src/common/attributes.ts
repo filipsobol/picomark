@@ -91,7 +91,13 @@ export function attributeHtml(name: string, value: AttributeValue): string {
 		return ' ' + name;
 	}
 
-	const text = Array.isArray(value) ? value.join(COMMA_SEPARATED.has(name) ? ', ' : ' ') : String(value);
+	let text: string;
+
+	if (Array.isArray(value)) {
+		text = value.join(COMMA_SEPARATED.has(name) ? ', ' : ' ');
+	} else {
+		text = String(value);
+	}
 
 	return ' ' + name + '="' + escapeHtml(text) + '"';
 }

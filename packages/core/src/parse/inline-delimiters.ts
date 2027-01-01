@@ -220,7 +220,9 @@ function match(opener: number, closer: number): number {
 }
 
 function bottomKey(marker: number, flags: number, length: number): number {
-	return marker === TILDE
-		? TILDE_BOTTOM + length - 1
-		: (marker === LOW_LINE ? UNDERSCORE_BOTTOM : 0) + (flags & OPEN ? CAN_OPEN_BOTTOM : 0) + (length % 3);
+	if (marker === TILDE) {
+		return TILDE_BOTTOM + length - 1;
+	}
+
+	return (marker === LOW_LINE ? UNDERSCORE_BOTTOM : 0) + (flags & OPEN ? CAN_OPEN_BOTTOM : 0) + (length % 3);
 }

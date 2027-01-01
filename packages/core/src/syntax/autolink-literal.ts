@@ -165,7 +165,12 @@ export function parseLiteralAutolink(inline: Inline, text: string, i: number, be
 
 	const www = code === FULL_STOP;
 	const start = literalStart(source, i, begin, www);
-	const domain = start === -1 ? -1 : domainEnd(source, www ? start : i + 3);
+
+	if (start === -1) {
+		return -1;
+	}
+
+	const domain = domainEnd(source, www ? start : i + 3);
 
 	if (domain === -1) {
 		return -1;

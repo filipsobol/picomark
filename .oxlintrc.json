@@ -1,7 +1,7 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
 	"plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
-	"jsPlugins": ["@stylistic/eslint-plugin"],
+	"jsPlugins": ["@stylistic/eslint-plugin", "./scripts/oxlint-plugin.mjs"],
 	"categories": {
 		"correctness": "error"
 	},
@@ -15,7 +15,7 @@
 				"null": "ignore"
 			}
 		],
-		"no-nested-ternary": "error",
+		"picomark/no-nested-ternary": "error",
 		"prefer-const": "error",
 		"no-fallthrough": "error",
 		"no-shadow": "error",

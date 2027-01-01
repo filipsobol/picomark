@@ -41,7 +41,9 @@ export function toText(hast: Hast, n: number): string {
 	let lineStart = true;
 
 	function write(value: string): void {
-		result += (tabs ? '\t'.repeat(tabs) : '\n'.repeat(Math.max(0, lines - (lineStart ? 1 : 0)))) + value;
+		const breaks = lineStart ? lines - 1 : lines;
+
+		result += (tabs ? '\t'.repeat(tabs) : '\n'.repeat(Math.max(0, breaks))) + value;
 		lineStart = value.endsWith('\n');
 		lines = 0;
 		tabs = 0;

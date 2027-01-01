@@ -736,9 +736,13 @@ const syntaxNodes = (tree: MdastNode) =>
 			const content = node.children?.find((child) => child.data?.directiveLabel);
 			const text =
 				content &&
-				walk(content).map((child) =>
-					child.type === 'html' ? '' : (child.value ?? child.alt ?? (child.type === 'break' ? ' ' : '')),
-				);
+				walk(content).map((child) => {
+					if (child.type === 'html') {
+						return '';
+					}
+
+					return child.value ?? child.alt ?? (child.type === 'break' ? ' ' : '');
+				});
 
 			return JSON.stringify([type, value, meta, name, attributes, text?.join('')], (_, field) =>
 				typeof field === 'string' ? collapse(field) : field,

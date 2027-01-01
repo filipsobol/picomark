@@ -52,9 +52,11 @@ function flattenSpans(html: string): string {
 	const depth: Record<string, number> = { em: 0, strong: 0 };
 
 	return html
-		.replace(/<(\/?)(em|strong)>/g, (tag, close: string, name: string) =>
-			(close ? --depth[name] : depth[name]++) ? '' : tag,
-		)
+		.replace(/<(\/?)(em|strong)>/g, (tag, close: string, name: string) => {
+			const nested = close ? --depth[name] : depth[name]++;
+
+			return nested ? '' : tag;
+		})
 		.replace(/<\/(em|strong)><\1>/g, '');
 }
 

@@ -178,9 +178,14 @@ class MarkdownWriter {
 		this.#gfm = gfm;
 		this.#frontmatterNodes = frontmatter;
 		this.#settings = settings;
-		this.#unsafe = this.#tree.syntax
-			? new Unsafe(gfm, frontmatter, this.#tree.syntax)
-			: (UNSAFE[(gfm ? 1 : 0) + (frontmatter ? 2 : 0)] ??= new Unsafe(gfm, frontmatter));
+
+		if (this.#tree.syntax) {
+			this.#unsafe = new Unsafe(gfm, frontmatter, this.#tree.syntax);
+		} else {
+			const index = (gfm ? 1 : 0) + (frontmatter ? 2 : 0);
+
+			this.#unsafe = UNSAFE[index] ??= new Unsafe(gfm, frontmatter);
+		}
 
 		refreshDefinitions(document);
 
@@ -950,9 +955,10 @@ class MarkdownWriter {
 	#resource(url: string, title: string | undefined, end: string): string {
 		const active = this.#active;
 		const enclose = url ? needsEnclosing(url) : title !== undefined || end === '\n';
+		const afterUrl = title === undefined ? end : ' ';
 		const destination = enclose
 			? '<' + this.#safe(url, '<', '>', active | C.DESTINATION_LITERAL) + '>'
-			: this.#safe(url, '(', title === undefined ? end : ' ', active | C.DESTINATION_RAW);
+			: this.#safe(url, '(', afterUrl, active | C.DESTINATION_RAW);
 
 		if (title === undefined) {
 			return destination;
